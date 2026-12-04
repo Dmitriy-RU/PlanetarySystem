@@ -8,7 +8,11 @@ uses
   PlanetarySystem.Core.Types in '..\..\src\Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Physics.Gravity.Direct in
-    '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas';
+    '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
+  PlanetarySystem.Physics.Integrators.Leapfrog in
+    '..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
+  PlanetarySystem.Physics.Integrators.LeapfrogTests in
+    'PlanetarySystem.Physics.Integrators.LeapfrogTests.pas';
 
 procedure CheckNear(const AActual, AExpected, ATolerance: Double;
   const AMessage: string);
@@ -197,6 +201,7 @@ begin
   TestSingleBodyAndReusableBuffer;
   TestCoincidentBodiesRejected;
   TestNegativeMassRejected;
-  Writeln('PASS: direct gravity tests');
+  RunLeapfrogTests;
+  Writeln('PASS: direct gravity and Leapfrog tests');
   Readln;
 end.
