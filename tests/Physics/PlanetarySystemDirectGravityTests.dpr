@@ -198,4 +198,5 @@ begin
   TestCoincidentBodiesRejected;
   TestNegativeMassRejected;
   Writeln('PASS: direct gravity tests');
+  Readln;
 end.

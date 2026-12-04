@@ -1,0 +1,48 @@
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ProjectGuid>{20C589B2-4A39-43C9-AB68-88BE2115E1CC}</ProjectGuid>
+    </PropertyGroup>
+    <ItemGroup>
+        <Projects Include="Core\PlanetarySystemCoreStateTests.dproj">
+            <Dependencies/>
+        </Projects>
+        <Projects Include="Physics\PlanetarySystemDirectGravityTests.dproj">
+            <Dependencies/>
+        </Projects>
+    </ItemGroup>
+    <ProjectExtensions>
+        <Borland.Personality>Default.Personality.12</Borland.Personality>
+        <Borland.ProjectType/>
+        <BorlandProject>
+            <Default.Personality/>
+        </BorlandProject>
+    </ProjectExtensions>
+    <Target Name="PlanetarySystemCoreStateTests">
+        <MSBuild Projects="Core\PlanetarySystemCoreStateTests.dproj"/>
+    </Target>
+    <Target Name="PlanetarySystemCoreStateTests:Clean">
+        <MSBuild Projects="Core\PlanetarySystemCoreStateTests.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="PlanetarySystemCoreStateTests:Make">
+        <MSBuild Projects="Core\PlanetarySystemCoreStateTests.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="PlanetarySystemDirectGravityTests">
+        <MSBuild Projects="Physics\PlanetarySystemDirectGravityTests.dproj"/>
+    </Target>
+    <Target Name="PlanetarySystemDirectGravityTests:Clean">
+        <MSBuild Projects="Physics\PlanetarySystemDirectGravityTests.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="PlanetarySystemDirectGravityTests:Make">
+        <MSBuild Projects="Physics\PlanetarySystemDirectGravityTests.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Build">
+        <CallTarget Targets="PlanetarySystemCoreStateTests;PlanetarySystemDirectGravityTests"/>
+    </Target>
+    <Target Name="Clean">
+        <CallTarget Targets="PlanetarySystemCoreStateTests:Clean;PlanetarySystemDirectGravityTests:Clean"/>
+    </Target>
+    <Target Name="Make">
+        <CallTarget Targets="PlanetarySystemCoreStateTests:Make;PlanetarySystemDirectGravityTests:Make"/>
+    </Target>
+    <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
+</Project>
