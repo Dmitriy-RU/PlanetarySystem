@@ -1,0 +1,201 @@
+program PlanetarySystemDirectGravityTests;
+
+{$APPTYPE CONSOLE}
+
+uses
+  System.SysUtils,
+  System.Math,
+  PlanetarySystem.Core.Types in '..\\..\\src\\Core\\PlanetarySystem.Core.Types.pas',
+  PlanetarySystem.Core.State in '..\\..\\src\\Core\\PlanetarySystem.Core.State.pas',
+  PlanetarySystem.Physics.Gravity.Direct in
+    '..\\..\\src\\Physics\\Gravity\\PlanetarySystem.Physics.Gravity.Direct.pas';
+
+procedure CheckNear(const AActual, AExpected, ATolerance: Double;
+  const AMessage: string);
+begin
+  if Abs(AActual - AExpected) > ATolerance then
+    raise Exception.CreateFmt('%s Expected %.16g, got %.16g',
+      [AMessage, AExpected, AActual]);
+end;
+
+procedure TestTwoBodyAcceleration;
+var
+  State: TSystemState;
+  Acceleration: TArray<TVector3D>;
+  G: Double;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(2);
+    State.MassSolar[0] := 1.0;
+    State.MassSolar[1] := 0.001;
+    State.PositionXAU[0] := 0.0;
+    State.PositionXAU[1] := 1.0;
+
+    TDirectGravity.CalculateAccelerations(State, Acceleration);
+    G := GravitationalConstantAU3PerSolarMassDay2;
+
+    CheckNear(Acceleration[0].X, G * 0.001, 1.0E-15,
+      'Primary acceleration is incorrect.');
+    CheckNear(Acceleration[1].X, -G, 1.0E-15,
+      'Secondary acceleration is incorrect.');
+    CheckNear(Acceleration[0].Y, 0.0, 1.0E-15,
+      'Unexpected Y acceleration.');
+    CheckNear(Acceleration[0].Z, 0.0, 1.0E-15,
+      'Unexpected Z acceleration.');
+  finally
+    State.Free;
+  end;
+end;
+
+procedure TestMomentumBalance;
+var
+  State: TSystemState;
+  Acceleration: TArray<TVector3D>;
+  TotalX, TotalY, TotalZ: Double;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(3);
+    State.MassSolar[0] := 1.0;
+    State.MassSolar[1] := 0.2;
+    State.MassSolar[2] := 0.003;
+
+    State.PositionXAU[0] := -1.0;
+    State.PositionYAU[0] := 0.2;
+    State.PositionXAU[1] := 0.5;
+    State.PositionYAU[1] := -0.3;
+    State.PositionXAU[2] := 0.1;
+    State.PositionYAU[2] := 1.2;
+
+    TDirectGravity.CalculateAccelerations(State, Acceleration);
+
+    TotalX := 0.0;
+    TotalY := 0.0;
+    TotalZ := 0.0;
+    for var I := 0 to State.BodyCount - 1 do
+    begin
+      TotalX := TotalX + State.MassSolar[I] * Acceleration[I].X;
+      TotalY := TotalY + State.MassSolar[I] * Acceleration[I].Y;
+      TotalZ := TotalZ + State.MassSolar[I] * Acceleration[I].Z;
+    end;
+
+    CheckNear(TotalX, 0.0, 1.0E-15, 'Total X force is not balanced.');
+    CheckNear(TotalY, 0.0, 1.0E-15, 'Total Y force is not balanced.');
+    CheckNear(TotalZ, 0.0, 1.0E-15, 'Total Z force is not balanced.');
+  finally
+    State.Free;
+  end;
+end;
+
+procedure TestSymmetricConfiguration;
+var
+  State: TSystemState;
+  Acceleration: TArray<TVector3D>;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(3);
+    State.MassSolar[0] := 1.0;
+    State.MassSolar[1] := 1.0;
+    State.MassSolar[2] := 1.0;
+    State.PositionXAU[0] := -1.0;
+    State.PositionXAU[1] := 1.0;
+    State.PositionXAU[2] := 0.0;
+
+    TDirectGravity.CalculateAccelerations(State, Acceleration);
+
+    CheckNear(Acceleration[2].X, 0.0, 1.0E-15,
+      'Symmetric central body must have zero X acceleration.');
+    CheckNear(Acceleration[2].Y, 0.0, 1.0E-15,
+      'Symmetric central body must have zero Y acceleration.');
+    CheckNear(Acceleration[2].Z, 0.0, 1.0E-15,
+      'Symmetric central body must have zero Z acceleration.');
+  finally
+    State.Free;
+  end;
+end;
+
+procedure TestSingleBodyAndReusableBuffer;
+var
+  State: TSystemState;
+  Acceleration: TArray<TVector3D>;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(1);
+    State.MassSolar[0] := 1.0;
+    SetLength(Acceleration, 4);
+
+    TDirectGravity.CalculateAccelerations(State, Acceleration);
+
+    if Length(Acceleration) <> 1 then
+      raise Exception.Create('Acceleration buffer was not resized.');
+
+    CheckNear(Acceleration[0].X, 0.0, 0.0,
+      'Single body must have zero acceleration.');
+  finally
+    State.Free;
+  end;
+end;
+
+procedure TestCoincidentBodiesRejected;
+var
+  State: TSystemState;
+  Acceleration: TArray<TVector3D>;
+  Raised: Boolean;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(2);
+    State.MassSolar[0] := 1.0;
+    State.MassSolar[1] := 1.0;
+    Raised := False;
+    try
+      TDirectGravity.CalculateAccelerations(State, Acceleration);
+    except
+      on E: EArgumentException do
+        Raised := True;
+    end;
+
+    if not Raised then
+      raise Exception.Create('Coincident bodies must be rejected.');
+  finally
+    State.Free;
+  end;
+end;
+
+procedure TestNegativeMassRejected;
+var
+  State: TSystemState;
+  Acceleration: TArray<TVector3D>;
+  Raised: Boolean;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(1);
+    State.MassSolar[0] := -1.0;
+    Raised := False;
+    try
+      TDirectGravity.CalculateAccelerations(State, Acceleration);
+    except
+      on E: EArgumentException do
+        Raised := True;
+    end;
+
+    if not Raised then
+      raise Exception.Create('Negative mass must be rejected.');
+  finally
+    State.Free;
+  end;
+end;
+
+begin
+  TestTwoBodyAcceleration;
+  TestMomentumBalance;
+  TestSymmetricConfiguration;
+  TestSingleBodyAndReusableBuffer;
+  TestCoincidentBodiesRejected;
+  TestNegativeMassRejected;
+  Writeln('PASS: direct gravity tests');
+end.
