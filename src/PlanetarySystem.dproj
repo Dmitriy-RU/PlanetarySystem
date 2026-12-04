@@ -128,6 +128,7 @@
             <FormType>dfm</FormType>
         </DCCReference>
         <DCCReference Include="Core\PlanetarySystem.Core.Types.pas"/>
+        <DCCReference Include="Core\PlanetarySystem.Core.State.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
