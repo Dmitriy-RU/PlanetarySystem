@@ -2,7 +2,8 @@
 
 uses
   Vcl.Forms,
-  MainForm in 'MainForm.pas' {Form1};
+  MainForm in 'MainForm.pas' {Form1},
+  PlanetarySystem.Core.Types in 'Core\PlanetarySystem.Core.Types.pas';
 
 {$R *.res}
 
