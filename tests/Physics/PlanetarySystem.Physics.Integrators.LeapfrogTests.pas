@@ -135,7 +135,7 @@ begin
     State.MassSolar[1] := 1.0;
     State.PositionXAU[0] := 0.0;
     State.PositionXAU[1] := 1.0;
-    State.VelocityXAUPerDay[1] := -1.0E308;
+    State.VelocityXAUPerDay[1] := 1.0E200;
     State.TimeDays := 123.0;
     OldX := State.PositionXAU[1];
     OldV := State.VelocityXAUPerDay[1];
@@ -143,14 +143,14 @@ begin
     Raised := False;
 
     try
-      TLeapfrogIntegrator.Step(State, 10.0);
+      TLeapfrogIntegrator.Step(State, 1.0E100);
     except
       on E: EArgumentException do
         Raised := True;
     end;
 
     if not Raised then
-      raise Exception.Create('Invalid intermediate position was not rejected.');
+      raise Exception.Create('Invalid second acceleration was not rejected.');
     CheckNear(State.PositionXAU[1], OldX, 0.0, 'State position changed after a failed step.');
     CheckNear(State.VelocityXAUPerDay[1], OldV, 0.0, 'State velocity changed after a failed step.');
     CheckNear(State.TimeDays, OldTime, 0.0, 'State time changed after a failed step.');
