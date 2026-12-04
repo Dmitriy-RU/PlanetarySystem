@@ -69,6 +69,8 @@
         <DCCReference Include="..\..\src\Core\PlanetarySystem.Core.Types.pas"/>
         <DCCReference Include="..\..\src\Core\PlanetarySystem.Core.State.pas"/>
         <DCCReference Include="..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas"/>
+        <DCCReference Include="..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas"/>
+        <DCCReference Include="PlanetarySystem.Physics.Integrators.LeapfrogTests.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
