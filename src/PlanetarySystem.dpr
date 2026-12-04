@@ -5,7 +5,8 @@ uses
   MainForm in 'MainForm.pas' {Form1},
   PlanetarySystem.Core.Types in 'Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in 'Core\PlanetarySystem.Core.State.pas',
-  PlanetarySystem.Physics.Gravity.Direct in 'Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas';
+  PlanetarySystem.Physics.Gravity.Direct in 'Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
+  PlanetarySystem.Physics.Integrators.Leapfrog in 'Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas';
 
 {$R *.res}
 
