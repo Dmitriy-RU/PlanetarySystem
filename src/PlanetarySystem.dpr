@@ -3,7 +3,8 @@
 uses
   Vcl.Forms,
   MainForm in 'MainForm.pas' {Form1},
-  PlanetarySystem.Core.Types in 'Core\PlanetarySystem.Core.Types.pas';
+  PlanetarySystem.Core.Types in 'Core\PlanetarySystem.Core.Types.pas',
+  PlanetarySystem.Core.State in 'Core\PlanetarySystem.Core.State.pas';
 
 {$R *.res}
 
