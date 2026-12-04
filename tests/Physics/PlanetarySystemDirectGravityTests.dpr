@@ -5,10 +5,10 @@ program PlanetarySystemDirectGravityTests;
 uses
   System.SysUtils,
   System.Math,
-  PlanetarySystem.Core.Types in '..\\..\\src\\Core\\PlanetarySystem.Core.Types.pas',
-  PlanetarySystem.Core.State in '..\\..\\src\\Core\\PlanetarySystem.Core.State.pas',
+  PlanetarySystem.Core.Types in '..\..\src\Core\PlanetarySystem.Core.Types.pas',
+  PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Physics.Gravity.Direct in
-    '..\\..\\src\\Physics\\Gravity\\PlanetarySystem.Physics.Gravity.Direct.pas';
+    '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas';
 
 procedure CheckNear(const AActual, AExpected, ATolerance: Double;
   const AMessage: string);
