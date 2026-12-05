@@ -88,6 +88,8 @@ begin
         'Body %d has a non-finite velocity.', [I]);
 
     SpeedSquared := VX * VX + VY * VY + VZ * VZ;
+    RequireFinite(SpeedSquared,
+      Format('Body %d has a non-finite speed squared.', [I]));
     Result.KineticEnergy := Result.KineticEnergy +
       0.5 * MassI * SpeedSquared;
 
