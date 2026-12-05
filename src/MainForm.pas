@@ -183,8 +183,8 @@ begin
   FSpeedTrackBar.Parent := FToolbar;
   FSpeedTrackBar.SetBounds(112, 42, 300, 34);
   FSpeedTrackBar.Min := 1;
-  FSpeedTrackBar.Max := 1000;
-  FSpeedTrackBar.Frequency := 100;
+  FSpeedTrackBar.Max := 500;
+  FSpeedTrackBar.Frequency := 50;
   FSpeedTrackBar.Position := 60;
   FSpeedTrackBar.ShowHint := True;
   FSpeedTrackBar.Hint := 'Simulated days per real second';
