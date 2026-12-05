@@ -6,7 +6,8 @@ uses
   PlanetarySystem.Core.Types in 'Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in 'Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Physics.Gravity.Direct in 'Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
-  PlanetarySystem.Physics.Integrators.Leapfrog in 'Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas';
+  PlanetarySystem.Physics.Integrators.Leapfrog in 'Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
+  PlanetarySystem.Simulation.Engine in 'Simulation\PlanetarySystem.Simulation.Engine.pas';
 
 {$R *.res}
 
