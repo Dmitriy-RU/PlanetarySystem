@@ -47,6 +47,7 @@ type
     FAdaptivePlaybackRate: Double;
     FLastAdaptiveUpdateTicks: Int64;
     FLastEncounterTicks: Int64;
+    FLastEncounterCheckTicks: Int64;
     FLastEncounterTargetRate: Double;
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
@@ -275,6 +276,7 @@ begin
       FAdaptivePlaybackRate := FTargetSimulationDaysPerSecond;
     FLastAdaptiveUpdateTicks := TStopwatch.GetTimeStamp;
     FLastEncounterTicks := 0;
+    FLastEncounterCheckTicks := 0;
     FLastEncounterTargetRate := FAdaptivePlaybackRate;
     FActualSimulationDaysPerSecond := 0.0;
     FLastSpeedSampleTimeDays := FDisplayedTimeDays;
@@ -487,11 +489,13 @@ const
   PredictionHorizonDays = 365.25 * 2.0;
   MinimumRateFraction = 0.01;
   RecoveryHoldSeconds = 1.5;
+  EncounterCheckIntervalSeconds = 0.2;
   SmoothingTimeSeconds = 0.75;
 var
   CentralIndex, I: Integer;
   Encounters: TArray<TEncounter>;
   Encounter: TEncounter;
+  CheckEncounters: Boolean;
   BaseRate, DesiredRate, EncounterRate, DistanceRatio: Double;
   ElapsedSeconds, Alpha: Double;
   NowTicks: Int64;
@@ -505,8 +509,16 @@ begin
     if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then
       CentralIndex := I;
 
-  Encounters := TEncounterDetector.DetectMutualHillEncounters(
-    AState, CentralIndex, HillRadiusMultiplier, PredictionHorizonDays);
+  NowTicks := TStopwatch.GetTimeStamp;
+  CheckEncounters := (FLastEncounterCheckTicks = 0) or
+    ((NowTicks - FLastEncounterCheckTicks) / TStopwatch.Frequency >=
+      EncounterCheckIntervalSeconds);
+  if CheckEncounters then
+  begin
+    FLastEncounterCheckTicks := NowTicks;
+    Encounters := TEncounterDetector.DetectMutualHillEncounters(
+      AState, CentralIndex, HillRadiusMultiplier, PredictionHorizonDays);
+  end;
 
   if FTargetSimulationDaysPerSecond <= 0.0 then
     BaseRate := 500.0
@@ -514,8 +526,7 @@ begin
     BaseRate := FTargetSimulationDaysPerSecond;
 
   DesiredRate := BaseRate;
-  NowTicks := TStopwatch.GetTimeStamp;
-  if Length(Encounters) > 0 then
+  if CheckEncounters and (Length(Encounters) > 0) then
   begin
     for Encounter in Encounters do
     begin
@@ -530,10 +541,12 @@ begin
     FLastEncounterTicks := NowTicks;
     FLastEncounterTargetRate := DesiredRate;
   end
-  else if (FLastEncounterTicks <> 0) and
+  ;
+
+  if (FLastEncounterTicks <> 0) and
     ((NowTicks - FLastEncounterTicks) / TStopwatch.Frequency <
       RecoveryHoldSeconds) then
-    DesiredRate := FLastEncounterTargetRate
+    DesiredRate := Min(BaseRate, FLastEncounterTargetRate)
   else
     FLastEncounterTicks := 0;
 
