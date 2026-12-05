@@ -331,11 +331,21 @@ begin
 end;
 
 procedure TForm1.SpeedTrackBarChange(Sender: TObject);
+var
+  Snapshot: TSystemState;
 begin
   FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
   if Assigned(FEngine) and
      (FEngine.Status in [ssRunning, ssPaused]) then
-    FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+  begin
+    FLastEncounterCheckTicks := 0;
+    Snapshot := FEngine.GetSnapshot;
+    try
+      UpdateAdaptivePlaybackRate(Snapshot);
+    finally
+      Snapshot.Free;
+    end;
+  end;
   UpdateSpeedLabel;
   UpdateStatus;
 end;
