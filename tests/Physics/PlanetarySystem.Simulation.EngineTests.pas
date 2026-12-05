@@ -9,6 +9,7 @@ implementation
 uses
   System.SysUtils,
   System.Classes,
+  Winapi.Windows,
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Engine;
 
@@ -22,12 +23,12 @@ procedure WaitForTerminalStatus(const AEngine: TSimulationEngine);
 var
   StartedAt: UInt64;
 begin
-  StartedAt := TThread.GetTickCount;
+  StartedAt := GetTickCount64;
   while not (AEngine.Status in [ssCompleted, ssStopped, ssFailed]) do
   begin
     if TThread.GetTickCount - StartedAt > 10000 then
       raise Exception.Create('Timed out waiting for simulation worker.');
-    TThread.Sleep(1);
+    Sleep(1);
   end;
 end;
 
