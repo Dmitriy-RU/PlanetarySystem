@@ -773,7 +773,6 @@ var
   FilterText, BodyText, KindText, SequenceText: string;
   SelectedSequence: string;
   Item: TListItem;
-  Matches: Boolean;
 begin
   if not Assigned(FEngine) or not Assigned(FEventList) then
     Exit;
@@ -888,9 +887,11 @@ begin
         FEventDetails.Lines.Add(KindText);
         FEventDetails.Lines.Add('Time: ' +
           FormatFloat('0.000000', Event.TimeDays) + ' days');
-        FEventDetails.Lines.Add('Body A: ' + Event.BodyNameA);
+        FEventDetails.Lines.Add('Body A: ' + Event.BodyNameA +
+          ' [ID ' + UIntToStr(Event.BodyIdA) + ']');
         if Event.BodyNameB <> '' then
-          FEventDetails.Lines.Add('Body B: ' + Event.BodyNameB);
+          FEventDetails.Lines.Add('Body B: ' + Event.BodyNameB +
+            ' [ID ' + UIntToStr(Event.BodyIdB) + ']');
         FEventDetails.Lines.Add('Distance: ' +
           FormatFloat('0.000000E+00', Event.DistanceAU) + ' AU');
         FEventDetails.Lines.Add('Relative speed: ' +
