@@ -6,7 +6,8 @@ uses
   System.SyncObjs,
   System.SysUtils,
   System.Classes,
-  PlanetarySystem.Core.State;
+  PlanetarySystem.Core.State,
+  PlanetarySystem.Simulation.Events;
 
 type
   TSimulationStatus = (
@@ -46,6 +47,10 @@ type
     FCompletedSteps: UInt64;
     FErrorMessage: string;
     FTargetSimulationDaysPerSecond: Double;
+    FEventJournal: TEventJournal;
+    FPreviousEncounters: TArray<TEncounter>;
+    FEscapeReported: TArray<Boolean>;
+    procedure ProcessDynamicEvents(const AState: TSystemState);
   FTimePeriodRequested: Boolean;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
@@ -68,6 +73,7 @@ type
 
     // Returns a deep copy that is safe to inspect while the worker continues.
     function GetSnapshot: TSystemState;
+    function GetEventsSnapshot: TArray<TSystemEvent>;
 
     property Status: TSimulationStatus read GetStatus;
     property CompletedSteps: UInt64 read GetCompletedSteps;
@@ -75,6 +81,7 @@ type
     // Zero means unlimited speed. A positive value sets simulated days per real second.
     property TargetSimulationDaysPerSecond: Double read GetTargetSimulationDaysPerSecond
       write SetTargetSimulationDaysPerSecond;
+    property EventCount: Integer read FEventJournal.Count;
   end;
 
 implementation
@@ -83,7 +90,9 @@ uses
   System.Math,
   System.Diagnostics,
   Winapi.MMSystem,
-  PlanetarySystem.Physics.Integrators.Leapfrog;
+  PlanetarySystem.Physics.Integrators.Leapfrog,
+  PlanetarySystem.Physics.Events.Encounters,
+  PlanetarySystem.Core.Types;
 
 function IsFiniteValue(const AValue: Double): Boolean;
 begin
@@ -136,8 +145,10 @@ begin
   FTimePeriodRequested := timeBeginPeriod(1) = TIMERR_NOERROR;
   try
     FState := CloneState(AInitialState);
+    FEventJournal := TEventJournal.Create;
     FStatus := ssIdle;
   except
+    FEventJournal.Free;
     FPacingEvent.Free;
     FWakeEvent.Free;
     FLock.Free;
@@ -156,6 +167,7 @@ begin
     FWorker.Free;
   end;
   FState.Free;
+  FEventJournal.Free;
   FPacingEvent.Free;
   FWakeEvent.Free;
   FLock.Free;
@@ -399,6 +411,130 @@ begin
   end;
 end;
 
+
+function TSimulationEngine.GetEventsSnapshot: TArray<TSystemEvent>;
+begin
+  Result := FEventJournal.GetSnapshot;
+end;
+
+procedure TSimulationEngine.ProcessDynamicEvents(const AState: TSystemState);
+var
+  CentralIndex, I, J: Integer;
+  Encounters: TArray<TEncounter>;
+  CurrentEncounter: TEncounter;
+  Event: TSystemEvent;
+  RX, RY, RZ, VX, VY, VZ: Double;
+  DistanceSquared, SpeedSquared, RadialVelocity: Double;
+  SpecificEnergy, CentralMass, BodyMass: Double;
+  IsNewEncounter: Boolean;
+begin
+  if AState.BodyCount < 2 then
+  begin
+    FPreviousEncounters := nil;
+    SetLength(FEscapeReported, AState.BodyCount);
+    Exit;
+  end;
+
+  CentralIndex := 0;
+  for I := 1 to AState.BodyCount - 1 do
+    if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then
+      CentralIndex := I;
+
+  // Inspect the committed physical-step candidate, not a UI timer snapshot.
+  Encounters := TEncounterDetector.DetectAccelerationInfluenceEncounters(
+    AState, CentralIndex, 0.01, 0.0);
+
+  for I := 0 to High(Encounters) do
+  begin
+    CurrentEncounter := Encounters[I];
+    IsNewEncounter := True;
+    for J := 0 to High(FPreviousEncounters) do
+      if (FPreviousEncounters[J].BodyIndexA = CurrentEncounter.BodyIndexA) and
+         (FPreviousEncounters[J].BodyIndexB = CurrentEncounter.BodyIndexB) then
+      begin
+        IsNewEncounter := False;
+        Break;
+      end;
+
+    if IsNewEncounter then
+    begin
+      RX := AState.PositionXAU[CurrentEncounter.BodyIndexB] -
+        AState.PositionXAU[CurrentEncounter.BodyIndexA];
+      RY := AState.PositionYAU[CurrentEncounter.BodyIndexB] -
+        AState.PositionYAU[CurrentEncounter.BodyIndexA];
+      RZ := AState.PositionZAU[CurrentEncounter.BodyIndexB] -
+        AState.PositionZAU[CurrentEncounter.BodyIndexA];
+      VX := AState.VelocityXAUPerDay[CurrentEncounter.BodyIndexB] -
+        AState.VelocityXAUPerDay[CurrentEncounter.BodyIndexA];
+      VY := AState.VelocityYAUPerDay[CurrentEncounter.BodyIndexB] -
+        AState.VelocityYAUPerDay[CurrentEncounter.BodyIndexA];
+      VZ := AState.VelocityZAUPerDay[CurrentEncounter.BodyIndexB] -
+        AState.VelocityZAUPerDay[CurrentEncounter.BodyIndexA];
+
+      Event := Default(TSystemEvent);
+      Event.Kind := sekGravitationalEncounter;
+      Event.TimeDays := AState.TimeDays;
+      Event.BodyIdA := AState.BodyInfo[CurrentEncounter.BodyIndexA].Id;
+      Event.BodyIdB := AState.BodyInfo[CurrentEncounter.BodyIndexB].Id;
+      Event.BodyNameA := AState.BodyInfo[CurrentEncounter.BodyIndexA].Name;
+      Event.BodyNameB := AState.BodyInfo[CurrentEncounter.BodyIndexB].Name;
+      Event.DistanceAU := Sqrt(Sqr(RX) + Sqr(RY) + Sqr(RZ));
+      Event.RelativeSpeedAUPerDay := Sqrt(Sqr(VX) + Sqr(VY) + Sqr(VZ));
+      Event.InfluenceFraction := CurrentEncounter.CurrentInfluenceFraction;
+      FEventJournal.Add(Event);
+    end;
+  end;
+  FPreviousEncounters := Copy(Encounters, 0, Length(Encounters));
+
+  if Length(FEscapeReported) <> AState.BodyCount then
+    SetLength(FEscapeReported, AState.BodyCount);
+
+  CentralMass := AState.MassSolar[CentralIndex];
+  for I := 0 to AState.BodyCount - 1 do
+  begin
+    if (I = CentralIndex) or FEscapeReported[I] then
+      Continue;
+
+    RX := AState.PositionXAU[I] - AState.PositionXAU[CentralIndex];
+    RY := AState.PositionYAU[I] - AState.PositionYAU[CentralIndex];
+    RZ := AState.PositionZAU[I] - AState.PositionZAU[CentralIndex];
+    VX := AState.VelocityXAUPerDay[I] -
+      AState.VelocityXAUPerDay[CentralIndex];
+    VY := AState.VelocityYAUPerDay[I] -
+      AState.VelocityYAUPerDay[CentralIndex];
+    VZ := AState.VelocityZAUPerDay[I] -
+      AState.VelocityZAUPerDay[CentralIndex];
+
+    DistanceSquared := Sqr(RX) + Sqr(RY) + Sqr(RZ);
+    SpeedSquared := Sqr(VX) + Sqr(VY) + Sqr(VZ);
+    if DistanceSquared <= 0.0 then
+      Continue;
+
+    RadialVelocity := RX * VX + RY * VY + RZ * VZ;
+    BodyMass := AState.MassSolar[I];
+    SpecificEnergy := 0.5 * SpeedSquared -
+      GravitationalConstantAU3PerSolarMassDay2 *
+      (CentralMass + BodyMass) / Sqrt(DistanceSquared);
+
+    // Candidate only: positive two-body energy and outward motion are required.
+    if (SpecificEnergy > 0.0) and (RadialVelocity > 0.0) then
+    begin
+      Event := Default(TSystemEvent);
+      Event.Kind := sekEscapeCandidate;
+      Event.TimeDays := AState.TimeDays;
+      Event.BodyIdA := AState.BodyInfo[I].Id;
+      Event.BodyNameA := AState.BodyInfo[I].Name;
+      Event.BodyIdB := AState.BodyInfo[CentralIndex].Id;
+      Event.BodyNameB := AState.BodyInfo[CentralIndex].Name;
+      Event.DistanceAU := Sqrt(DistanceSquared);
+      Event.RelativeSpeedAUPerDay := Sqrt(SpeedSquared);
+      Event.SpecificOrbitalEnergyAU2PerDay2 := SpecificEnergy;
+      FEventJournal.Add(Event);
+      FEscapeReported[I] := True;
+    end;
+  end;
+end;
+
 procedure TSimulationEngine.ExecuteWorker;
 var
   WorkingState: TSystemState;
@@ -484,6 +620,7 @@ begin
         Break;
       end;
 
+      ProcessDynamicEvents(WorkingState);
       FState.Free;
       FState := WorkingState;
       WorkingState := nil;
