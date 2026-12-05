@@ -114,9 +114,8 @@ begin
   end;
 end;
 
-function BackgroundAccelerationAt(const AState: TSystemState;
-  const ATargetIndex, AExcludedIndex: Integer;
-  const ATimeDays: Double): Double;
+function TotalAccelerationAt(const AState: TSystemState;
+  const ATargetIndex: Integer): Double;
 var
   K: Integer;
   Contribution: Double;
@@ -124,10 +123,10 @@ begin
   Result := 0.0;
   for K := 0 to AState.BodyCount - 1 do
   begin
-    if (K = ATargetIndex) or (K = AExcludedIndex) then
+    if K = ATargetIndex then
       Continue;
     Contribution := AccelerationMagnitudeAt(
-      AState, ATargetIndex, K, ATimeDays);
+      AState, ATargetIndex, K, 0.0);
     Result := AddAcceleration(Result, Contribution);
   end;
 end;
@@ -253,7 +252,7 @@ var
   ClosestX, ClosestY, ClosestZ, ClosestDistanceSquared: Double;
   PairCurrentA, PairCurrentB, PairFutureA, PairFutureB: Double;
   BackgroundCurrentA, BackgroundCurrentB: Double;
-  BackgroundFutureA, BackgroundFutureB: Double;
+  TotalAcceleration: TArray<Double>;
   CurrentInfluence, PredictedInfluence: Double;
   ErrorText: string;
   Encounter: TEncounter;
@@ -274,6 +273,10 @@ begin
       'ACentralBodyIndex is outside the system body range.');
   if AState.MassSolar[ACentralBodyIndex] <= 0.0 then
     raise EArgumentException.Create('The central body must have positive mass.');
+
+  SetLength(TotalAcceleration, AState.BodyCount);
+  for I := 0 to AState.BodyCount - 1 do
+    TotalAcceleration[I] := TotalAccelerationAt(AState, I);
 
   Result := nil;
   for I := 0 to AState.BodyCount - 2 do
@@ -334,21 +337,21 @@ begin
 
       PairCurrentA := AccelerationMagnitudeAt(AState, I, J, 0.0);
       PairCurrentB := AccelerationMagnitudeAt(AState, J, I, 0.0);
-      BackgroundCurrentA := BackgroundAccelerationAt(AState, I, J, 0.0);
-      BackgroundCurrentB := BackgroundAccelerationAt(AState, J, I, 0.0);
+      BackgroundCurrentA := Max(0.0,
+        TotalAcceleration[I] - PairCurrentA);
+      BackgroundCurrentB := Max(0.0,
+        TotalAcceleration[J] - PairCurrentB);
       CurrentInfluence := Max(
         InfluenceFraction(PairCurrentA, BackgroundCurrentA),
         InfluenceFraction(PairCurrentB, BackgroundCurrentB));
 
       PairFutureA := AccelerationMagnitudeAt(AState, I, J, ClosestTime);
       PairFutureB := AccelerationMagnitudeAt(AState, J, I, ClosestTime);
-      BackgroundFutureA := BackgroundAccelerationAt(
-        AState, I, J, ClosestTime);
-      BackgroundFutureB := BackgroundAccelerationAt(
-        AState, J, I, ClosestTime);
+      // Keep the current background as the reference during the short
+      // linear prediction. This preserves O(N^2) screening complexity.
       PredictedInfluence := Max(
-        InfluenceFraction(PairFutureA, BackgroundFutureA),
-        InfluenceFraction(PairFutureB, BackgroundFutureB));
+        InfluenceFraction(PairFutureA, BackgroundCurrentA),
+        InfluenceFraction(PairFutureB, BackgroundCurrentB));
 
       if (CurrentInfluence >= AInfluenceThreshold) or
          (PredictedInfluence >= AInfluenceThreshold) then
