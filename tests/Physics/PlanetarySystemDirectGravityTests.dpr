@@ -9,6 +9,10 @@ uses
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Physics.Gravity.Direct in
     '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
+  PlanetarySystem.Physics.Events.Encounters in
+    '..\..\src\Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas',
+  PlanetarySystem.Physics.Events.EncountersTests in
+    'PlanetarySystem.Physics.Events.EncountersTests.pas',
   PlanetarySystem.Physics.Integrators.Leapfrog in
     '..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
   PlanetarySystem.Physics.Integrators.LeapfrogTests in
@@ -209,17 +213,46 @@ begin
 end;
 
 begin
+  Writeln('=== Direct gravity ===');
   TestTwoBodyAcceleration;
   TestMomentumBalance;
   TestSymmetricConfiguration;
   TestSingleBodyAndReusableBuffer;
   TestCoincidentBodiesRejected;
   TestNegativeMassRejected;
+  Writeln('PASS: direct gravity');
+
+  Writeln;
+  Writeln('=== Leapfrog integrator ===');
   RunLeapfrogTests;
+  Writeln('PASS: Leapfrog integrator');
+
+  Writeln;
+  Writeln('=== System diagnostics ===');
   RunSystemDiagnosticsTests;
+  Writeln('PASS: system diagnostics');
+
+  Writeln;
+  Writeln('=== Orbital elements ===');
   RunOrbitalElementsTests;
+  Writeln('PASS: orbital elements');
+
+  Writeln;
+  Writeln('=== Three-body dynamics ===');
   RunThreeBodyPerturbationTests;
+  Writeln('PASS: three-body dynamics');
+
+  Writeln;
+  Writeln('=== Simulation engine ===');
   RunSimulationEngineTests;
-  Writeln('PASS: physics, diagnostics, orbital elements, three-body perturbations and simulation engine tests');
+  Writeln('PASS: simulation engine');
+
+  Writeln;
+  Writeln('=== Encounter detection ===');
+  RunEncounterDetectionTests;
+  Writeln('PASS: encounter detection');
+
+  Writeln;
+  Writeln('PASS: all physics tests');
   Readln;
 end.

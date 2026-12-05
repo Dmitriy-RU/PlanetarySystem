@@ -179,13 +179,13 @@ begin
     InitialState.SetBodyCount(1);
     Engine := TSimulationEngine.Create(InitialState);
     try
-      Engine.TargetStepsPerSecond := 60.0;
-      Check(Abs(Engine.TargetStepsPerSecond - 60.0) < 1.0E-12,
+      Engine.TargetSimulationDaysPerSecond := 60.0;
+      Check(Abs(Engine.TargetSimulationDaysPerSecond - 60.0) < 1.0E-12,
         'Target step rate was not stored.');
 
       Raised := False;
       try
-        Engine.TargetStepsPerSecond := -1.0;
+        Engine.TargetSimulationDaysPerSecond := -1.0;
       except
         on E: EArgumentOutOfRangeException do
           Raised := True;
