@@ -243,6 +243,10 @@ begin
 
   try
     FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+    FActualSimulationDaysPerSecond := 0.0;
+    FLastSpeedSampleTimeDays := FDisplayedTimeDays;
+    FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
+    UpdateSpeedLabel;
     FEngine.Start(365.25 * 1000.0, 0.5);
 
     FStartButton.Enabled := False;
