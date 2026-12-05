@@ -10,7 +10,7 @@ The VCL view displays a snapshot of the system state and a short history of each
 - Mouse wheel zooms around the cursor position.
 - Reset view returns the camera to the origin and its default scale.
 - Bodies are colored by TBodyKind and labeled by metadata name in small systems.
-- The view displays recent motion trails. Trail memory is bounded to approximately 250,000 stored points; trail history is shortened as body count grows and disabled for very large populations.
+- The view displays recent motion trails for systems with up to 2,000 bodies. Trail memory is bounded to approximately 250,000 stored points; trail history is shortened as body count grows. Trails are disabled above 2,000 bodies to avoid excessive GDI draw calls.
 
 ## Live update
 
