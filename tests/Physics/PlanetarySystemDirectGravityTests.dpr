@@ -21,6 +21,8 @@ uses
     '..\..\src\Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas',
   PlanetarySystem.Physics.Orbits.ElementsTests in
     'PlanetarySystem.Physics.Orbits.ElementsTests.pas',
+  PlanetarySystem.Physics.ThreeBodyTests in
+    'PlanetarySystem.Physics.ThreeBodyTests.pas',
   PlanetarySystem.Simulation.Engine in
     '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.EngineTests in
@@ -216,7 +218,8 @@ begin
   RunLeapfrogTests;
   RunSystemDiagnosticsTests;
   RunOrbitalElementsTests;
+  RunThreeBodyPerturbationTests;
   RunSimulationEngineTests;
-  Writeln('PASS: physics, diagnostics, orbital elements and simulation engine tests');
+  Writeln('PASS: physics, diagnostics, orbital elements, three-body perturbations and simulation engine tests');
   Readln;
 end.
