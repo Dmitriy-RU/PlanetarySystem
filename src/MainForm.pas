@@ -154,8 +154,8 @@ begin
 
   FStatusLabel := TLabel.Create(Self);
   FStatusLabel.Parent := FToolbar;
-  FStatusLabel.Align := alRight;
-  FStatusLabel.Width := 620;
+  FStatusLabel.SetBounds(400, 8, 680, 30);
+  FStatusLabel.Anchors := [akTop, akRight];
   FStatusLabel.Layout := tlCenter;
   FStatusLabel.Alignment := taRightJustify;
   FStatusLabel.Margins.Right := 12;
@@ -164,6 +164,7 @@ begin
   FDiagnosticsLabel := TLabel.Create(Self);
   FDiagnosticsLabel.Parent := FToolbar;
   FDiagnosticsLabel.SetBounds(8, 48, 1070, 20);
+  FDiagnosticsLabel.Anchors := [akLeft, akTop, akRight];
   FDiagnosticsLabel.Caption := 'Diagnostics unavailable';
 
   FView := TSystemView.Create(Self);
