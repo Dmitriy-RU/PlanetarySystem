@@ -452,7 +452,7 @@ begin
       AState, CentralIndex, 0.01, 0.0);
   except
     // Event diagnostics must never terminate a valid physical integration.
-    Exit;
+    Encounters := nil;
   end;
 
   for I := 0 to High(Encounters) do
