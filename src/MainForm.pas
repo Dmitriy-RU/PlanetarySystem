@@ -577,7 +577,10 @@ begin
     Dialog.DefaultExt := 'psim.json';
     Dialog.FileName := 'simulation.psim.json';
     if not Dialog.Execute then
+    begin
+      Dialog.Free;
       Exit;
+    end;
 
     Checkpoint := FEngine.CreateCheckpoint;
     try
