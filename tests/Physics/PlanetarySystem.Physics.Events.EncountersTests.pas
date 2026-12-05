@@ -176,14 +176,14 @@ begin
   end;
 end;
 
-procedure TestNonFiniteRelativeStateRejected;
+procedure TestOverflowingRelativeStateRejected;
 var
   State: TSystemState;
   Raised: Boolean;
 begin
   State := CreatePairState;
   try
-    State.VelocityXAUPerDay[1] := NaN;
+    State.PositionXAU[1] := 1.0E308;
     Raised := False;
     try
       TEncounterDetector.Detect(State, 1.0, 10.0);
@@ -191,7 +191,7 @@ begin
       on E: EArgumentException do
         Raised := True;
     end;
-    Require(Raised, 'A non-finite relative velocity must be rejected.');
+    Require(Raised, 'An overflowing relative separation must be rejected.');
   finally
     State.Free;
   end;
@@ -206,7 +206,7 @@ begin
   TestMissDistanceOutsideThreshold;
   TestZeroRelativeVelocity;
   TestInvalidArgumentsRejected;
-  TestNonFiniteRelativeStateRejected;
+  TestOverflowingRelativeStateRejected;
 end;
 
 end.
