@@ -16,7 +16,8 @@ uses
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Visualization.View2D,
   PlanetarySystem.Physics.Diagnostics.System,
-  PlanetarySystem.Physics.Orbits.Elements;
+  PlanetarySystem.Physics.Orbits.Elements,
+  PlanetarySystem.Physics.Events.Encounters;
 
 type
   TForm1 = class(TForm)
@@ -43,12 +44,18 @@ type
     FInitialLinearMomentum: TVector3D;
     FInitialAngularMomentum: TVector3D;
     FHasInitialEnergy: Boolean;
+    FAdaptivePlaybackRate: Double;
+    FLastAdaptiveUpdateTicks: Int64;
+    FLastEncounterTicks: Int64;
+    FLastEncounterCheckTicks: Int64;
+    FLastEncounterTargetRate: Double;
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
     procedure StopButtonClick(Sender: TObject);
     procedure ResetViewButtonClick(Sender: TObject);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure UpdateSpeedLabel;
+    procedure UpdateAdaptivePlaybackRate(const AState: TSystemState);
     procedure RefreshTimerTick(Sender: TObject);
     procedure UpdateStatus;
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -263,6 +270,14 @@ begin
 
   try
     FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+    if FTargetSimulationDaysPerSecond <= 0.0 then
+      FAdaptivePlaybackRate := 500.0
+    else
+      FAdaptivePlaybackRate := FTargetSimulationDaysPerSecond;
+    FLastAdaptiveUpdateTicks := TStopwatch.GetTimeStamp;
+    FLastEncounterTicks := 0;
+    FLastEncounterCheckTicks := 0;
+    FLastEncounterTargetRate := FAdaptivePlaybackRate;
     FActualSimulationDaysPerSecond := 0.0;
     FLastSpeedSampleTimeDays := FDisplayedTimeDays;
     FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
@@ -316,18 +331,29 @@ begin
 end;
 
 procedure TForm1.SpeedTrackBarChange(Sender: TObject);
+var
+  Snapshot: TSystemState;
 begin
   FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
   if Assigned(FEngine) and
      (FEngine.Status in [ssRunning, ssPaused]) then
-    FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+  begin
+    FLastEncounterCheckTicks := 0;
+    Snapshot := FEngine.GetSnapshot;
+    try
+      UpdateAdaptivePlaybackRate(Snapshot);
+    finally
+      Snapshot.Free;
+    end;
+  end;
   UpdateSpeedLabel;
   UpdateStatus;
 end;
 
 procedure TForm1.UpdateSpeedLabel;
 var
-  TargetText: string;
+  TargetText, AdaptiveText: string;
+  BaseRate: Double;
 begin
   if not Assigned(FSpeedTrackBar) then
     Exit;
@@ -337,8 +363,16 @@ begin
   else
     TargetText := Format('Target %.0f', [FTargetSimulationDaysPerSecond]);
 
-  FSpeedLabel.Caption := Format('%s | actual %.1f days/s',
-    [TargetText, FActualSimulationDaysPerSecond]);
+  if FTargetSimulationDaysPerSecond <= 0.0 then
+    BaseRate := 500.0
+  else
+    BaseRate := FTargetSimulationDaysPerSecond;
+  AdaptiveText := '';
+  if (FEngine <> nil) and (FEngine.Status in [ssRunning, ssPaused]) and
+     (FAdaptivePlaybackRate < BaseRate * 0.98) then
+    AdaptiveText := Format(' | adaptive %.2f', [FAdaptivePlaybackRate]);
+  FSpeedLabel.Caption := Format('%s%s | actual %.1f days/s',
+    [TargetText, AdaptiveText, FActualSimulationDaysPerSecond]);
 end;
 
 procedure TForm1.UpdateDiagnostics(const AState: TSystemState;
@@ -458,6 +492,100 @@ begin
     FOrbitLabel.Caption := FOrbitLabel.Caption + LineText;
   end;
 end;
+
+procedure TForm1.UpdateAdaptivePlaybackRate(const AState: TSystemState);
+const
+  InfluenceThreshold = 0.01;
+  PredictionHorizonDays = 365.25 * 2.0;
+  MinimumRateFraction = 0.01;
+  RecoveryHoldSeconds = 1.5;
+  EncounterCheckIntervalSeconds = 0.2;
+  SmoothingTimeSeconds = 0.75;
+var
+  CentralIndex, I: Integer;
+  Encounters: TArray<TEncounter>;
+  Encounter: TEncounter;
+  CheckEncounters: Boolean;
+  BaseRate, DesiredRate, EncounterRate, InfluenceRatio: Double;
+  ElapsedSeconds, Alpha: Double;
+  NowTicks: Int64;
+begin
+  if (AState = nil) or (AState.BodyCount < 3) or
+     not (FEngine.Status in [ssRunning, ssPaused]) then
+    Exit;
+
+  CentralIndex := 0;
+  for I := 1 to AState.BodyCount - 1 do
+    if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then
+      CentralIndex := I;
+
+  NowTicks := TStopwatch.GetTimeStamp;
+  CheckEncounters := (FLastEncounterCheckTicks = 0) or
+    ((NowTicks - FLastEncounterCheckTicks) / TStopwatch.Frequency >=
+      EncounterCheckIntervalSeconds);
+  if CheckEncounters then
+  begin
+    FLastEncounterCheckTicks := NowTicks;
+    try
+      Encounters := TEncounterDetector.DetectAccelerationInfluenceEncounters(
+        AState, CentralIndex, InfluenceThreshold, PredictionHorizonDays);
+    except
+      on E: Exception do
+        Encounters := nil;
+    end;
+  end;
+
+  if FTargetSimulationDaysPerSecond <= 0.0 then
+    BaseRate := 500.0
+  else
+    BaseRate := FTargetSimulationDaysPerSecond;
+
+  DesiredRate := BaseRate;
+  if CheckEncounters and (Length(Encounters) > 0) then
+  begin
+    for Encounter in Encounters do
+    begin
+      InfluenceRatio := EnsureRange(
+        Encounter.PredictedInfluenceFraction / InfluenceThreshold,
+        1.0, 1.0 / Sqr(MinimumRateFraction));
+      EncounterRate := BaseRate * Max(MinimumRateFraction,
+        1.0 / Sqrt(InfluenceRatio));
+      if EncounterRate < DesiredRate then
+        DesiredRate := EncounterRate;
+    end;
+    FLastEncounterTicks := NowTicks;
+    FLastEncounterTargetRate := DesiredRate;
+  end;
+
+  if (FLastEncounterTicks <> 0) and
+    ((NowTicks - FLastEncounterTicks) / TStopwatch.Frequency <
+      RecoveryHoldSeconds) then
+    DesiredRate := Min(BaseRate, FLastEncounterTargetRate)
+  else
+    FLastEncounterTicks := 0;
+
+  ElapsedSeconds := (NowTicks - FLastAdaptiveUpdateTicks) /
+    TStopwatch.Frequency;
+  FLastAdaptiveUpdateTicks := NowTicks;
+  if ElapsedSeconds <= 0.0 then
+    Exit;
+
+  Alpha := 1.0 - Exp(-ElapsedSeconds / SmoothingTimeSeconds);
+  FAdaptivePlaybackRate := FAdaptivePlaybackRate +
+    (DesiredRate - FAdaptivePlaybackRate) * Alpha;
+
+  if FTargetSimulationDaysPerSecond <= 0.0 then
+  begin
+    if FAdaptivePlaybackRate >= BaseRate * 0.995 then
+      FEngine.TargetSimulationDaysPerSecond := 0.0
+    else
+      FEngine.TargetSimulationDaysPerSecond := FAdaptivePlaybackRate;
+  end
+  else
+    FEngine.TargetSimulationDaysPerSecond :=
+      Max(0.001, FAdaptivePlaybackRate);
+end;
+
 procedure TForm1.RefreshTimerTick(Sender: TObject);
 var
   Snapshot: TSystemState;
@@ -472,6 +600,7 @@ begin
   try
     FView.UpdateState(Snapshot);
     FDisplayedTimeDays := Snapshot.TimeDays;
+    UpdateAdaptivePlaybackRate(Snapshot);
 
     LNowTicks := TStopwatch.GetTimeStamp;
     LElapsedSeconds := (LNowTicks - FLastSpeedSampleTicks) /

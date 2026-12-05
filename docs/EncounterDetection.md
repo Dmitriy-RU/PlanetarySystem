@@ -1,55 +1,57 @@
-# Close-Approach Detection
+# Gravitational Influence Screening
 
 ## Purpose
 
-The encounter detector identifies body pairs that are either already within a configured separation threshold or are predicted to pass within that threshold during a finite prediction horizon.
+The encounter detector identifies pairs of non-central bodies whose mutual gravitational influence becomes significant relative to the background acceleration acting on either body. It evaluates both the current state and a short linear prediction.
 
-The detector is part of the physics event layer. It does not modify the system state, advance simulation time, change the integration step, or select a physical model.
+The detector does not modify the system state, advance simulation time, change the integration step, or select a physical model. The VCL layer uses its output only to adjust wall-clock playback pacing.
 
-## Screening model
+## Influence measure
 
-For each unordered pair of bodies, the detector forms relative position and velocity vectors:
-
-- r = positionB - positionA
-- v = velocityB - velocityA
-
-It estimates the time of closest approach under constant relative velocity:
+For a candidate pair A and B, the acceleration contribution from B acting on A is:
 
 ```text
-t = clamp(-dot(r, v) / dot(v, v), 0, horizon)
+a(A <- B) = G * mass(B) / distance(A, B)^2
 ```
 
-If relative velocity is zero, the estimated closest-approach time is zero. The predicted separation is the length of r + v * t.
+The background acceleration is the sum of acceleration magnitudes from all other bodies acting on A, excluding B. The central body is included in this background. The same calculation is performed in the opposite direction.
 
-A pair is returned when its current separation or its predicted separation is less than or equal to the configured detection distance.
+To avoid unstable division when the background is very small, the pair's normalized influence is:
+
+```text
+influence = pair_acceleration / (pair_acceleration + background_acceleration)
+```
+
+The pair score is the larger of the two directional influence fractions. This is a magnitude-based comparison, not a ratio of resultant acceleration vectors, so vector cancellation does not create artificial spikes.
+
+The detector predicts the pair's linear-motion closest-approach time within the requested horizon. It estimates the pair acceleration at that time using linearly extrapolated positions and compares it with the current background acceleration. Holding the background as a reference keeps the screening O(N^2) while still detecting a rapidly growing pair contribution over the short prediction horizon. A pair is returned when either its current or predicted influence fraction reaches the configured threshold.
 
 ## API
 
 ```pascal
-Encounters := TEncounterDetector.Detect(
+Encounters := TEncounterDetector.DetectAccelerationInfluenceEncounters(
   State,
-  DetectionDistanceAU,
+  CentralBodyIndex,
+  InfluenceThreshold,
   HorizonDays);
 ```
 
+The most massive body is normally supplied as the central body and is excluded from candidate pairs. Its acceleration contribution remains part of the background for every candidate body.
+
 Each TEncounter contains:
 
-- BodyIndexA and BodyIndexB: indices in the supplied state, with A less than B;
-- CurrentDistanceAU: current pair separation;
-- PredictedMinimumDistanceAU: minimum separation estimated within the horizon;
+- BodyIndexA and BodyIndexB: candidate body indices, with A less than B;
+- CurrentDistanceAU and PredictedMinimumDistanceAU: current and linearly predicted pair separation;
+- CurrentInfluenceFraction: current pair contribution relative to pair plus background acceleration;
+- PredictedInfluenceFraction: the same measure at the predicted closest-approach time;
 - TimeToClosestApproachDays: estimated time from the current state.
 
-The detection distance must be finite and positive. The horizon must be finite and non-negative. Invalid state arrays and non-finite relative position or velocity values are rejected.
+The influence threshold must be finite and between zero and one. The horizon must be finite and non-negative.
 
-## Important limitations
+## Limitations
 
-This is a linear-motion screening estimate, not an N-body trajectory prediction. It ignores gravitational acceleration during the prediction horizon. Consequently:
+This is a low-cost screening heuristic, not a gravitational trajectory predictor. The prediction assumes constant relative velocity for the candidate pair. The pair acceleration is extrapolated to the predicted closest-approach time, while the background acceleration is held at its current value as a reference. It can therefore report false positives or miss encounters when gravitational curvature or rapid changes in the wider system are important.
 
-- it is suitable as an inexpensive first screening stage;
-- it can report false positives when gravity bends the trajectory away;
-- it can miss encounters when gravitational focusing bends a trajectory toward another body;
-- its horizon and distance threshold must be selected conservatively for the population and integration regime.
+The influence fraction measures the relative importance of one pair at an instant. It is not a direct measure of long-term orbital instability, collision probability, or energy exchange. The threshold must be calibrated against representative systems.
 
-A later refinement can use acceleration-aware prediction, orbital geometry, Hill-radius criteria, and adaptive re-evaluation. The current detector is deliberately independent of the integrator and simulation engine so it can be tested and refined without changing established integration behavior.
-
-The implementation currently checks every pair and therefore has O(N²) complexity. Spatial hierarchies or candidate-pair caches are future optimizations for large populations.
+The implementation first computes the sum of acceleration magnitudes acting on each body in O(N^2), then screens all non-central pairs in O(N^2). The complete pass is therefore O(N^2), with O(N) temporary storage.
