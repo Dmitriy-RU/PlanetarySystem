@@ -25,6 +25,7 @@ type
   TForm1 = class(TForm)
   private
     FEngine: TSimulationEngine;
+    FMainPlacementRestored: Boolean;
     FView: TSystemView;
     FDiagnosticsWindow: TForm;
     FEventsWindow: TForm;
@@ -87,6 +88,7 @@ type
     function CreateInitialSystem: TSystemState;
   published
     procedure FormCreate(Sender: TObject);
+    procedure FormShow(Sender: TObject);
   public
     destructor Destroy; override;
   end;
@@ -261,7 +263,6 @@ var
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
-  RestoreWindowPlacement(Self, 'Main', 1100, 720);
 
   FDiagnosticsWindow := TForm.Create(Self);
   FDiagnosticsWindow.Caption := 'System diagnostics and orbital elements';
@@ -468,6 +469,15 @@ begin
   UpdateStatus;
   FDiagnosticsWindow.Show;
   FEventsWindow.Show;
+end;
+
+procedure TForm1.FormShow(Sender: TObject);
+begin
+  if FMainPlacementRestored then
+    Exit;
+
+  FMainPlacementRestored := True;
+  RestoreWindowPlacement(Self, 'Main', 1100, 720);
 end;
 
 procedure TForm1.StartButtonClick(Sender: TObject);
