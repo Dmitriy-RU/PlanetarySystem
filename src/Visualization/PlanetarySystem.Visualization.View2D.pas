@@ -22,6 +22,7 @@ type
   TSystemView = class(TCustomControl)
   private const
     TrailCapacity = 360;
+    MaxTrailPoints = 250000;
   private
     FBodyInfo: TArray<TBodyInfo>;
     FPositionX: TArray<Double>;
@@ -29,6 +30,7 @@ type
     FTrails: TArray<TWorldTrail>;
     FTrailCounts: TArray<Integer>;
     FTrailNext: TArray<Integer>;
+    FTrailCapacity: Integer;
     FCameraX: Double;
     FCameraY: Double;
     FZoom: Double;
@@ -87,24 +89,40 @@ procedure TSystemView.ResetTrails(const ACount: Integer);
 var
   I: Integer;
 begin
+  if ACount <= 0 then
+    FTrailCapacity := 0
+  else if ACount > MaxTrailPoints div 12 then
+    FTrailCapacity := 0
+  else
+    FTrailCapacity := Min(TrailCapacity, Max(12, MaxTrailPoints div ACount));
+
+  if FTrailCapacity = 0 then
+  begin
+    SetLength(FTrails, 0);
+    SetLength(FTrailCounts, 0);
+    SetLength(FTrailNext, 0);
+    Exit;
+  end;
+
   SetLength(FTrails, ACount);
   SetLength(FTrailCounts, ACount);
   SetLength(FTrailNext, ACount);
   for I := 0 to ACount - 1 do
-    SetLength(FTrails[I], TrailCapacity);
+    SetLength(FTrails[I], FTrailCapacity);
 end;
 
 procedure TSystemView.AppendTrailPoint(const AIndex: Integer);
 var
   LNext: Integer;
 begin
-  if (AIndex < 0) or (AIndex >= Length(FTrails)) then
+  if (FTrailCapacity <= 0) or (AIndex < 0) or
+     (AIndex >= Length(FTrails)) then
     Exit;
 
   LNext := FTrailNext[AIndex];
   FTrails[AIndex][LNext].X := FPositionX[AIndex];
   FTrails[AIndex][LNext].Y := FPositionY[AIndex];
-  FTrailNext[AIndex] := (LNext + 1) mod TrailCapacity;
+  FTrailNext[AIndex] := (LNext + 1) mod FTrailCapacity;
   if FTrailCounts[AIndex] < TrailCapacity then
     Inc(FTrailCounts[AIndex]);
 end;
@@ -220,7 +238,7 @@ begin
     SetLength(LPoints, LCount);
     for J := 0 to LCount - 1 do
     begin
-      LIndex := (FTrailNext[I] - LCount + J + TrailCapacity) mod TrailCapacity;
+      LIndex := (FTrailNext[I] - LCount + J + FTrailCapacity) mod FTrailCapacity;
       LPoints[J] := WorldToScreen(FTrails[I][LIndex].X, FTrails[I][LIndex].Y);
     end;
 
@@ -240,7 +258,7 @@ begin
     Canvas.Ellipse(LCenter.X - LSize, LCenter.Y - LSize,
       LCenter.X + LSize + 1, LCenter.Y + LSize + 1);
 
-    if FBodyInfo[I].Name <> '' then
+    if (FBodyInfo[I].Name <> '') and (Length(FBodyInfo) <= 300) then
     begin
       Canvas.Font.Name := 'Segoe UI';
       Canvas.Font.Size := 9;
