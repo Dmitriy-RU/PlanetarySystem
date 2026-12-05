@@ -75,6 +75,7 @@
         <DCCReference Include="PlanetarySystem.Physics.Diagnostics.Tests.pas"/>
         <DCCReference Include="..\..\src\Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas"/>
         <DCCReference Include="PlanetarySystem.Physics.Orbits.ElementsTests.pas"/>
+        <DCCReference Include="PlanetarySystem.Physics.ThreeBodyTests.pas"/>
         <DCCReference Include="..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas"/>
         <DCCReference Include="PlanetarySystem.Simulation.EngineTests.pas"/>
         <BuildConfiguration Include="Base">
