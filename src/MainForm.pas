@@ -25,6 +25,7 @@ type
     FResetViewButton: TButton;
     FStatusLabel: TLabel;
     FRefreshTimer: TTimer;
+    FDisplayedTimeDays: Double;
     procedure FormCreate(Sender: TObject);
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
@@ -163,6 +164,7 @@ begin
   FRefreshTimer.Enabled := False;
   FRefreshTimer.Interval := 33;
   FRefreshTimer.OnTimer := RefreshTimerTick;
+  FDisplayedTimeDays := InitialState.TimeDays;
   UpdateStatus;
 end;
 
@@ -232,6 +234,7 @@ begin
   Snapshot := FEngine.GetSnapshot;
   try
     FView.UpdateState(Snapshot);
+    FDisplayedTimeDays := Snapshot.TimeDays;
   finally
     Snapshot.Free;
   end;
@@ -252,7 +255,6 @@ end;
 
 procedure TForm1.UpdateStatus;
 var
-  Snapshot: TSystemState;
   StatusText: string;
 begin
   if not Assigned(FEngine) then
@@ -269,15 +271,10 @@ begin
     StatusText := 'Unknown';
   end;
 
-  Snapshot := FEngine.GetSnapshot;
-  try
-    FStatusLabel.Caption := Format(
-      '%s  |  Time: %.2f days  |  Steps: %s  |  60 steps/s',
-      [StatusText, Snapshot.TimeDays,
-       FormatFloat('0', FEngine.CompletedSteps)]);
-  finally
-    Snapshot.Free;
-  end;
+  FStatusLabel.Caption := Format(
+    '%s  |  Time: %.2f days  |  Steps: %s  |  60 steps/s',
+    [StatusText, FDisplayedTimeDays,
+     FormatFloat('0', FEngine.CompletedSteps)]);
 end;
 
 end.
