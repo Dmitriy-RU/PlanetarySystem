@@ -12,7 +12,11 @@ uses
   PlanetarySystem.Physics.Integrators.Leapfrog in
     '..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
   PlanetarySystem.Physics.Integrators.LeapfrogTests in
-    'PlanetarySystem.Physics.Integrators.LeapfrogTests.pas';
+    'PlanetarySystem.Physics.Integrators.LeapfrogTests.pas',
+  PlanetarySystem.Simulation.Engine in
+    '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
+  PlanetarySystem.Simulation.EngineTests in
+    'PlanetarySystem.Simulation.EngineTests.pas';
 
 procedure CheckNear(const AActual, AExpected, ATolerance: Double;
   const AMessage: string);
@@ -202,6 +206,7 @@ begin
   TestCoincidentBodiesRejected;
   TestNegativeMassRejected;
   RunLeapfrogTests;
-  Writeln('PASS: direct gravity and Leapfrog tests');
+  RunSimulationEngineTests;
+  Writeln('PASS: physics and simulation engine tests');
   Readln;
 end.
