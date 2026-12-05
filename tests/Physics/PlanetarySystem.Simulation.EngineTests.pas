@@ -11,7 +11,8 @@ uses
   System.Classes,
   Winapi.Windows,
   PlanetarySystem.Core.State,
-  PlanetarySystem.Simulation.Engine;
+  PlanetarySystem.Simulation.Engine,
+  PlanetarySystem.Simulation.Events;
 
 procedure Check(const ACondition: Boolean; const AMessage: string);
 begin
@@ -199,6 +200,87 @@ begin
   end;
 end;
 
+procedure TestEventJournalSequenceAndSnapshot;
+var
+  Journal: TEventJournal;
+  Event: TSystemEvent;
+  Events: TArray<TSystemEvent>;
+begin
+  Journal := TEventJournal.Create(3);
+  try
+    Event := Default(TSystemEvent);
+    Event.Kind := sekGravitationalEncounter;
+    Event.BodyNameA := 'Inner planet';
+    Event.BodyNameB := 'Crossing asteroid A';
+
+    Check(Journal.Add(Event) = 1, 'First event sequence must be one.');
+    Event.TimeDays := 10.0;
+    Check(Journal.Add(Event) = 2, 'Second event sequence is incorrect.');
+
+    Events := Journal.GetSnapshot;
+    Check(Length(Events) = 2, 'Journal snapshot has an incorrect length.');
+    Check(Events[0].BodyNameA = 'Inner planet',
+      'Event snapshot lost managed string data.');
+    Events[0].BodyNameA := 'Changed outside journal';
+
+    Events := Journal.GetSnapshot;
+    Check(Events[0].BodyNameA = 'Inner planet',
+      'Snapshot modification changed the journal contents.');
+  finally
+    Journal.Free;
+  end;
+end;
+
+procedure TestEventJournalCapacityAndClear;
+var
+  Journal: TEventJournal;
+  Event: TSystemEvent;
+  Events: TArray<TSystemEvent>;
+begin
+  Journal := TEventJournal.Create(2);
+  try
+    Event := Default(TSystemEvent);
+    Event.TimeDays := 1.0;
+    Journal.Add(Event);
+    Event.TimeDays := 2.0;
+    Journal.Add(Event);
+    Event.TimeDays := 3.0;
+    Journal.Add(Event);
+
+    Events := Journal.GetSnapshot;
+    Check(Length(Events) = 2, 'Journal exceeded its configured capacity.');
+    Check(Events[0].Sequence = 2,
+      'Journal did not discard the oldest event.');
+    Check(Events[1].Sequence = 3,
+      'Journal did not retain the newest event.');
+    Check(Abs(Events[0].TimeDays - 2.0) < 1.0E-12,
+      'Journal retained an incorrect event after rollover.');
+
+    Journal.Clear;
+    Check(Journal.Count = 0, 'Clear did not empty the journal.');
+    Check(Journal.Add(Event) = 4,
+      'Clearing the journal must not reset its sequence counter.');
+  finally
+    Journal.Free;
+  end;
+end;
+
+procedure TestEventJournalRejectsInvalidCapacity;
+var
+  Journal: TEventJournal;
+  Raised: Boolean;
+begin
+  Raised := False;
+  try
+    Journal := TEventJournal.Create(0);
+    Journal.Free;
+  except
+    on E: EArgumentOutOfRangeException do
+      Raised := True;
+  end;
+  Check(Raised, 'A non-positive journal capacity must be rejected.');
+end;
+
 procedure RunSimulationEngineTests;
 begin
   TestRunToEndTime;
@@ -206,6 +288,9 @@ begin
   TestPauseResumeAndStop;
   TestWorkerFailureIsReported;
   TestTargetStepsPerSecond;
+  TestEventJournalSequenceAndSnapshot;
+  TestEventJournalCapacityAndClear;
+  TestEventJournalRejectsInvalidCapacity;
 end;
 
 end.

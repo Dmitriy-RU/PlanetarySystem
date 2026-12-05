@@ -29,6 +29,8 @@ uses
     'PlanetarySystem.Physics.ThreeBodyTests.pas',
   PlanetarySystem.Simulation.Engine in
     '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
+  PlanetarySystem.Simulation.Events in
+    '..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas',
   PlanetarySystem.Simulation.EngineTests in
     'PlanetarySystem.Simulation.EngineTests.pas';
 
