@@ -116,6 +116,15 @@ begin
       CheckNear(Values.LinearMomentum.Z,
         InitialValues.LinearMomentum.Z, 1.0E-14,
         'Linear momentum Z drifted.');
+      CheckNear(Values.AngularMomentum.X,
+        InitialValues.AngularMomentum.X, 1.0E-14,
+        'Angular momentum X drifted.');
+      CheckNear(Values.AngularMomentum.Y,
+        InitialValues.AngularMomentum.Y, 1.0E-14,
+        'Angular momentum Y drifted.');
+      CheckNear(Values.AngularMomentum.Z,
+        InitialValues.AngularMomentum.Z, 1.0E-14,
+        'Angular momentum Z drifted.');
 
       if Abs((VectorLength(Values.AngularMomentum) -
         InitialAngularMomentum) / InitialAngularMomentum) > 1.0E-10 then
