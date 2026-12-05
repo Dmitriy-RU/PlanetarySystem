@@ -156,6 +156,7 @@ begin
   try
     FEngine := TSimulationEngine.Create(InitialState);
     FView.UpdateState(InitialState);
+    FDisplayedTimeDays := InitialState.TimeDays;
   finally
     InitialState.Free;
   end;
@@ -164,7 +165,6 @@ begin
   FRefreshTimer.Enabled := False;
   FRefreshTimer.Interval := 33;
   FRefreshTimer.OnTimer := RefreshTimerTick;
-  FDisplayedTimeDays := InitialState.TimeDays;
   UpdateStatus;
 end;
 
