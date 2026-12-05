@@ -8,7 +8,8 @@ uses
   PlanetarySystem.Physics.Gravity.Direct in 'Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
   PlanetarySystem.Physics.Integrators.Leapfrog in 'Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
   PlanetarySystem.Simulation.Engine in 'Simulation\PlanetarySystem.Simulation.Engine.pas',
-  PlanetarySystem.Visualization.View2D in 'Visualization\PlanetarySystem.Visualization.View2D.pas';
+  PlanetarySystem.Visualization.View2D in 'Visualization\PlanetarySystem.Visualization.View2D.pas',
+  PlanetarySystem.Physics.Diagnostics.System in 'Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas';
 
 {$R *.res}
 

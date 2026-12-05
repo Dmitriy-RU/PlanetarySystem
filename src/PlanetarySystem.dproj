@@ -133,6 +133,7 @@
         <DCCReference Include="Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Engine.pas"/>
         <DCCReference Include="Visualization\PlanetarySystem.Visualization.View2D.pas"/>
+        <DCCReference Include="Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
@@ -158,6 +159,18 @@
                 <DeployFile LocalName="Win32\Debug\PlanetarySystem.exe" Configuration="Debug" Class="ProjectOutput">
                     <Platform Name="Win32">
                         <RemoteName>PlanetarySystem.exe</RemoteName>
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
+                <DeployFile LocalName="Win64\Debug\PlanetarySystem.exe" Configuration="Debug" Class="ProjectOutput">
+                    <Platform Name="Win64">
+                        <RemoteName>PlanetarySystem.exe</RemoteName>
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
+                <DeployFile LocalName="Win64\Debug\PlanetarySystem.rsm" Configuration="Debug" Class="DebugSymbols">
+                    <Platform Name="Win64">
+                        <RemoteName>PlanetarySystem.rsm</RemoteName>
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>

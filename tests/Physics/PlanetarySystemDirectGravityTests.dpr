@@ -13,6 +13,10 @@ uses
     '..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
   PlanetarySystem.Physics.Integrators.LeapfrogTests in
     'PlanetarySystem.Physics.Integrators.LeapfrogTests.pas',
+  PlanetarySystem.Physics.Diagnostics.System in
+    '..\..\src\Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas',
+  PlanetarySystem.Physics.Diagnostics.Tests in
+    'PlanetarySystem.Physics.Diagnostics.Tests.pas',
   PlanetarySystem.Simulation.Engine in
     '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.EngineTests in
@@ -206,7 +210,8 @@ begin
   TestCoincidentBodiesRejected;
   TestNegativeMassRejected;
   RunLeapfrogTests;
+  RunSystemDiagnosticsTests;
   RunSimulationEngineTests;
-  Writeln('PASS: physics and simulation engine tests');
+  Writeln('PASS: physics, diagnostics and simulation engine tests');
   Readln;
 end.
