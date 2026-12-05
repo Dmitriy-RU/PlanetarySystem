@@ -18,7 +18,7 @@ The initial velocities are two-body circular estimates. They are not an exact th
 
 The main form calculates osculating two-body elements for every non-central body relative to the most massive body. The displayed values are instantaneous diagnostics, not fixed orbital parameters. In a multi-body system the star-relative osculating semi-major axes and eccentricities can evolve even though the full Newtonian system is conservative.
 
-The simulation uses the existing direct-gravity N-body calculation and Leapfrog KDK integrator. The demonstration uses a one-day integration step.
+The simulation uses the existing direct-gravity N-body calculation and Leapfrog KDK integrator. The three-body regression test uses a one-day integration step; the VCL demonstration currently uses a half-day integration step.
 
 ## Regression test
 
