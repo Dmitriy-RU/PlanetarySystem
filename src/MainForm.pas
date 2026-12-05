@@ -26,7 +26,6 @@ type
     FStatusLabel: TLabel;
     FRefreshTimer: TTimer;
     FDisplayedTimeDays: Double;
-    procedure FormCreate(Sender: TObject);
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
     procedure StopButtonClick(Sender: TObject);
@@ -34,6 +33,8 @@ type
     procedure RefreshTimerTick(Sender: TObject);
     procedure UpdateStatus;
     function CreateInitialSystem: TSystemState;
+  published
+    procedure FormCreate(Sender: TObject);
   public
     destructor Destroy; override;
   end;
