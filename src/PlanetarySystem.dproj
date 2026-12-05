@@ -129,6 +129,7 @@
         </DCCReference>
         <DCCReference Include="Core\PlanetarySystem.Core.Types.pas"/>
         <DCCReference Include="Core\PlanetarySystem.Core.State.pas"/>
+        <DCCReference Include="Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas"/>
         <DCCReference Include="Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas"/>
         <DCCReference Include="Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Engine.pas"/>
