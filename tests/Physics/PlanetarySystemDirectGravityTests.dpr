@@ -220,6 +220,7 @@ begin
   RunOrbitalElementsTests;
   RunThreeBodyPerturbationTests;
   RunSimulationEngineTests;
-  Writeln('PASS: physics, diagnostics, orbital elements, three-body perturbations and simulation engine tests');
+  RunEncounterDetectionTests;
+  Writeln('PASS: physics, diagnostics, orbital elements, three-body perturbations, simulation engine and encounter detection tests');
   Readln;
 end.
