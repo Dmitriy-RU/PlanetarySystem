@@ -168,12 +168,44 @@ begin
   end;
 end;
 
+procedure TestTargetStepsPerSecond;
+var
+  InitialState: TSystemState;
+  Engine: TSimulationEngine;
+  Raised: Boolean;
+begin
+  InitialState := TSystemState.Create;
+  try
+    InitialState.SetBodyCount(1);
+    Engine := TSimulationEngine.Create(InitialState);
+    try
+      Engine.TargetStepsPerSecond := 60.0;
+      Check(Abs(Engine.TargetStepsPerSecond - 60.0) < 1.0E-12,
+        'Target step rate was not stored.');
+
+      Raised := False;
+      try
+        Engine.TargetStepsPerSecond := -1.0;
+      except
+        on E: EArgumentOutOfRangeException do
+          Raised := True;
+      end;
+      Check(Raised, 'Negative target step rate must be rejected.');
+    finally
+      Engine.Free;
+    end;
+  finally
+    InitialState.Free;
+  end;
+end;
+
 procedure RunSimulationEngineTests;
 begin
   TestRunToEndTime;
   TestInitialStateIsCopied;
   TestPauseResumeAndStop;
   TestWorkerFailureIsReported;
+  TestTargetStepsPerSecond;
 end;
 
 end.

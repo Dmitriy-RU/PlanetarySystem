@@ -1,17 +1,43 @@
-﻿unit MainForm;
+unit MainForm;
 
 interface
 
 uses
-  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes, Vcl.Graphics,
-  Vcl.Controls, Vcl.Forms, Vcl.Dialogs;
+  System.SysUtils,
+  System.Classes,
+  Vcl.Forms,
+  Vcl.Controls,
+  Vcl.StdCtrls,
+  Vcl.ExtCtrls,
+  Vcl.Graphics,
+  PlanetarySystem.Core.State,
+  PlanetarySystem.Simulation.Engine,
+  PlanetarySystem.Visualization.View2D;
 
 type
   TForm1 = class(TForm)
   private
-    { Private declarations }
+    FEngine: TSimulationEngine;
+    FView: TSystemView;
+    FToolbar: TPanel;
+    FStartButton: TButton;
+    FPauseButton: TButton;
+    FStopButton: TButton;
+    FResetViewButton: TButton;
+    FStatusLabel: TLabel;
+    FRefreshTimer: TTimer;
+    FDisplayedTimeDays: Double;
+    procedure StartButtonClick(Sender: TObject);
+    procedure PauseButtonClick(Sender: TObject);
+    procedure StopButtonClick(Sender: TObject);
+    procedure ResetViewButtonClick(Sender: TObject);
+    procedure RefreshTimerTick(Sender: TObject);
+    procedure UpdateStatus;
+    function CreateInitialSystem: TSystemState;
+  published
+    procedure FormCreate(Sender: TObject);
   public
-    { Public declarations }
+    destructor Destroy; override;
   end;
 
 var
@@ -20,5 +46,237 @@ var
 implementation
 
 {$R *.dfm}
+
+uses
+  System.Math,
+  PlanetarySystem.Core.Types;
+
+destructor TForm1.Destroy;
+begin
+  if Assigned(FRefreshTimer) then
+    FRefreshTimer.Enabled := False;
+  if Assigned(FEngine) then
+  begin
+    FEngine.Stop;
+    FEngine.Free;
+    FEngine := nil;
+  end;
+  inherited;
+end;
+
+function TForm1.CreateInitialSystem: TSystemState;
+var
+  EarthMass, TotalMass, RelativeVelocity: Double;
+begin
+  Result := TSystemState.Create;
+  try
+    Result.SetBodyCount(2);
+
+    EarthMass := 3.0034896E-6;
+    TotalMass := 1.0 + EarthMass;
+    RelativeVelocity := Sqrt(
+      GravitationalConstantAU3PerSolarMassDay2 * TotalMass);
+
+    Result.BodyInfo[0].Id := 1;
+    Result.BodyInfo[0].Name := 'Sun';
+    Result.BodyInfo[0].Kind := bkStar;
+    Result.MassSolar[0] := 1.0;
+    Result.RadiusAU[0] := 0.00465047;
+    Result.PositionXAU[0] := -EarthMass / TotalMass;
+    Result.VelocityYAUPerDay[0] := -EarthMass / TotalMass * RelativeVelocity;
+
+    Result.BodyInfo[1].Id := 2;
+    Result.BodyInfo[1].Name := 'Earth';
+    Result.BodyInfo[1].Kind := bkPlanet;
+    Result.MassSolar[1] := EarthMass;
+    Result.RadiusAU[1] := 4.2635E-5;
+    Result.PositionXAU[1] := 1.0 - EarthMass / TotalMass;
+    Result.VelocityYAUPerDay[1] := RelativeVelocity / TotalMass;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TForm1.FormCreate(Sender: TObject);
+var
+  InitialState: TSystemState;
+begin
+  Caption := 'Planetary System Simulator';
+  Width := 1100;
+  Height := 720;
+  Position := poScreenCenter;
+
+  FToolbar := TPanel.Create(Self);
+  FToolbar.Parent := Self;
+  FToolbar.Align := alTop;
+  FToolbar.Height := 48;
+  FToolbar.BevelOuter := bvNone;
+  FToolbar.ParentBackground := False;
+  FToolbar.Color := clBtnFace;
+
+  FStartButton := TButton.Create(Self);
+  FStartButton.Parent := FToolbar;
+  FStartButton.SetBounds(8, 8, 84, 30);
+  FStartButton.Caption := 'Start';
+  FStartButton.OnClick := StartButtonClick;
+
+  FPauseButton := TButton.Create(Self);
+  FPauseButton.Parent := FToolbar;
+  FPauseButton.SetBounds(100, 8, 84, 30);
+  FPauseButton.Caption := 'Pause';
+  FPauseButton.Enabled := False;
+  FPauseButton.OnClick := PauseButtonClick;
+
+  FStopButton := TButton.Create(Self);
+  FStopButton.Parent := FToolbar;
+  FStopButton.SetBounds(192, 8, 84, 30);
+  FStopButton.Caption := 'Stop';
+  FStopButton.Enabled := False;
+  FStopButton.OnClick := StopButtonClick;
+
+  FResetViewButton := TButton.Create(Self);
+  FResetViewButton.Parent := FToolbar;
+  FResetViewButton.SetBounds(284, 8, 104, 30);
+  FResetViewButton.Caption := 'Reset view';
+  FResetViewButton.OnClick := ResetViewButtonClick;
+
+  FStatusLabel := TLabel.Create(Self);
+  FStatusLabel.Parent := FToolbar;
+  FStatusLabel.Align := alRight;
+  FStatusLabel.Width := 620;
+  FStatusLabel.Layout := tlCenter;
+  FStatusLabel.Alignment := taRightJustify;
+  FStatusLabel.Margins.Right := 12;
+  FStatusLabel.Caption := 'Ready';
+
+  FView := TSystemView.Create(Self);
+  FView.Parent := Self;
+  FView.Align := alClient;
+
+  InitialState := CreateInitialSystem;
+  try
+    FEngine := TSimulationEngine.Create(InitialState);
+    FView.UpdateState(InitialState);
+    FDisplayedTimeDays := InitialState.TimeDays;
+  finally
+    InitialState.Free;
+  end;
+
+  FRefreshTimer := TTimer.Create(Self);
+  FRefreshTimer.Enabled := False;
+  FRefreshTimer.Interval := 33;
+  FRefreshTimer.OnTimer := RefreshTimerTick;
+  UpdateStatus;
+end;
+
+procedure TForm1.StartButtonClick(Sender: TObject);
+begin
+  if not Assigned(FEngine) or (FEngine.Status <> ssIdle) then
+    Exit;
+
+  try
+    FEngine.TargetStepsPerSecond := 60.0;
+    FEngine.Start(365.25 * 1000.0, 0.5);
+
+    FStartButton.Enabled := False;
+    FPauseButton.Enabled := True;
+    FStopButton.Enabled := True;
+    FRefreshTimer.Enabled := True;
+    UpdateStatus;
+  except
+    on E: Exception do
+    begin
+      FStatusLabel.Caption := 'Start failed: ' + E.Message;
+      FStartButton.Enabled := True;
+    end;
+  end;
+end;
+
+procedure TForm1.PauseButtonClick(Sender: TObject);
+begin
+  if not Assigned(FEngine) then
+    Exit;
+
+  case FEngine.Status of
+    ssRunning:
+      begin
+        FEngine.Pause;
+        FPauseButton.Caption := 'Resume';
+      end;
+    ssPaused:
+      begin
+        FEngine.Resume;
+        FPauseButton.Caption := 'Pause';
+      end;
+  end;
+  UpdateStatus;
+end;
+
+procedure TForm1.StopButtonClick(Sender: TObject);
+begin
+  if Assigned(FEngine) then
+    FEngine.Stop;
+  RefreshTimerTick(nil);
+end;
+
+procedure TForm1.ResetViewButtonClick(Sender: TObject);
+begin
+  FView.ResetCamera;
+end;
+
+procedure TForm1.RefreshTimerTick(Sender: TObject);
+var
+  Snapshot: TSystemState;
+  LStatus: TSimulationStatus;
+begin
+  if not Assigned(FEngine) then
+    Exit;
+
+  Snapshot := FEngine.GetSnapshot;
+  try
+    FView.UpdateState(Snapshot);
+    FDisplayedTimeDays := Snapshot.TimeDays;
+  finally
+    Snapshot.Free;
+  end;
+
+  LStatus := FEngine.Status;
+  UpdateStatus;
+
+  if LStatus in [ssCompleted, ssStopped, ssFailed] then
+  begin
+    FRefreshTimer.Enabled := False;
+    FPauseButton.Enabled := False;
+    FStopButton.Enabled := False;
+    FPauseButton.Caption := 'Pause';
+    if LStatus = ssFailed then
+      FStatusLabel.Caption := FStatusLabel.Caption + ' | ' + FEngine.ErrorMessage;
+  end;
+end;
+
+procedure TForm1.UpdateStatus;
+var
+  StatusText: string;
+begin
+  if not Assigned(FEngine) then
+    Exit;
+
+  case FEngine.Status of
+    ssIdle: StatusText := 'Ready';
+    ssRunning: StatusText := 'Running';
+    ssPaused: StatusText := 'Paused';
+    ssCompleted: StatusText := 'Completed';
+    ssStopped: StatusText := 'Stopped';
+    ssFailed: StatusText := 'Failed';
+  else
+    StatusText := 'Unknown';
+  end;
+
+  FStatusLabel.Caption := Format(
+    '%s  |  Time: %.2f days  |  Steps: %s  |  60 steps/s',
+    [StatusText, FDisplayedTimeDays,
+     FormatFloat('0', FEngine.CompletedSteps)]);
+end;
 
 end.
