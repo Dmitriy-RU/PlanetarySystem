@@ -495,7 +495,7 @@ end;
 
 procedure TForm1.UpdateAdaptivePlaybackRate(const AState: TSystemState);
 const
-  HillRadiusMultiplier = 4.0;
+  InfluenceThreshold = 0.01;
   PredictionHorizonDays = 365.25 * 2.0;
   MinimumRateFraction = 0.01;
   RecoveryHoldSeconds = 1.5;
@@ -506,7 +506,7 @@ var
   Encounters: TArray<TEncounter>;
   Encounter: TEncounter;
   CheckEncounters: Boolean;
-  BaseRate, DesiredRate, EncounterRate, DistanceRatio: Double;
+  BaseRate, DesiredRate, EncounterRate, InfluenceRatio: Double;
   ElapsedSeconds, Alpha: Double;
   NowTicks: Int64;
 begin
@@ -527,8 +527,8 @@ begin
   begin
     FLastEncounterCheckTicks := NowTicks;
     try
-      Encounters := TEncounterDetector.DetectMutualHillEncounters(
-        AState, CentralIndex, HillRadiusMultiplier, PredictionHorizonDays);
+      Encounters := TEncounterDetector.DetectAccelerationInfluenceEncounters(
+        AState, CentralIndex, InfluenceThreshold, PredictionHorizonDays);
     except
       on E: Exception do
         Encounters := nil;
@@ -545,11 +545,11 @@ begin
   begin
     for Encounter in Encounters do
     begin
-      DistanceRatio := EnsureRange(
-        Encounter.PredictedMinimumDistanceAU /
-          Encounter.DetectionDistanceAU, 0.0, 1.0);
-      EncounterRate := BaseRate *
-        Max(MinimumRateFraction, DistanceRatio);
+      InfluenceRatio := EnsureRange(
+        Encounter.PredictedInfluenceFraction / InfluenceThreshold,
+        1.0, 1.0 / Sqr(MinimumRateFraction));
+      EncounterRate := BaseRate * Max(MinimumRateFraction,
+        1.0 / Sqrt(InfluenceRatio));
       if EncounterRate < DesiredRate then
         DesiredRate := EncounterRate;
     end;
