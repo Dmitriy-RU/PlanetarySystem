@@ -131,7 +131,7 @@ begin
   end;
 end;
 
-procedure TestInvalidStateRejected;
+procedure TestOverflowRejected;
 var
   State: TSystemState;
   Values: TSystemDiagnosticsData;
@@ -140,7 +140,7 @@ begin
   State := TSystemState.Create;
   try
     State.SetBodyCount(1);
-    State.VelocityXAUPerDay[0] := Infinity;
+    State.VelocityXAUPerDay[0] := 1.0E308;
     Raised := False;
     try
       Values := TSystemDiagnostics.Calculate(State);
@@ -150,7 +150,7 @@ begin
     end;
 
     if not Raised then
-      raise Exception.Create('Non-finite velocity must be rejected.');
+      raise Exception.Create('Non-finite kinetic energy must be rejected.');
   finally
     State.Free;
   end;
@@ -160,7 +160,7 @@ procedure RunSystemDiagnosticsTests;
 begin
   TestKnownDiagnosticValues;
   TestDiagnosticsConservedDuringLongOrbit;
-  TestInvalidStateRejected;
+  TestOverflowRejected;
 end;
 
 end.
