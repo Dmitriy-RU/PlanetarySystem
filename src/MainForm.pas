@@ -11,6 +11,7 @@ uses
   Vcl.ExtCtrls,
   Vcl.Graphics,
   PlanetarySystem.Core.State,
+  PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Visualization.View2D,
   PlanetarySystem.Physics.Diagnostics.System;
@@ -56,8 +57,7 @@ implementation
 {$R *.dfm}
 
 uses
-  System.Math,
-  PlanetarySystem.Core.Types;
+  System.Math;
 
 function VectorLength(const AVector: TVector3D): Double;
 begin
