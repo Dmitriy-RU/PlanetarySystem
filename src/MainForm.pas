@@ -12,7 +12,8 @@ uses
   Vcl.Graphics,
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Engine,
-  PlanetarySystem.Visualization.View2D;
+  PlanetarySystem.Visualization.View2D,
+  PlanetarySystem.Physics.Diagnostics.System;
 
 type
   TForm1 = class(TForm)
@@ -25,14 +26,19 @@ type
     FStopButton: TButton;
     FResetViewButton: TButton;
     FStatusLabel: TLabel;
+    FDiagnosticsLabel: TLabel;
     FRefreshTimer: TTimer;
     FDisplayedTimeDays: Double;
+    FInitialEnergy: Double;
+    FHasInitialEnergy: Boolean;
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
     procedure StopButtonClick(Sender: TObject);
     procedure ResetViewButtonClick(Sender: TObject);
     procedure RefreshTimerTick(Sender: TObject);
     procedure UpdateStatus;
+    procedure UpdateDiagnostics(const AState: TSystemState;
+      const ASetReference: Boolean = False);
     function CreateInitialSystem: TSystemState;
   published
     procedure FormCreate(Sender: TObject);
@@ -50,6 +56,11 @@ implementation
 uses
   System.Math,
   PlanetarySystem.Core.Types;
+
+function VectorLength(const AVector: TVector3D): Double;
+begin
+  Result := Sqrt(Sqr(AVector.X) + Sqr(AVector.Y) + Sqr(AVector.Z));
+end;
 
 destructor TForm1.Destroy;
 begin
@@ -110,7 +121,7 @@ begin
   FToolbar := TPanel.Create(Self);
   FToolbar.Parent := Self;
   FToolbar.Align := alTop;
-  FToolbar.Height := 48;
+  FToolbar.Height := 76;
   FToolbar.BevelOuter := bvNone;
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
@@ -150,6 +161,11 @@ begin
   FStatusLabel.Margins.Right := 12;
   FStatusLabel.Caption := 'Ready';
 
+  FDiagnosticsLabel := TLabel.Create(Self);
+  FDiagnosticsLabel.Parent := FToolbar;
+  FDiagnosticsLabel.SetBounds(8, 48, 1070, 20);
+  FDiagnosticsLabel.Caption := 'Diagnostics unavailable';
+
   FView := TSystemView.Create(Self);
   FView.Parent := Self;
   FView.Align := alClient;
@@ -159,6 +175,7 @@ begin
     FEngine := TSimulationEngine.Create(InitialState);
     FView.UpdateState(InitialState);
     FDisplayedTimeDays := InitialState.TimeDays;
+    UpdateDiagnostics(InitialState, True);
   finally
     InitialState.Free;
   end;
@@ -225,6 +242,38 @@ begin
   FView.ResetCamera;
 end;
 
+procedure TForm1.UpdateDiagnostics(const AState: TSystemState;
+  const ASetReference: Boolean);
+var
+  Values: TSystemDiagnosticsData;
+  EnergyErrorPercent, MomentumMagnitude, AngularMomentumMagnitude: Double;
+  EnergyText: string;
+begin
+  Values := TSystemDiagnostics.Calculate(AState);
+
+  if ASetReference then
+  begin
+    FInitialEnergy := Values.TotalEnergy;
+    FHasInitialEnergy := Abs(FInitialEnergy) > 1.0E-30;
+  end;
+
+  if FHasInitialEnergy then
+  begin
+    EnergyErrorPercent :=
+      100.0 * (Values.TotalEnergy - FInitialEnergy) / Abs(FInitialEnergy);
+    EnergyText := Format('dE/E0: %+.6g%%', [EnergyErrorPercent]);
+  end
+  else
+    EnergyText := 'dE/E0: n/a';
+
+  MomentumMagnitude := VectorLength(Values.LinearMomentum);
+  AngularMomentumMagnitude := VectorLength(Values.AngularMomentum);
+
+  FDiagnosticsLabel.Caption := Format(
+    '%s  |  |P|: %.6g  solar-mass AU/day  |  |L|: %.6g  solar-mass AU^2/day',
+    [EnergyText, MomentumMagnitude, AngularMomentumMagnitude]);
+end;
+
 procedure TForm1.RefreshTimerTick(Sender: TObject);
 var
   Snapshot: TSystemState;
@@ -237,6 +286,7 @@ begin
   try
     FView.UpdateState(Snapshot);
     FDisplayedTimeDays := Snapshot.TimeDays;
+    UpdateDiagnostics(Snapshot);
   finally
     Snapshot.Free;
   end;
