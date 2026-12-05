@@ -145,9 +145,9 @@ begin
   SX := ClientWidth * 0.5 + (AX - FCameraX) * FZoom;
   SY := ClientHeight * 0.5 - (AY - FCameraY) * FZoom;
 
-  if not IsFinite(SX) then
+  if IsNan(SX) or IsInfinite(SX) then
     SX := 0.0;
-  if not IsFinite(SY) then
+  if IsNan(SY) or IsInfinite(SY) then
     SY := 0.0;
 
   SX := EnsureRange(SX, -1000000.0, 1000000.0);
