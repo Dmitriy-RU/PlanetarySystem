@@ -14,6 +14,7 @@ uses
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
+  PlanetarySystem.Simulation.Events,
   PlanetarySystem.Visualization.View2D,
   PlanetarySystem.Physics.Diagnostics.System,
   PlanetarySystem.Physics.Orbits.Elements,
@@ -789,7 +790,7 @@ begin
 
   SelectedSequence := '';
   if Assigned(FEventList.Selected) and
-     (FEventList.Selected.SubItems.Count >= 4) then
+     (FEventList.Selected.SubItems.Count >= 5) then
     SelectedSequence := FEventList.Selected.SubItems[4];
 
   FilterText := Trim(FEventBodyFilter.Text);
@@ -845,8 +846,7 @@ begin
   else
     FLastEventSequence := 0;
   FEventsDirty := False;
-  FEventCountLabel.Caption := Format('Events: %d / %d',
-    [Length(Events), FEngine.EventCount]);
+  FEventCountLabel.Caption := Format('Events: %d', [FEngine.EventCount]);
   UpdateEventDetails;
 end;
 
@@ -860,7 +860,7 @@ var
   KindText: string;
 begin
   if not Assigned(FEventList.Selected) or
-     (FEventList.Selected.SubItems.Count < 4) then
+     (FEventList.Selected.SubItems.Count < 5) then
   begin
     FEventDetails.Lines.Text := 'Select an event to inspect its details';
     Exit;
