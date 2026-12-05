@@ -86,15 +86,15 @@ begin
   try
     Result.TimeDays := ASource.TimeDays;
     Result.SetBodyCount(ASource.BodyCount);
-    Result.BodyInfo := Copy(ASource.BodyInfo);
-    Result.MassSolar := Copy(ASource.MassSolar);
-    Result.RadiusAU := Copy(ASource.RadiusAU);
-    Result.PositionXAU := Copy(ASource.PositionXAU);
-    Result.PositionYAU := Copy(ASource.PositionYAU);
-    Result.PositionZAU := Copy(ASource.PositionZAU);
-    Result.VelocityXAUPerDay := Copy(ASource.VelocityXAUPerDay);
-    Result.VelocityYAUPerDay := Copy(ASource.VelocityYAUPerDay);
-    Result.VelocityZAUPerDay := Copy(ASource.VelocityZAUPerDay);
+    Result.BodyInfo := Copy(ASource.BodyInfo, 0, Length(ASource.BodyInfo));
+    Result.MassSolar := Copy(ASource.MassSolar, 0, Length(ASource.MassSolar));
+    Result.RadiusAU := Copy(ASource.RadiusAU, 0, Length(ASource.RadiusAU));
+    Result.PositionXAU := Copy(ASource.PositionXAU, 0, Length(ASource.PositionXAU));
+    Result.PositionYAU := Copy(ASource.PositionYAU, 0, Length(ASource.PositionYAU));
+    Result.PositionZAU := Copy(ASource.PositionZAU, 0, Length(ASource.PositionZAU));
+    Result.VelocityXAUPerDay := Copy(ASource.VelocityXAUPerDay, 0, Length(ASource.VelocityXAUPerDay));
+    Result.VelocityYAUPerDay := Copy(ASource.VelocityYAUPerDay, 0, Length(ASource.VelocityYAUPerDay));
+    Result.VelocityZAUPerDay := Copy(ASource.VelocityZAUPerDay, 0, Length(ASource.VelocityZAUPerDay));
   except
     Result.Free;
     raise;
