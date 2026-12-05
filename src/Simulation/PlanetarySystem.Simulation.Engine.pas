@@ -380,9 +380,10 @@ begin
 
     if LRate <> APreviousRate then
     begin
-      // A live slider change starts a fresh pacing interval at the new rate.
+      // Apply the new rate to the current step without adding an extra
+      // full step interval after its computation has already finished.
       LStepTicks := Max(1, Round(TStopwatch.Frequency * AStepDays / LRate));
-      ANextDeadlineTicks := TStopwatch.GetTimeStamp + LStepTicks;
+      ANextDeadlineTicks := AStepStartedAt + LStepTicks;
       APreviousRate := LRate;
     end;
 
