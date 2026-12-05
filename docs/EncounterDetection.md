@@ -37,6 +37,7 @@ Each TEncounter contains:
 - BodyIndexA and BodyIndexB: indices in the supplied state, with A less than B;
 - CurrentDistanceAU: current pair separation;
 - PredictedMinimumDistanceAU: minimum separation estimated within the horizon;
+- DetectionDistanceAU: threshold used for this pair;
 - TimeToClosestApproachDays: estimated time from the current state.
 
 The detection distance must be finite and positive. The horizon must be finite and non-negative. Invalid state arrays and non-finite relative position or velocity values are rejected.
