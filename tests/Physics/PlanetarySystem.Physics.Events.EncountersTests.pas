@@ -220,8 +220,11 @@ begin
     Require((Encounters[0].BodyIndexA = 1) and
       (Encounters[0].BodyIndexB = 2),
       'Acceleration influence detection must exclude the central body.');
-    ExpectedInfluence := (0.001 / Sqr(0.1)) /
-      ((0.001 / Sqr(0.1)) + (1.0 / Sqr(1.0)));
+    ExpectedInfluence := Max(
+      (0.001 / Sqr(0.1)) /
+        ((0.001 / Sqr(0.1)) + (1.0 / Sqr(1.0))),
+      (0.001 / Sqr(0.1)) /
+        ((0.001 / Sqr(0.1)) + (1.0 / Sqr(1.1))));
     CheckNear(Encounters[0].CurrentInfluenceFraction, ExpectedInfluence,
       1.0E-10, 'Current acceleration influence fraction is incorrect.');
     CheckNear(Encounters[0].PredictedInfluenceFraction,
