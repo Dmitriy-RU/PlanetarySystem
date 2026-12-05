@@ -84,6 +84,39 @@ begin
   Result := Sqrt(Sqr(AVector.X) + Sqr(AVector.Y) + Sqr(AVector.Z));
 end;
 
+procedure SetKeplerianBodyState(const AState: TSystemState;
+  const ABodyIndex: Integer; const AMassSolar, ASemiMajorAxisAU,
+  AEccentricity, AArgumentPeriapsisRad, ATrueAnomalyRad: Double);
+var
+  P, Radius, Mu, VelocityScale: Double;
+  XPerifocal, YPerifocal, VXPerifocal, VYPerifocal: Double;
+  CosOmega, SinOmega: Double;
+begin
+  P := ASemiMajorAxisAU * (1.0 - Sqr(AEccentricity));
+  Radius := P / (1.0 + AEccentricity * Cos(ATrueAnomalyRad));
+  Mu := GravitationalConstantAU3PerSolarMassDay2 *
+    (1.0 + AMassSolar);
+  VelocityScale := Sqrt(Mu / P);
+
+  XPerifocal := Radius * Cos(ATrueAnomalyRad);
+  YPerifocal := Radius * Sin(ATrueAnomalyRad);
+  VXPerifocal := -VelocityScale * Sin(ATrueAnomalyRad);
+  VYPerifocal := VelocityScale *
+    (AEccentricity + Cos(ATrueAnomalyRad));
+
+  CosOmega := Cos(AArgumentPeriapsisRad);
+  SinOmega := Sin(AArgumentPeriapsisRad);
+
+  AState.PositionXAU[ABodyIndex] :=
+    XPerifocal * CosOmega - YPerifocal * SinOmega;
+  AState.PositionYAU[ABodyIndex] :=
+    XPerifocal * SinOmega + YPerifocal * CosOmega;
+  AState.VelocityXAUPerDay[ABodyIndex] :=
+    VXPerifocal * CosOmega - VYPerifocal * SinOmega;
+  AState.VelocityYAUPerDay[ABodyIndex] :=
+    VXPerifocal * SinOmega + VYPerifocal * CosOmega;
+end;
+
 destructor TForm1.Destroy;
 begin
   if Assigned(FRefreshTimer) then
@@ -99,57 +132,101 @@ end;
 
 function TForm1.CreateInitialSystem: TSystemState;
 var
-  InnerMass, OuterMass, TotalMass: Double;
+  InnerMass, OuterMass, AsteroidMass, TotalMass: Double;
   InnerVelocity, OuterVelocity: Double;
-  CenterX, CenterVelocityY: Double;
+  CenterX, CenterY, CenterVelocityX, CenterVelocityY: Double;
+  I: Integer;
 begin
   Result := TSystemState.Create;
   try
-    Result.SetBodyCount(3);
+    Result.SetBodyCount(5);
 
     InnerMass := 0.001;
     OuterMass := 0.0005;
-    TotalMass := 1.0 + InnerMass + OuterMass;
+    AsteroidMass := 1.0E-10;
 
     InnerVelocity := Sqrt(
       GravitationalConstantAU3PerSolarMassDay2 * (1.0 + InnerMass));
     OuterVelocity := Sqrt(
       GravitationalConstantAU3PerSolarMassDay2 * (1.0 + OuterMass) / 1.6);
 
-    // Start with two approximately circular, prograde orbits. Shift the
-    // complete configuration to its barycentric position and velocity.
-    CenterX := (InnerMass - 1.6 * OuterMass) / TotalMass;
-    CenterVelocityY := (InnerMass * InnerVelocity -
-      OuterMass * OuterVelocity) / TotalMass;
-
     Result.BodyInfo[0].Id := 1;
     Result.BodyInfo[0].Name := 'Star';
     Result.BodyInfo[0].Kind := bkStar;
     Result.MassSolar[0] := 1.0;
     Result.RadiusAU[0] := 0.00465047;
-    Result.PositionXAU[0] := -CenterX;
-    Result.VelocityYAUPerDay[0] := -CenterVelocityY;
 
     Result.BodyInfo[1].Id := 2;
     Result.BodyInfo[1].Name := 'Inner planet';
     Result.BodyInfo[1].Kind := bkPlanet;
     Result.MassSolar[1] := InnerMass;
     Result.RadiusAU[1] := 4.0E-5;
-    Result.PositionXAU[1] := 1.0 - CenterX;
-    Result.VelocityYAUPerDay[1] := InnerVelocity - CenterVelocityY;
+    Result.PositionXAU[1] := 1.0;
+    Result.VelocityYAUPerDay[1] := InnerVelocity;
 
     Result.BodyInfo[2].Id := 3;
     Result.BodyInfo[2].Name := 'Outer planet';
     Result.BodyInfo[2].Kind := bkPlanet;
     Result.MassSolar[2] := OuterMass;
     Result.RadiusAU[2] := 3.0E-5;
-    Result.PositionXAU[2] := -1.6 - CenterX;
-    Result.VelocityYAUPerDay[2] := -OuterVelocity - CenterVelocityY;
+    Result.PositionXAU[2] := -1.6;
+    Result.VelocityYAUPerDay[2] := -OuterVelocity;
+
+    // Both eccentric asteroid orbits cross the nominal orbital radii of
+    // both planets (1.0 AU and 1.6 AU). Their different apsidal directions
+    // and phases produce distinct trajectories in the 2D demonstration.
+    Result.BodyInfo[3].Id := 4;
+    Result.BodyInfo[3].Name := 'Crossing asteroid A';
+    Result.BodyInfo[3].Kind := bkAsteroid;
+    Result.MassSolar[3] := AsteroidMass;
+    Result.RadiusAU[3] := 1.0E-8;
+    SetKeplerianBodyState(Result, 3, AsteroidMass,
+      1.3, 0.5, 0.0, Pi / 3.0);
+
+    Result.BodyInfo[4].Id := 5;
+    Result.BodyInfo[4].Name := 'Crossing asteroid B';
+    Result.BodyInfo[4].Kind := bkAsteroid;
+    Result.MassSolar[4] := AsteroidMass;
+    Result.RadiusAU[4] := 1.0E-8;
+    SetKeplerianBodyState(Result, 4, AsteroidMass,
+      1.3, 0.5, Pi / 3.0, 4.0 * Pi / 3.0);
+
+    // Shift all five bodies to the barycentric frame.
+    TotalMass := 0.0;
+    CenterX := 0.0;
+    CenterY := 0.0;
+    CenterVelocityX := 0.0;
+    CenterVelocityY := 0.0;
+    for I := 0 to Result.BodyCount - 1 do
+    begin
+      TotalMass := TotalMass + Result.MassSolar[I];
+      CenterX := CenterX + Result.MassSolar[I] * Result.PositionXAU[I];
+      CenterY := CenterY + Result.MassSolar[I] * Result.PositionYAU[I];
+      CenterVelocityX := CenterVelocityX +
+        Result.MassSolar[I] * Result.VelocityXAUPerDay[I];
+      CenterVelocityY := CenterVelocityY +
+        Result.MassSolar[I] * Result.VelocityYAUPerDay[I];
+    end;
+    CenterX := CenterX / TotalMass;
+    CenterY := CenterY / TotalMass;
+    CenterVelocityX := CenterVelocityX / TotalMass;
+    CenterVelocityY := CenterVelocityY / TotalMass;
+
+    for I := 0 to Result.BodyCount - 1 do
+    begin
+      Result.PositionXAU[I] := Result.PositionXAU[I] - CenterX;
+      Result.PositionYAU[I] := Result.PositionYAU[I] - CenterY;
+      Result.VelocityXAUPerDay[I] :=
+        Result.VelocityXAUPerDay[I] - CenterVelocityX;
+      Result.VelocityYAUPerDay[I] :=
+        Result.VelocityYAUPerDay[I] - CenterVelocityY;
+    end;
   except
     Result.Free;
     raise;
   end;
 end;
+
 procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
