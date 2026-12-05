@@ -18,7 +18,7 @@ Each gravitational pair contributes to potential energy exactly once. Zero-mass 
 
 For an isolated Newtonian system, total energy, linear momentum and angular momentum are conserved. Leapfrog KDK does not keep the ordinary instantaneous energy exactly constant: its energy error should remain bounded and oscillatory for a suitable fixed step. Linear and angular momentum should remain constant to floating-point precision for the pairwise central-force implementation.
 
-The diagnostics are measurements, not corrections. They do not modify the state, adapt the time step, or compensate for integration error. The current UI reports signed relative total-energy change against the initial state, plus the magnitudes of total linear and angular momentum.
+The diagnostics are measurements, not corrections. They do not modify the state, adapt the time step, or compensate for integration error. The current UI reports signed relative total-energy change against the initial state, plus the absolute drift magnitudes of total linear and angular momentum relative to the initial state.
 
 The relative energy change is undefined when the initial total energy is effectively zero; the UI reports `n/a` in that case.
 
