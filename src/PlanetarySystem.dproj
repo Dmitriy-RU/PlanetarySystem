@@ -123,6 +123,7 @@
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
+        <DCCReference Include="PlanetarySystem.UI.WindowPlacement.pas"/>
         <DCCReference Include="MainForm.pas">
             <Form>Form1</Form>
             <FormType>dfm</FormType>
