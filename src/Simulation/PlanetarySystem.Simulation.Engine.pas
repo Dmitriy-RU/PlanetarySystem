@@ -7,7 +7,8 @@ uses
   System.SysUtils,
   System.Classes,
   PlanetarySystem.Core.State,
-  PlanetarySystem.Simulation.Events;
+  PlanetarySystem.Simulation.Events,
+  PlanetarySystem.Physics.Events.Encounters;
 
 type
   TSimulationStatus = (
@@ -91,7 +92,6 @@ uses
   System.Diagnostics,
   Winapi.MMSystem,
   PlanetarySystem.Physics.Integrators.Leapfrog,
-  PlanetarySystem.Physics.Events.Encounters,
   PlanetarySystem.Core.Types;
 
 function IsFiniteValue(const AValue: Double): Boolean;
@@ -441,8 +441,13 @@ begin
       CentralIndex := I;
 
   // Inspect the committed physical-step candidate, not a UI timer snapshot.
-  Encounters := TEncounterDetector.DetectAccelerationInfluenceEncounters(
-    AState, CentralIndex, 0.01, 0.0);
+  try
+    Encounters := TEncounterDetector.DetectAccelerationInfluenceEncounters(
+      AState, CentralIndex, 0.01, 0.0);
+  except
+    // Event diagnostics must never terminate a valid physical integration.
+    Exit;
+  end;
 
   for I := 0 to High(Encounters) do
   begin
