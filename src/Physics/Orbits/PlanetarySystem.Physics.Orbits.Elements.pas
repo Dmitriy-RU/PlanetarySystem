@@ -204,6 +204,7 @@ begin
   else if CosInclination < -1.0 then
     CosInclination := -1.0;
   Result.InclinationRad := ArcCos(CosInclination);
+  RequireFinite(Result.InclinationRad, 'Inclination is not finite.');
 
   if NodeMagnitude > CElementTolerance * AngularMomentumMagnitude then
     Result.LongitudeAscendingNodeRad := NormalizeAngle(
@@ -228,9 +229,15 @@ begin
   else
     Result.ArgumentPeriapsisRad := 0.0;
 
+  RequireFinite(Result.LongitudeAscendingNodeRad,
+    'Longitude of ascending node is not finite.');
+  RequireFinite(Result.ArgumentPeriapsisRad,
+    'Argument of periapsis is not finite.');
+
   SpecificEnergy := 0.5 * SpeedSquared - Mu / Radius;
   RequireFinite(SpecificEnergy, 'Specific orbital energy is not finite.');
   EnergyScale := 0.5 * SpeedSquared + Mu / Radius;
+  RequireFinite(EnergyScale, 'Specific orbital energy scale is not finite.');
   EnergyTolerance := CParabolicEnergyRelativeTolerance * EnergyScale;
 
   if SpecificEnergy < -EnergyTolerance then
