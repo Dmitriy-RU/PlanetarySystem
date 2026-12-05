@@ -9,6 +9,10 @@ uses
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Physics.Gravity.Direct in
     '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
+  PlanetarySystem.Physics.Events.Encounters in
+    '..\..\src\Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas',
+  PlanetarySystem.Physics.Events.EncountersTests in
+    'PlanetarySystem.Physics.Events.EncountersTests.pas',
   PlanetarySystem.Physics.Integrators.Leapfrog in
     '..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
   PlanetarySystem.Physics.Integrators.LeapfrogTests in
