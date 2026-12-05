@@ -347,10 +347,7 @@ begin
   LStepTicks := Max(1, Round(TStopwatch.Frequency * AStepDays / LRate));
   if (ANextDeadlineTicks = 0) or (LRate <> APreviousRate) then
   begin
-    if APreviousRate = 0.0 then
-      ANextDeadlineTicks := AStepStartedAt + LStepTicks
-    else
-      ANextDeadlineTicks := TStopwatch.GetTimeStamp + LStepTicks;
+    ANextDeadlineTicks := AStepStartedAt + LStepTicks;
   end
   else
     Inc(ANextDeadlineTicks, LStepTicks);
