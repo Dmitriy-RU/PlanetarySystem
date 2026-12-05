@@ -3,6 +3,7 @@ unit PlanetarySystem.Visualization.View2D;
 interface
 
 uses
+  System.SysUtils,
   System.Classes,
   System.Types,
   Vcl.Controls,
