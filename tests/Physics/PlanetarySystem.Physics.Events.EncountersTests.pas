@@ -197,6 +197,82 @@ begin
   end;
 end;
 
+
+procedure TestMutualHillEncounterDetected;
+var
+  State: TSystemState;
+  Encounters: TArray<TEncounter>;
+  ExpectedThreshold: Double;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(3);
+    State.MassSolar[0] := 1.0;
+    State.MassSolar[1] := 0.001;
+    State.MassSolar[2] := 0.001;
+    State.PositionXAU[1] := 1.0;
+    State.PositionXAU[2] := 1.1;
+
+    Encounters := TEncounterDetector.DetectMutualHillEncounters(
+      State, 0, 3.0, 100.0);
+    Require(Length(Encounters) = 1,
+      'The close non-central pair must be detected using mutual Hill radius.');
+    Require((Encounters[0].BodyIndexA = 1) and
+      (Encounters[0].BodyIndexB = 2),
+      'Mutual Hill detection must exclude the central body.');
+    ExpectedThreshold := 3.0 * 1.05 * Power(0.002 / 3.0, 1.0 / 3.0);
+    CheckNear(Encounters[0].DetectionDistanceAU, ExpectedThreshold, 1.0E-12,
+      'Mutual Hill detection threshold is incorrect.');
+  finally
+    State.Free;
+  end;
+end;
+
+procedure TestMutualHillPredictionAndValidation;
+var
+  State: TSystemState;
+  Encounters: TArray<TEncounter>;
+  Raised: Boolean;
+begin
+  State := TSystemState.Create;
+  try
+    State.SetBodyCount(3);
+    State.MassSolar[0] := 1.0;
+    State.MassSolar[1] := 0.001;
+    State.MassSolar[2] := 0.001;
+    State.PositionXAU[1] := 1.0;
+    State.PositionXAU[2] := 2.0;
+    State.VelocityXAUPerDay[2] := -1.0;
+
+    Encounters := TEncounterDetector.DetectMutualHillEncounters(
+      State, 0, 3.0, 2.0);
+    Require(Length(Encounters) = 1,
+      'A predicted mutual Hill encounter must be detected.');
+    CheckNear(Encounters[0].PredictedMinimumDistanceAU, 0.0, 1.0E-12,
+      'Predicted mutual Hill miss distance is incorrect.');
+
+    Raised := False;
+    try
+      TEncounterDetector.DetectMutualHillEncounters(State, 3, 3.0, 2.0);
+    except
+      on E: EArgumentOutOfRangeException do
+        Raised := True;
+    end;
+    Require(Raised, 'An invalid central body index must be rejected.');
+
+    Raised := False;
+    try
+      TEncounterDetector.DetectMutualHillEncounters(State, 0, 0.0, 2.0);
+    except
+      on E: EArgumentOutOfRangeException do
+        Raised := True;
+    end;
+    Require(Raised, 'A non-positive Hill-radius multiplier must be rejected.');
+  finally
+    State.Free;
+  end;
+end;
+
 procedure RunEncounterDetectionTests;
 begin
   TestPredictedApproachDetected;
@@ -207,6 +283,8 @@ begin
   TestZeroRelativeVelocity;
   TestInvalidArgumentsRejected;
   TestOverflowingRelativeStateRejected;
+  TestMutualHillEncounterDetected;
+  TestMutualHillPredictionAndValidation;
 end;
 
 end.
