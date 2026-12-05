@@ -24,7 +24,7 @@ influence = pair_acceleration / (pair_acceleration + background_acceleration)
 
 The pair score is the larger of the two directional influence fractions. This is a magnitude-based comparison, not a ratio of resultant acceleration vectors, so vector cancellation does not create artificial spikes.
 
-The detector predicts the pair's linear-motion closest-approach time within the requested horizon. It then estimates both pair and background accelerations at that time using linearly extrapolated positions. A pair is returned when either its current or predicted influence fraction reaches the configured threshold.
+The detector predicts the pair's linear-motion closest-approach time within the requested horizon. It estimates the pair acceleration at that time using linearly extrapolated positions and compares it with the current background acceleration. Holding the background as a reference keeps the screening O(N^2) while still detecting a rapidly growing pair contribution over the short prediction horizon. A pair is returned when either its current or predicted influence fraction reaches the configured threshold.
 
 ## API
 
@@ -54,4 +54,4 @@ This is a low-cost screening heuristic, not a gravitational trajectory predictor
 
 The influence fraction measures the relative importance of one pair at an instant. It is not a direct measure of long-term orbital instability, collision probability, or energy exchange. The threshold must be calibrated against representative systems.
 
-The implementation examines all non-central pairs and sums background contributions, so its work is O(N^3) in the current direct form. For larger populations, the background sums should be computed from shared acceleration-contribution buffers or a hierarchical gravity structure rather than repeated per pair.
+The implementation first computes the sum of acceleration magnitudes acting on each body in O(N^2), then screens all non-central pairs in O(N^2). The complete pass is therefore O(N^2), with O(N) temporary storage.
