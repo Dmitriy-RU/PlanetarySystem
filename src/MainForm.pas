@@ -182,7 +182,7 @@ begin
   FSpeedTrackBar := TTrackBar.Create(Self);
   FSpeedTrackBar.Parent := FToolbar;
   FSpeedTrackBar.SetBounds(112, 42, 300, 34);
-  FSpeedTrackBar.Min := 1;
+  FSpeedTrackBar.Min := 0;
   FSpeedTrackBar.Max := 500;
   FSpeedTrackBar.Frequency := 50;
   FSpeedTrackBar.Position := 60;
@@ -297,7 +297,12 @@ end;
 
 procedure TForm1.UpdateSpeedLabel;
 begin
-  if Assigned(FSpeedTrackBar) then
+  if not Assigned(FSpeedTrackBar) then
+    Exit;
+
+  if FTargetSimulationDaysPerSecond <= 0.0 then
+    FSpeedLabel.Caption := 'Maximum speed'
+  else
     FSpeedLabel.Caption := Format('%.0f model days/s',
       [FTargetSimulationDaysPerSecond]);
 end;
