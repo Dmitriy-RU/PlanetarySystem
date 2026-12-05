@@ -82,38 +82,57 @@ end;
 
 function TForm1.CreateInitialSystem: TSystemState;
 var
-  EarthMass, TotalMass, RelativeVelocity: Double;
+  InnerMass, OuterMass, TotalMass: Double;
+  InnerVelocity, OuterVelocity: Double;
+  CenterX, CenterVelocityY: Double;
 begin
   Result := TSystemState.Create;
   try
-    Result.SetBodyCount(2);
+    Result.SetBodyCount(3);
 
-    EarthMass := 3.0034896E-6;
-    TotalMass := 1.0 + EarthMass;
-    RelativeVelocity := Sqrt(
-      GravitationalConstantAU3PerSolarMassDay2 * TotalMass);
+    InnerMass := 0.001;
+    OuterMass := 0.0005;
+    TotalMass := 1.0 + InnerMass + OuterMass;
+
+    InnerVelocity := Sqrt(
+      GravitationalConstantAU3PerSolarMassDay2 * (1.0 + InnerMass));
+    OuterVelocity := Sqrt(
+      GravitationalConstantAU3PerSolarMassDay2 * (1.0 + OuterMass) / 1.6);
+
+    // Start with two approximately circular, prograde orbits. Shift the
+    // complete configuration to its barycentric position and velocity.
+    CenterX := (InnerMass - 1.6 * OuterMass) / TotalMass;
+    CenterVelocityY := (InnerMass * InnerVelocity -
+      OuterMass * OuterVelocity) / TotalMass;
 
     Result.BodyInfo[0].Id := 1;
-    Result.BodyInfo[0].Name := 'Sun';
+    Result.BodyInfo[0].Name := 'Star';
     Result.BodyInfo[0].Kind := bkStar;
     Result.MassSolar[0] := 1.0;
     Result.RadiusAU[0] := 0.00465047;
-    Result.PositionXAU[0] := -EarthMass / TotalMass;
-    Result.VelocityYAUPerDay[0] := -EarthMass / TotalMass * RelativeVelocity;
+    Result.PositionXAU[0] := -CenterX;
+    Result.VelocityYAUPerDay[0] := -CenterVelocityY;
 
     Result.BodyInfo[1].Id := 2;
-    Result.BodyInfo[1].Name := 'Earth';
+    Result.BodyInfo[1].Name := 'Inner planet';
     Result.BodyInfo[1].Kind := bkPlanet;
-    Result.MassSolar[1] := EarthMass;
-    Result.RadiusAU[1] := 4.2635E-5;
-    Result.PositionXAU[1] := 1.0 - EarthMass / TotalMass;
-    Result.VelocityYAUPerDay[1] := RelativeVelocity / TotalMass;
+    Result.MassSolar[1] := InnerMass;
+    Result.RadiusAU[1] := 4.0E-5;
+    Result.PositionXAU[1] := 1.0 - CenterX;
+    Result.VelocityYAUPerDay[1] := InnerVelocity - CenterVelocityY;
+
+    Result.BodyInfo[2].Id := 3;
+    Result.BodyInfo[2].Name := 'Outer planet';
+    Result.BodyInfo[2].Kind := bkPlanet;
+    Result.MassSolar[2] := OuterMass;
+    Result.RadiusAU[2] := 3.0E-5;
+    Result.PositionXAU[2] := -1.6 - CenterX;
+    Result.VelocityYAUPerDay[2] := -OuterVelocity - CenterVelocityY;
   except
     Result.Free;
     raise;
   end;
 end;
-
 procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
@@ -126,7 +145,7 @@ begin
   FToolbar := TPanel.Create(Self);
   FToolbar.Parent := Self;
   FToolbar.Align := alTop;
-  FToolbar.Height := 100;
+  FToolbar.Height := 124;
   FToolbar.BevelOuter := bvNone;
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
@@ -177,9 +196,10 @@ begin
   FOrbitLabel := TLabel.Create(Self);
   FOrbitLabel.Parent := FToolbar;
   FOrbitLabel.AutoSize := False;
-  FOrbitLabel.SetBounds(8, 72, 1070, 20);
+  FOrbitLabel.SetBounds(8, 70, 1070, 48);
   FOrbitLabel.Anchors := [akLeft, akTop, akRight];
   FOrbitLabel.Font.Size := 8;
+  FOrbitLabel.WordWrap := True;
   FOrbitLabel.Caption := 'Orbital elements unavailable';
 
   FView := TSystemView.Create(Self);
@@ -211,7 +231,7 @@ begin
 
   try
     FEngine.TargetStepsPerSecond := 60.0;
-    FEngine.Start(365.25 * 1000.0, 0.5);
+    FEngine.Start(365.25 * 1000.0, 1.0);
 
     FStartButton.Enabled := False;
     FPauseButton.Enabled := True;
@@ -302,14 +322,15 @@ end;
 
 procedure TForm1.UpdateOrbitalElements(const AState: TSystemState);
 var
-  CentralIndex, OrbitingIndex, I: Integer;
+  CentralIndex, I: Integer;
   Elements: TOrbitalElements;
   RegimeText, SemiMajorText, PeriodText, ApoapsisText: string;
-  CentralName, OrbitingName: string;
+  CentralName, OrbitingName, LineText: string;
 begin
   if AState.BodyCount < 2 then
   begin
-    FOrbitLabel.Caption := 'Orbital elements unavailable: at least two bodies are required';
+    FOrbitLabel.Caption :=
+      'Orbital elements unavailable: at least two bodies are required';
     Exit;
   end;
 
@@ -318,64 +339,63 @@ begin
     if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then
       CentralIndex := I;
 
-  OrbitingIndex := -1;
-  for I := 0 to AState.BodyCount - 1 do
-    if I <> CentralIndex then
-    begin
-      OrbitingIndex := I;
-      Break;
-    end;
-
-  if OrbitingIndex < 0 then
-    Exit;
-
   CentralName := AState.BodyInfo[CentralIndex].Name;
-  OrbitingName := AState.BodyInfo[OrbitingIndex].Name;
   if CentralName = '' then
     CentralName := Format('Body %d', [CentralIndex]);
-  if OrbitingName = '' then
-    OrbitingName := Format('Body %d', [OrbitingIndex]);
 
-  try
-    Elements := TOrbitalElementsCalculator.Calculate(
-      AState, CentralIndex, OrbitingIndex);
+  FOrbitLabel.Caption := '';
+  for I := 0 to AState.BodyCount - 1 do
+  begin
+    if I = CentralIndex then
+      Continue;
 
-    case Elements.Regime of
-      ortElliptic: RegimeText := 'Elliptic';
-      ortParabolic: RegimeText := 'Parabolic';
-      ortHyperbolic: RegimeText := 'Hyperbolic';
-    else
-      RegimeText := 'Unknown';
+    OrbitingName := AState.BodyInfo[I].Name;
+    if OrbitingName = '' then
+      OrbitingName := Format('Body %d', [I]);
+
+    try
+      Elements := TOrbitalElementsCalculator.Calculate(
+        AState, CentralIndex, I);
+
+      case Elements.Regime of
+        ortElliptic: RegimeText := 'Elliptic';
+        ortParabolic: RegimeText := 'Parabolic';
+        ortHyperbolic: RegimeText := 'Hyperbolic';
+      else
+        RegimeText := 'Unknown';
+      end;
+
+      if Elements.HasSemiMajorAxis then
+        SemiMajorText := FormatFloat('0.000000', Elements.SemiMajorAxisAU)
+      else
+        SemiMajorText := 'n/a';
+
+      if Elements.HasPeriod then
+        PeriodText := FormatFloat('0.00', Elements.PeriodDays)
+      else
+        PeriodText := 'n/a';
+
+      if Elements.HasApoapsis then
+        ApoapsisText := FormatFloat('0.000000', Elements.ApoapsisDistanceAU)
+      else
+        ApoapsisText := 'n/a';
+
+      LineText := Format(
+        '%s/%s %s | a=%s AU e=%.5f i=%.2f deg | q=%.5f Q=%s AU | T=%s d',
+        [OrbitingName, CentralName, RegimeText, SemiMajorText,
+         Elements.Eccentricity, Elements.InclinationRad * 180.0 / Pi,
+         Elements.PeriapsisDistanceAU, ApoapsisText, PeriodText]);
+    except
+      on E: Exception do
+        LineText := OrbitingName + ': orbital elements unavailable: ' +
+          E.Message;
     end;
 
-    if Elements.HasSemiMajorAxis then
-      SemiMajorText := FormatFloat('0.000000', Elements.SemiMajorAxisAU)
-    else
-      SemiMajorText := 'n/a';
-
-    if Elements.HasPeriod then
-      PeriodText := FormatFloat('0.00', Elements.PeriodDays)
-    else
-      PeriodText := 'n/a';
-
-    if Elements.HasApoapsis then
-      ApoapsisText := FormatFloat('0.000000', Elements.ApoapsisDistanceAU)
-    else
-      ApoapsisText := 'n/a';
-
-    FOrbitLabel.Caption := Format(
-      '%s/%s %s | a=%s AU e=%.5f i=%.2f deg O=%.2f deg w=%.2f deg q=%.5f Q=%s T=%s d',
-      [OrbitingName, CentralName, RegimeText, SemiMajorText,
-       Elements.Eccentricity, Elements.InclinationRad * 180.0 / Pi,
-       Elements.LongitudeAscendingNodeRad * 180.0 / Pi,
-       Elements.ArgumentPeriapsisRad * 180.0 / Pi,
-       Elements.PeriapsisDistanceAU, ApoapsisText, PeriodText]);
-  except
-    on E: Exception do
-      FOrbitLabel.Caption := 'Orbital elements unavailable: ' + E.Message;
+    if FOrbitLabel.Caption <> '' then
+      FOrbitLabel.Caption := FOrbitLabel.Caption + sLineBreak;
+    FOrbitLabel.Caption := FOrbitLabel.Caption + LineText;
   end;
 end;
-
 procedure TForm1.RefreshTimerTick(Sender: TObject);
 var
   Snapshot: TSystemState;
