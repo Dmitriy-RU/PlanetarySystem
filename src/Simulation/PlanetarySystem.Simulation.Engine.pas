@@ -45,14 +45,14 @@ type
     FTimeStepDays: Double;
     FCompletedSteps: UInt64;
     FErrorMessage: string;
-    FTargetStepsPerSecond: Double;
+    FTargetSimulationDaysPerSecond: Double;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
     function GetCompletedSteps: UInt64;
     function GetErrorMessage: string;
-    function GetTargetStepsPerSecond: Double;
-    procedure SetTargetStepsPerSecond(const AValue: Double);
-    procedure WaitForPacing(const AStepStartedAt: Int64);
+    function GetTargetSimulationDaysPerSecond: Double;
+    procedure SetTargetSimulationDaysPerSecond(const AValue: Double);
+    procedure WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double);
   public
     constructor Create(const AInitialState: TSystemState);
     destructor Destroy; override;
@@ -70,9 +70,9 @@ type
     property Status: TSimulationStatus read GetStatus;
     property CompletedSteps: UInt64 read GetCompletedSteps;
     property ErrorMessage: string read GetErrorMessage;
-    // Zero means unthrottled. A positive value limits completed steps per second.
-    property TargetStepsPerSecond: Double read GetTargetStepsPerSecond
-      write SetTargetStepsPerSecond;
+    // Zero means unlimited speed. A positive value sets simulated days per real second.
+    property TargetSimulationDaysPerSecond: Double read GetTargetSimulationDaysPerSecond
+      write SetTargetSimulationDaysPerSecond;
   end;
 
 implementation
@@ -129,7 +129,7 @@ begin
   FLock := TCriticalSection.Create;
   FWakeEvent := TEvent.Create(nil, True, False, '');
   FPacingEvent := TEvent.Create(nil, False, False, '');
-  FTargetStepsPerSecond := 0.0;
+  FTargetSimulationDaysPerSecond := 0.0;
   try
     FState := CloneState(AInitialState);
     FStatus := ssIdle;
@@ -279,33 +279,33 @@ begin
   end;
 end;
 
-function TSimulationEngine.GetTargetStepsPerSecond: Double;
+function TSimulationEngine.GetTargetSimulationDaysPerSecond: Double;
 begin
   FLock.Acquire;
   try
-    Result := FTargetStepsPerSecond;
+    Result := FTargetSimulationDaysPerSecond;
   finally
     FLock.Release;
   end;
 end;
 
-procedure TSimulationEngine.SetTargetStepsPerSecond(const AValue: Double);
+procedure TSimulationEngine.SetTargetSimulationDaysPerSecond(const AValue: Double);
 begin
   if IsNan(AValue) or IsInfinite(AValue) or (AValue < 0.0) or
      ((AValue > 0.0) and (AValue < 0.001)) or (AValue > 1000000.0) then
     raise EArgumentOutOfRangeException.Create(
-      'TargetStepsPerSecond must be zero or between 0.001 and 1000000.');
+      'TargetSimulationDaysPerSecond must be zero or between 0.001 and 1000000.');
 
   FLock.Acquire;
   try
-    FTargetStepsPerSecond := AValue;
+    FTargetSimulationDaysPerSecond := AValue;
     FPacingEvent.SetEvent;
   finally
     FLock.Release;
   end;
 end;
 
-procedure TSimulationEngine.WaitForPacing(const AStepStartedAt: Int64);
+procedure TSimulationEngine.WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double);
 var
   LRate: Double;
   LTargetTicks, LElapsedTicks: Int64;
@@ -317,7 +317,7 @@ begin
     try
       if FStopRequested or FPaused then
         Exit;
-      LRate := FTargetStepsPerSecond;
+      LRate := FTargetSimulationDaysPerSecond;
     finally
       FLock.Release;
     end;
@@ -325,7 +325,7 @@ begin
     if LRate <= 0.0 then
       Exit;
 
-    LTargetTicks := Round(TStopwatch.Frequency / LRate);
+    LTargetTicks := Round(TStopwatch.Frequency * AStepDays / LRate);
     LElapsedTicks := TStopwatch.GetTimeStamp - AStepStartedAt;
     if LElapsedTicks >= LTargetTicks then
       Exit;
@@ -424,7 +424,7 @@ begin
       FLock.Release;
     end;
 
-    WaitForPacing(StepStartedAt);
+    WaitForPacing(StepStartedAt, StepDays);
   end;
 end;
 

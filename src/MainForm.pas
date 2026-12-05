@@ -9,6 +9,7 @@ uses
   Vcl.Controls,
   Vcl.StdCtrls,
   Vcl.ExtCtrls,
+  Vcl.ComCtrls,
   Vcl.Graphics,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
@@ -28,10 +29,13 @@ type
     FStopButton: TButton;
     FResetViewButton: TButton;
     FStatusLabel: TLabel;
+    FSpeedLabel: TLabel;
+    FSpeedTrackBar: TTrackBar;
     FDiagnosticsLabel: TLabel;
     FOrbitLabel: TLabel;
     FRefreshTimer: TTimer;
     FDisplayedTimeDays: Double;
+    FTargetSimulationDaysPerSecond: Double;
     FInitialEnergy: Double;
     FInitialLinearMomentum: TVector3D;
     FInitialAngularMomentum: TVector3D;
@@ -40,6 +44,8 @@ type
     procedure PauseButtonClick(Sender: TObject);
     procedure StopButtonClick(Sender: TObject);
     procedure ResetViewButtonClick(Sender: TObject);
+    procedure SpeedTrackBarChange(Sender: TObject);
+    procedure UpdateSpeedLabel;
     procedure RefreshTimerTick(Sender: TObject);
     procedure UpdateStatus;
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -145,7 +151,7 @@ begin
   FToolbar := TPanel.Create(Self);
   FToolbar.Parent := Self;
   FToolbar.Align := alTop;
-  FToolbar.Height := 124;
+  FToolbar.Height := 150;
   FToolbar.BevelOuter := bvNone;
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
@@ -186,17 +192,36 @@ begin
   FStatusLabel.Margins.Right := 12;
   FStatusLabel.Caption := 'Ready';
 
+  FSpeedLabel := TLabel.Create(Self);
+  FSpeedLabel.Parent := FToolbar;
+  FSpeedLabel.SetBounds(8, 48, 105, 24);
+  FSpeedLabel.Layout := tlCenter;
+  FSpeedLabel.Caption := 'Simulation speed';
+
+  FSpeedTrackBar := TTrackBar.Create(Self);
+  FSpeedTrackBar.Parent := FToolbar;
+  FSpeedTrackBar.SetBounds(112, 42, 300, 34);
+  FSpeedTrackBar.Min := 0;
+  FSpeedTrackBar.Max := 500;
+  FSpeedTrackBar.Frequency := 50;
+  FSpeedTrackBar.Position := 60;
+  FSpeedTrackBar.ShowHint := True;
+  FSpeedTrackBar.Hint := 'Simulated days per real second';
+  FSpeedTrackBar.OnChange := SpeedTrackBarChange;
+  FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+
   FDiagnosticsLabel := TLabel.Create(Self);
   FDiagnosticsLabel.Parent := FToolbar;
   FDiagnosticsLabel.AutoSize := False;
-  FDiagnosticsLabel.SetBounds(8, 48, 1070, 20);
+  FDiagnosticsLabel.SetBounds(8, 82, 1070, 20);
   FDiagnosticsLabel.Anchors := [akLeft, akTop, akRight];
   FDiagnosticsLabel.Caption := 'Diagnostics unavailable';
 
   FOrbitLabel := TLabel.Create(Self);
   FOrbitLabel.Parent := FToolbar;
   FOrbitLabel.AutoSize := False;
-  FOrbitLabel.SetBounds(8, 70, 1070, 48);
+//  FOrbitLabel.SetBounds(8, 70, 1070, 48);
+  FOrbitLabel.SetBounds(8, 106, 1070, 40);
   FOrbitLabel.Anchors := [akLeft, akTop, akRight];
   FOrbitLabel.Font.Size := 8;
   FOrbitLabel.WordWrap := True;
@@ -221,6 +246,7 @@ begin
   FRefreshTimer.Enabled := False;
   FRefreshTimer.Interval := 33;
   FRefreshTimer.OnTimer := RefreshTimerTick;
+  UpdateSpeedLabel;
   UpdateStatus;
 end;
 
@@ -230,8 +256,8 @@ begin
     Exit;
 
   try
-    FEngine.TargetStepsPerSecond := 60.0;
-    FEngine.Start(365.25 * 1000.0, 1.0);
+    FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+    FEngine.Start(365.25 * 1000.0, 0.5);
 
     FStartButton.Enabled := False;
     FPauseButton.Enabled := True;
@@ -277,6 +303,28 @@ end;
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
 begin
   FView.ResetCamera;
+end;
+
+procedure TForm1.SpeedTrackBarChange(Sender: TObject);
+begin
+  FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+  if Assigned(FEngine) and
+     (FEngine.Status in [ssRunning, ssPaused]) then
+    FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+  UpdateSpeedLabel;
+  UpdateStatus;
+end;
+
+procedure TForm1.UpdateSpeedLabel;
+begin
+  if not Assigned(FSpeedTrackBar) then
+    Exit;
+
+  if FTargetSimulationDaysPerSecond <= 0.0 then
+    FSpeedLabel.Caption := 'Maximum speed'
+  else
+    FSpeedLabel.Caption := Format('%.0f model days/s',
+      [FTargetSimulationDaysPerSecond]);
 end;
 
 procedure TForm1.UpdateDiagnostics(const AState: TSystemState;
@@ -447,7 +495,7 @@ begin
   end;
 
   FStatusLabel.Caption := Format(
-    '%s  |  Time: %.2f days  |  Steps: %s  |  60 steps/s',
+    '%s  |  Time: %.2f days  |  Steps: %s',
     [StatusText, FDisplayedTimeDays,
      FormatFloat('0', FEngine.CompletedSteps)]);
 end;

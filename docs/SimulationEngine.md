@@ -13,7 +13,7 @@ The simulation engine coordinates the physics integrator independently of VCL. I
 - Pause, Resume, and Stop control the worker.
 - Status, CompletedSteps, and ErrorMessage expose progress.
 - GetSnapshot returns a deep copy that can be read by the UI without sharing mutable arrays with the worker.
-- TargetStepsPerSecond optionally limits wall-clock execution speed. Zero means unlimited. The limit controls pacing only; it never changes the physical integration time step.
+- TargetSimulationDaysPerSecond controls simulated time per real second. Zero means unlimited speed. A positive value paces each integration step according to its actual simulated duration; changing this value never changes the physical integration time step.
 
 ## Threading contract
 
