@@ -11,7 +11,8 @@ type
     BodyIndexB: Integer;
     CurrentDistanceAU: Double;
     PredictedMinimumDistanceAU: Double;
-    DetectionDistanceAU: Double;
+    CurrentInfluenceFraction: Double;
+    PredictedInfluenceFraction: Double;
     TimeToClosestApproachDays: Double;
   end;
 
@@ -21,21 +22,114 @@ type
     // This is a broad-phase detector, not a gravitational trajectory predictor.
     class function Detect(const AState: TSystemState;
       const ADetectionDistanceAU, AHorizonDays: Double): TArray<TEncounter>; static;
-    // Screens non-central body pairs against a multiple of their mutual Hill radius.
-    class function DetectMutualHillEncounters(const AState: TSystemState;
-      const ACentralBodyIndex: Integer; const AHillRadiusMultiplier,
-      AHorizonDays: Double): TArray<TEncounter>; static;
+    // Evaluates pair-specific gravitational influence against the acceleration
+    // background from all other bodies, including the central body.
+    class function DetectAccelerationInfluenceEncounters(
+      const AState: TSystemState; const ACentralBodyIndex: Integer;
+      const AInfluenceThreshold, AHorizonDays: Double): TArray<TEncounter>; static;
   end;
 
 implementation
 
 uses
   System.Math,
-  System.SysUtils;
+  System.SysUtils,
+  PlanetarySystem.Core.Types;
+
+const
+  MaxSafeAcceleration = 1.0E300;
 
 function IsFiniteValue(const AValue: Double): Boolean;
 begin
   Result := not IsNan(AValue) and not IsInfinite(AValue);
+end;
+
+function AccelerationMagnitudeAt(const AState: TSystemState;
+  const ATargetIndex, ASourceIndex: Integer; const ATimeDays: Double): Double;
+var
+  DX, DY, DZ, DistanceSquared, MassValue: Double;
+begin
+  DX := (AState.PositionXAU[ATargetIndex] +
+    AState.VelocityXAUPerDay[ATargetIndex] * ATimeDays) -
+    (AState.PositionXAU[ASourceIndex] +
+    AState.VelocityXAUPerDay[ASourceIndex] * ATimeDays);
+  DY := (AState.PositionYAU[ATargetIndex] +
+    AState.VelocityYAUPerDay[ATargetIndex] * ATimeDays) -
+    (AState.PositionYAU[ASourceIndex] +
+    AState.VelocityYAUPerDay[ASourceIndex] * ATimeDays);
+  DZ := (AState.PositionZAU[ATargetIndex] +
+    AState.VelocityZAUPerDay[ATargetIndex] * ATimeDays) -
+    (AState.PositionZAU[ASourceIndex] +
+    AState.VelocityZAUPerDay[ASourceIndex] * ATimeDays);
+
+  if not IsFiniteValue(DX) or not IsFiniteValue(DY) or
+     not IsFiniteValue(DZ) then
+    raise EArgumentException.Create('Predicted body separation is not finite.');
+
+  DistanceSquared := DX * DX + DY * DY + DZ * DZ;
+  if not IsFiniteValue(DistanceSquared) then
+    raise EArgumentException.Create('Predicted squared separation is not finite.');
+
+  MassValue := AState.MassSolar[ASourceIndex];
+  if MassValue <= 0.0 then
+    Exit(0.0);
+
+  if DistanceSquared <= 1.0E-300 then
+    Exit(MaxSafeAcceleration);
+
+  Result := GravitationalConstantAU3PerSolarMassDay2 *
+    MassValue / DistanceSquared;
+  if not IsFiniteValue(Result) or (Result > MaxSafeAcceleration) then
+    Result := MaxSafeAcceleration;
+end;
+
+function AddAcceleration(const ATotal, AValue: Double): Double;
+begin
+  if (ATotal >= MaxSafeAcceleration - AValue) or
+     not IsFiniteValue(ATotal + AValue) then
+    Result := MaxSafeAcceleration
+  else
+    Result := ATotal + AValue;
+end;
+
+function InfluenceFraction(const APairAcceleration,
+  ABackgroundAcceleration: Double): Double;
+var
+  Ratio: Double;
+begin
+  if APairAcceleration <= 0.0 then
+    Exit(0.0);
+  if ABackgroundAcceleration <= 0.0 then
+    Exit(1.0);
+
+  if APairAcceleration >= ABackgroundAcceleration then
+  begin
+    Ratio := ABackgroundAcceleration / APairAcceleration;
+    Result := 1.0 / (1.0 + Ratio);
+  end
+  else
+  begin
+    Ratio := APairAcceleration / ABackgroundAcceleration;
+    Result := Ratio / (1.0 + Ratio);
+  end;
+end;
+
+function BackgroundAccelerationAt(const AState: TSystemState;
+  const ATargetIndex, AExcludedIndex: Integer;
+  const ATimeDays: Double): Double;
+var
+  K: Integer;
+  Contribution: Double;
+begin
+  Result := 0.0;
+  for K := 0 to AState.BodyCount - 1 do
+  begin
+    if (K = ATargetIndex) or (K = AExcludedIndex) then
+      Continue;
+    Contribution := AccelerationMagnitudeAt(
+      AState, ATargetIndex, K, ATimeDays);
+    Result := AddAcceleration(Result, Contribution);
+  end;
 end;
 
 class function TEncounterDetector.Detect(const AState: TSystemState;
@@ -138,9 +232,9 @@ begin
         Encounter.BodyIndexA := I;
         Encounter.BodyIndexB := J;
         Encounter.CurrentDistanceAU := Sqrt(DistanceSquared);
-        Encounter.PredictedMinimumDistanceAU :=
-          Sqrt(ClosestDistanceSquared);
-        Encounter.DetectionDistanceAU := ADetectionDistanceAU;
+        Encounter.PredictedMinimumDistanceAU := Sqrt(ClosestDistanceSquared);
+        Encounter.CurrentInfluenceFraction := 0.0;
+        Encounter.PredictedInfluenceFraction := 0.0;
         Encounter.TimeToClosestApproachDays := ClosestTime;
 
         SetLength(Result, Length(Result) + 1);
@@ -149,27 +243,27 @@ begin
     end;
 end;
 
-
-class function TEncounterDetector.DetectMutualHillEncounters(
+class function TEncounterDetector.DetectAccelerationInfluenceEncounters(
   const AState: TSystemState; const ACentralBodyIndex: Integer;
-  const AHillRadiusMultiplier, AHorizonDays: Double): TArray<TEncounter>;
+  const AInfluenceThreshold, AHorizonDays: Double): TArray<TEncounter>;
 var
   I, J: Integer;
-  CentralMass, PairMass: Double;
-  DistanceA, DistanceB, MeanOrbitalDistance: Double;
-  HillRadius, DetectionDistance, DetectionDistanceSquared: Double;
   RX, RY, RZ, VX, VY, VZ: Double;
   DistanceSquared, RelativeSpeedSquared, Projection, ClosestTime: Double;
   ClosestX, ClosestY, ClosestZ, ClosestDistanceSquared: Double;
+  PairCurrentA, PairCurrentB, PairFutureA, PairFutureB: Double;
+  BackgroundCurrentA, BackgroundCurrentB: Double;
+  BackgroundFutureA, BackgroundFutureB: Double;
+  CurrentInfluence, PredictedInfluence: Double;
   ErrorText: string;
   Encounter: TEncounter;
 begin
   if AState = nil then
     raise EArgumentNilException.Create('AState');
-  if not IsFiniteValue(AHillRadiusMultiplier) or
-     (AHillRadiusMultiplier <= 0.0) then
+  if not IsFiniteValue(AInfluenceThreshold) or
+     (AInfluenceThreshold <= 0.0) or (AInfluenceThreshold >= 1.0) then
     raise EArgumentOutOfRangeException.Create(
-      'AHillRadiusMultiplier must be finite and positive.');
+      'AInfluenceThreshold must be between zero and one.');
   if not IsFiniteValue(AHorizonDays) or (AHorizonDays < 0.0) then
     raise EArgumentOutOfRangeException.Create(
       'AHorizonDays must be finite and non-negative.');
@@ -178,11 +272,8 @@ begin
   if (ACentralBodyIndex < 0) or (ACentralBodyIndex >= AState.BodyCount) then
     raise EArgumentOutOfRangeException.Create(
       'ACentralBodyIndex is outside the system body range.');
-
-  CentralMass := AState.MassSolar[ACentralBodyIndex];
-  if not IsFiniteValue(CentralMass) or (CentralMass <= 0.0) then
-    raise EArgumentException.Create(
-      'The central body must have a finite positive mass.');
+  if AState.MassSolar[ACentralBodyIndex] <= 0.0 then
+    raise EArgumentException.Create('The central body must have positive mass.');
 
   Result := nil;
   for I := 0 to AState.BodyCount - 2 do
@@ -192,30 +283,6 @@ begin
     for J := I + 1 to AState.BodyCount - 1 do
     begin
       if J = ACentralBodyIndex then
-        Continue;
-
-      PairMass := AState.MassSolar[I] + AState.MassSolar[J];
-      if not IsFiniteValue(PairMass) then
-        raise EArgumentException.CreateFmt(
-          'Bodies %d and %d have an invalid combined mass.', [I, J]);
-      if PairMass <= 0.0 then
-        Continue;
-
-      DistanceA := Sqrt(
-        Sqr(AState.PositionXAU[I] - AState.PositionXAU[ACentralBodyIndex]) +
-        Sqr(AState.PositionYAU[I] - AState.PositionYAU[ACentralBodyIndex]) +
-        Sqr(AState.PositionZAU[I] - AState.PositionZAU[ACentralBodyIndex]));
-      DistanceB := Sqrt(
-        Sqr(AState.PositionXAU[J] - AState.PositionXAU[ACentralBodyIndex]) +
-        Sqr(AState.PositionYAU[J] - AState.PositionYAU[ACentralBodyIndex]) +
-        Sqr(AState.PositionZAU[J] - AState.PositionZAU[ACentralBodyIndex]));
-      MeanOrbitalDistance := 0.5 * (DistanceA + DistanceB);
-      HillRadius := MeanOrbitalDistance *
-        Power(PairMass / (3.0 * CentralMass), 1.0 / 3.0);
-      DetectionDistance := AHillRadiusMultiplier * HillRadius;
-      DetectionDistanceSquared := Sqr(DetectionDistance);
-      if not IsFiniteValue(DetectionDistanceSquared) or
-         (DetectionDistanceSquared <= 0.0) then
         Continue;
 
       RX := AState.PositionXAU[J] - AState.PositionXAU[I];
@@ -237,17 +304,20 @@ begin
          not IsFiniteValue(RelativeSpeedSquared) then
         raise EArgumentException.CreateFmt(
           'Bodies %d and %d have an invalid relative state.', [I, J]);
+      if DistanceSquared <= 0.0 then
+        raise EArgumentException.CreateFmt(
+          'Bodies %d and %d have zero separation.', [I, J]);
 
       if RelativeSpeedSquared > 0.0 then
       begin
         Projection := RX * VX + RY * VY + RZ * VZ;
         if not IsFiniteValue(Projection) then
           raise EArgumentException.CreateFmt(
-            'Bodies %d and %d have an invalid relative motion.', [I, J]);
+            'Bodies %d and %d have invalid relative motion.', [I, J]);
         ClosestTime := -Projection / RelativeSpeedSquared;
         if not IsFiniteValue(ClosestTime) then
           raise EArgumentException.CreateFmt(
-            'Bodies %d and %d have an invalid closest-approach time.', [I, J]);
+            'Bodies %d and %d have invalid closest-approach time.', [I, J]);
         ClosestTime := EnsureRange(ClosestTime, 0.0, AHorizonDays);
       end
       else
@@ -262,14 +332,33 @@ begin
         raise EArgumentException.CreateFmt(
           'Bodies %d and %d have an invalid predicted separation.', [I, J]);
 
-      if (DistanceSquared <= DetectionDistanceSquared) or
-         (ClosestDistanceSquared <= DetectionDistanceSquared) then
+      PairCurrentA := AccelerationMagnitudeAt(AState, I, J, 0.0);
+      PairCurrentB := AccelerationMagnitudeAt(AState, J, I, 0.0);
+      BackgroundCurrentA := BackgroundAccelerationAt(AState, I, J, 0.0);
+      BackgroundCurrentB := BackgroundAccelerationAt(AState, J, I, 0.0);
+      CurrentInfluence := Max(
+        InfluenceFraction(PairCurrentA, BackgroundCurrentA),
+        InfluenceFraction(PairCurrentB, BackgroundCurrentB));
+
+      PairFutureA := AccelerationMagnitudeAt(AState, I, J, ClosestTime);
+      PairFutureB := AccelerationMagnitudeAt(AState, J, I, ClosestTime);
+      BackgroundFutureA := BackgroundAccelerationAt(
+        AState, I, J, ClosestTime);
+      BackgroundFutureB := BackgroundAccelerationAt(
+        AState, J, I, ClosestTime);
+      PredictedInfluence := Max(
+        InfluenceFraction(PairFutureA, BackgroundFutureA),
+        InfluenceFraction(PairFutureB, BackgroundFutureB));
+
+      if (CurrentInfluence >= AInfluenceThreshold) or
+         (PredictedInfluence >= AInfluenceThreshold) then
       begin
         Encounter.BodyIndexA := I;
         Encounter.BodyIndexB := J;
         Encounter.CurrentDistanceAU := Sqrt(DistanceSquared);
         Encounter.PredictedMinimumDistanceAU := Sqrt(ClosestDistanceSquared);
-        Encounter.DetectionDistanceAU := DetectionDistance;
+        Encounter.CurrentInfluenceFraction := CurrentInfluence;
+        Encounter.PredictedInfluenceFraction := PredictedInfluence;
         Encounter.TimeToClosestApproachDays := ClosestTime;
         SetLength(Result, Length(Result) + 1);
         Result[High(Result)] := Encounter;
