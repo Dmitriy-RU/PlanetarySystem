@@ -282,6 +282,9 @@ begin
         EventObject := RequireObject(Events.Items[I], 'Event');
         E := Default(TSystemEvent);
         E.Sequence := UInt64Value(EventObject, 'Sequence');
+        if (E.Sequence = 0) or ((I > 0) and
+           (E.Sequence <= Result.Events[I - 1].Sequence)) then
+          raise EConvertError.Create('Event sequence numbers are not strictly increasing.');
         KindValue := IntegerValue(EventObject, 'Kind', -1);
         if (KindValue < Ord(Low(TSystemEventKind))) or
            (KindValue > Ord(High(TSystemEventKind))) then

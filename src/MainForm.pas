@@ -606,7 +606,7 @@ var
 begin
   if FEngine.Status in [ssRunning, ssPaused] then
   begin
-    FStatusLabel.Caption := 'Pause or stop the simulation before loading';
+    FStatusLabel.Caption := 'Stop the simulation before loading';
     Exit;
   end;
 

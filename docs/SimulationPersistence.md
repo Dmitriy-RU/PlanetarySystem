@@ -2,7 +2,7 @@
 
 ## Manual save and restore
 
-The **Save** command writes a complete simulation checkpoint to a `.psim.json` file. The **Load** command restores a checkpoint into a new idle engine. Loading is refused while the current engine is running or paused; pause or stop it first.
+The **Save** command writes a complete simulation checkpoint to a `.psim.json` file. The **Load** command restores a checkpoint into a new idle engine. Loading is refused while the current engine is running or paused; stop it first.
 
 The version 1 checkpoint contains:
 
