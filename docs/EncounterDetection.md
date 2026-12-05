@@ -50,7 +50,7 @@ The influence threshold must be finite and between zero and one. The horizon mus
 
 ## Limitations
 
-This is a low-cost screening heuristic, not a gravitational trajectory predictor. The prediction assumes constant relative velocity and linearly extrapolates the other bodies when estimating future background acceleration. It can therefore report false positives or miss encounters when gravitational curvature is important.
+This is a low-cost screening heuristic, not a gravitational trajectory predictor. The prediction assumes constant relative velocity for the candidate pair. The pair acceleration is extrapolated to the predicted closest-approach time, while the background acceleration is held at its current value as a reference. It can therefore report false positives or miss encounters when gravitational curvature or rapid changes in the wider system are important.
 
 The influence fraction measures the relative importance of one pair at an instant. It is not a direct measure of long-term orbital instability, collision probability, or energy exchange. The threshold must be calibrated against representative systems.
 
