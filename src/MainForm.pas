@@ -36,6 +36,9 @@ type
     FRefreshTimer: TTimer;
     FDisplayedTimeDays: Double;
     FTargetSimulationDaysPerSecond: Double;
+  FActualSimulationDaysPerSecond: Double;
+  FLastSpeedSampleTimeDays: Double;
+  FLastSpeedSampleTicks: Int64;
     FInitialEnergy: Double;
     FInitialLinearMomentum: TVector3D;
     FInitialAngularMomentum: TVector3D;
@@ -66,7 +69,8 @@ implementation
 {$R *.dfm}
 
 uses
-  System.Math;
+  System.Math,
+  System.Diagnostics;
 
 function VectorLength(const AVector: TVector3D): Double;
 begin
@@ -194,13 +198,13 @@ begin
 
   FSpeedLabel := TLabel.Create(Self);
   FSpeedLabel.Parent := FToolbar;
-  FSpeedLabel.SetBounds(8, 48, 105, 24);
+  FSpeedLabel.SetBounds(8, 48, 240, 24);
   FSpeedLabel.Layout := tlCenter;
   FSpeedLabel.Caption := 'Simulation speed';
 
   FSpeedTrackBar := TTrackBar.Create(Self);
   FSpeedTrackBar.Parent := FToolbar;
-  FSpeedTrackBar.SetBounds(112, 42, 300, 34);
+  FSpeedTrackBar.SetBounds(252, 42, 360, 34);
   FSpeedTrackBar.Min := 0;
   FSpeedTrackBar.Max := 500;
   FSpeedTrackBar.Frequency := 50;
@@ -236,6 +240,8 @@ begin
     FEngine := TSimulationEngine.Create(InitialState);
     FView.UpdateState(InitialState);
     FDisplayedTimeDays := InitialState.TimeDays;
+    FLastSpeedSampleTimeDays := InitialState.TimeDays;
+    FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
     UpdateDiagnostics(InitialState, True);
     UpdateOrbitalElements(InitialState);
   finally
@@ -257,6 +263,10 @@ begin
 
   try
     FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+    FActualSimulationDaysPerSecond := 0.0;
+    FLastSpeedSampleTimeDays := FDisplayedTimeDays;
+    FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
+    UpdateSpeedLabel;
     FEngine.Start(365.25 * 1000.0, 0.5);
 
     FStartButton.Enabled := False;
@@ -316,15 +326,19 @@ begin
 end;
 
 procedure TForm1.UpdateSpeedLabel;
+var
+  TargetText: string;
 begin
   if not Assigned(FSpeedTrackBar) then
     Exit;
 
   if FTargetSimulationDaysPerSecond <= 0.0 then
-    FSpeedLabel.Caption := 'Maximum speed'
+    TargetText := 'Maximum'
   else
-    FSpeedLabel.Caption := Format('%.0f model days/s',
-      [FTargetSimulationDaysPerSecond]);
+    TargetText := Format('Target %.0f', [FTargetSimulationDaysPerSecond]);
+
+  FSpeedLabel.Caption := Format('%s | actual %.1f days/s',
+    [TargetText, FActualSimulationDaysPerSecond]);
 end;
 
 procedure TForm1.UpdateDiagnostics(const AState: TSystemState;
@@ -448,6 +462,8 @@ procedure TForm1.RefreshTimerTick(Sender: TObject);
 var
   Snapshot: TSystemState;
   LStatus: TSimulationStatus;
+  LNowTicks: Int64;
+  LElapsedSeconds: Double;
 begin
   if not Assigned(FEngine) then
     Exit;
@@ -456,6 +472,17 @@ begin
   try
     FView.UpdateState(Snapshot);
     FDisplayedTimeDays := Snapshot.TimeDays;
+
+    LNowTicks := TStopwatch.GetTimeStamp;
+    LElapsedSeconds := (LNowTicks - FLastSpeedSampleTicks) /
+      TStopwatch.Frequency;
+    if LElapsedSeconds > 0.0 then
+      FActualSimulationDaysPerSecond :=
+        (Snapshot.TimeDays - FLastSpeedSampleTimeDays) / LElapsedSeconds;
+    FLastSpeedSampleTicks := LNowTicks;
+    FLastSpeedSampleTimeDays := Snapshot.TimeDays;
+    UpdateSpeedLabel;
+
     UpdateDiagnostics(Snapshot);
     UpdateOrbitalElements(Snapshot);
   finally

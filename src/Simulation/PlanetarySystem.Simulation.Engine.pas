@@ -46,13 +46,15 @@ type
     FCompletedSteps: UInt64;
     FErrorMessage: string;
     FTargetSimulationDaysPerSecond: Double;
+  FTimePeriodRequested: Boolean;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
     function GetCompletedSteps: UInt64;
     function GetErrorMessage: string;
     function GetTargetSimulationDaysPerSecond: Double;
     procedure SetTargetSimulationDaysPerSecond(const AValue: Double);
-    procedure WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double);
+    procedure WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double;
+      var ANextDeadlineTicks: Int64; var APreviousRate: Double);
   public
     constructor Create(const AInitialState: TSystemState);
     destructor Destroy; override;
@@ -80,6 +82,7 @@ implementation
 uses
   System.Math,
   System.Diagnostics,
+  Winapi.MMSystem,
   PlanetarySystem.Physics.Integrators.Leapfrog;
 
 function IsFiniteValue(const AValue: Double): Boolean;
@@ -130,6 +133,7 @@ begin
   FWakeEvent := TEvent.Create(nil, True, False, '');
   FPacingEvent := TEvent.Create(nil, False, False, '');
   FTargetSimulationDaysPerSecond := 0.0;
+  FTimePeriodRequested := timeBeginPeriod(1) = TIMERR_NOERROR;
   try
     FState := CloneState(AInitialState);
     FStatus := ssIdle;
@@ -137,6 +141,8 @@ begin
     FPacingEvent.Free;
     FWakeEvent.Free;
     FLock.Free;
+    if FTimePeriodRequested then
+      timeEndPeriod(1);
     raise;
   end;
 end;
@@ -153,6 +159,8 @@ begin
   FPacingEvent.Free;
   FWakeEvent.Free;
   FLock.Free;
+  if FTimePeriodRequested then
+    timeEndPeriod(1);
   inherited;
 end;
 
@@ -305,33 +313,87 @@ begin
   end;
 end;
 
-procedure TSimulationEngine.WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double);
+procedure TSimulationEngine.WaitForPacing(const AStepStartedAt: Int64;
+  const AStepDays: Double; var ANextDeadlineTicks: Int64;
+  var APreviousRate: Double);
 var
   LRate: Double;
-  LTargetTicks, LElapsedTicks: Int64;
+  LStepTicks, LRemainingTicks: Int64;
   LWaitMilliseconds: Integer;
+  LNow: Int64;
 begin
+  // Keep deadlines on one cumulative timeline. Scheduling each step relative
+  // to its own start would accumulate wake-up latency as simulation drift.
+  FLock.Acquire;
+  try
+    if FStopRequested or FPaused then
+    begin
+      ANextDeadlineTicks := 0;
+      APreviousRate := 0.0;
+      Exit;
+    end;
+    LRate := FTargetSimulationDaysPerSecond;
+  finally
+    FLock.Release;
+  end;
+
+  if LRate <= 0.0 then
+  begin
+    ANextDeadlineTicks := 0;
+    APreviousRate := 0.0;
+    Exit;
+  end;
+
+  LStepTicks := Max(1, Round(TStopwatch.Frequency * AStepDays / LRate));
+  if (ANextDeadlineTicks = 0) or (LRate <> APreviousRate) then
+  begin
+    ANextDeadlineTicks := AStepStartedAt + LStepTicks;
+  end
+  else
+    Inc(ANextDeadlineTicks, LStepTicks);
+  APreviousRate := LRate;
+
   while True do
   begin
     FLock.Acquire;
     try
       if FStopRequested or FPaused then
+      begin
+        ANextDeadlineTicks := 0;
+        APreviousRate := 0.0;
         Exit;
+      end;
       LRate := FTargetSimulationDaysPerSecond;
     finally
       FLock.Release;
     end;
 
     if LRate <= 0.0 then
+    begin
+      ANextDeadlineTicks := 0;
+      APreviousRate := 0.0;
+      Exit;
+    end;
+
+    if LRate <> APreviousRate then
+    begin
+      // Apply the new rate to the current step without adding an extra
+      // full step interval after its computation has already finished.
+      LStepTicks := Max(1, Round(TStopwatch.Frequency * AStepDays / LRate));
+      ANextDeadlineTicks := AStepStartedAt + LStepTicks;
+      APreviousRate := LRate;
+    end;
+
+    LNow := TStopwatch.GetTimeStamp;
+    LRemainingTicks := ANextDeadlineTicks - LNow;
+    if LRemainingTicks <= 0 then
       Exit;
 
-    LTargetTicks := Round(TStopwatch.Frequency * AStepDays / LRate);
-    LElapsedTicks := TStopwatch.GetTimeStamp - AStepStartedAt;
-    if LElapsedTicks >= LTargetTicks then
-      Exit;
-
+    // timeBeginPeriod(1) is requested for this engine, so a 1 ms wait is
+    // available on supported Windows systems. The cumulative deadline keeps
+    // small wake-up overshoots from accumulating over the whole run.
     LWaitMilliseconds := Ceil(
-      (LTargetTicks - LElapsedTicks) * 1000.0 / TStopwatch.Frequency);
+      LRemainingTicks * 1000.0 / TStopwatch.Frequency);
     LWaitMilliseconds := EnsureRange(LWaitMilliseconds, 1, 100);
     FPacingEvent.WaitFor(LWaitMilliseconds);
   end;
@@ -343,7 +405,11 @@ var
   StepDays, RemainingDays: Double;
   MustWait, MustStop: Boolean;
   StepStartedAt: Int64;
+  NextPacingDeadlineTicks: Int64;
+  PreviousPacingRate: Double;
 begin
+  NextPacingDeadlineTicks := 0;
+  PreviousPacingRate := 0.0;
   while True do
   begin
     WorkingState := nil;
@@ -380,6 +446,8 @@ begin
 
     if MustWait then
     begin
+      NextPacingDeadlineTicks := 0;
+      PreviousPacingRate := 0.0;
       FWakeEvent.WaitFor(High(Cardinal));
       FWakeEvent.ResetEvent;
       Continue;
@@ -424,7 +492,8 @@ begin
       FLock.Release;
     end;
 
-    WaitForPacing(StepStartedAt, StepDays);
+    WaitForPacing(StepStartedAt, StepDays,
+      NextPacingDeadlineTicks, PreviousPacingRate);
   end;
 end;
 
