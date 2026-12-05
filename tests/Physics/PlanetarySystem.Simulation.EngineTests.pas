@@ -26,7 +26,7 @@ begin
   StartedAt := GetTickCount64;
   while not (AEngine.Status in [ssCompleted, ssStopped, ssFailed]) do
   begin
-    if TThread.GetTickCount - StartedAt > 10000 then
+    if GetTickCount64 - StartedAt > 10000 then
       raise Exception.Create('Timed out waiting for simulation worker.');
     Sleep(1);
   end;
