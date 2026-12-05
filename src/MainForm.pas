@@ -516,8 +516,13 @@ begin
   if CheckEncounters then
   begin
     FLastEncounterCheckTicks := NowTicks;
-    Encounters := TEncounterDetector.DetectMutualHillEncounters(
-      AState, CentralIndex, HillRadiusMultiplier, PredictionHorizonDays);
+    try
+      Encounters := TEncounterDetector.DetectMutualHillEncounters(
+        AState, CentralIndex, HillRadiusMultiplier, PredictionHorizonDays);
+    except
+      on E: Exception do
+        Encounters := nil;
+    end;
   end;
 
   if FTargetSimulationDaysPerSecond <= 0.0 then
@@ -540,8 +545,7 @@ begin
     end;
     FLastEncounterTicks := NowTicks;
     FLastEncounterTargetRate := DesiredRate;
-  end
-  ;
+  end;
 
   if (FLastEncounterTicks <> 0) and
     ((NowTicks - FLastEncounterTicks) / TStopwatch.Frequency <
