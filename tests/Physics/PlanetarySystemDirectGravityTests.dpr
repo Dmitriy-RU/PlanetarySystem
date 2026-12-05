@@ -21,6 +21,10 @@ uses
     '..\..\src\Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas',
   PlanetarySystem.Physics.Orbits.ElementsTests in
     'PlanetarySystem.Physics.Orbits.ElementsTests.pas',
+  PlanetarySystem.Physics.Orbits.Elements in
+    '..\..\src\Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas',
+  PlanetarySystem.Physics.Orbits.ElementsTests in
+    'PlanetarySystem.Physics.Orbits.ElementsTests.pas',
   PlanetarySystem.Simulation.Engine in
     '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.EngineTests in
