@@ -8,6 +8,7 @@ uses
   System.Classes,
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Events,
+  PlanetarySystem.Simulation.Checkpoint,
   PlanetarySystem.Physics.Events.Encounters;
 
 type
@@ -76,6 +77,8 @@ type
     // Returns a deep copy that is safe to inspect while the worker continues.
     function GetSnapshot: TSystemState;
     function GetEventsSnapshot: TArray<TSystemEvent>;
+    function CreateCheckpoint: TSimulationCheckpoint;
+    procedure RestoreCheckpoint(const ACheckpoint: TSimulationCheckpoint);
 
     property Status: TSimulationStatus read GetStatus;
     property CompletedSteps: UInt64 read GetCompletedSteps;
@@ -202,7 +205,6 @@ begin
     FTimeStepDays := ATimeStepDays;
     FStopRequested := False;
     FPaused := False;
-    FCompletedSteps := 0;
     FErrorMessage := '';
     FStatus := ssRunning;
     FWorker := TSimulationWorker.Create(Self);
@@ -416,6 +418,79 @@ end;
 function TSimulationEngine.GetEventsSnapshot: TArray<TSystemEvent>;
 begin
   Result := FEventJournal.GetSnapshot;
+end;
+
+function TSimulationEngine.CreateCheckpoint: TSimulationCheckpoint;
+begin
+  FLock.Acquire;
+  try
+    Result := TSimulationCheckpoint.Create;
+    try
+      Result.State.Free;
+      Result.State := CloneState(FState);
+      Result.Events := FEventJournal.GetSnapshot;
+      Result.PreviousEncounters := Copy(FPreviousEncounters, 0,
+        Length(FPreviousEncounters));
+      Result.EscapeReported := Copy(FEscapeReported, 0,
+        Length(FEscapeReported));
+      Result.EndTimeDays := FEndTimeDays;
+      Result.TimeStepDays := FTimeStepDays;
+      Result.CompletedSteps := FCompletedSteps;
+      Result.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
+    except
+      Result.Free;
+      raise;
+    end;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.RestoreCheckpoint(
+  const ACheckpoint: TSimulationCheckpoint);
+var
+  ErrorText: string;
+begin
+  if ACheckpoint = nil then
+    raise EArgumentNilException.Create('ACheckpoint');
+  if ACheckpoint.State = nil then
+    raise EArgumentException.Create('Checkpoint has no system state.');
+  if not ACheckpoint.State.Validate(ErrorText) then
+    raise EArgumentException.Create('Invalid checkpoint state: ' + ErrorText);
+  if not IsFiniteValue(ACheckpoint.State.TimeDays) then
+    raise EArgumentException.Create('Checkpoint time must be finite.');
+  if not IsFiniteValue(ACheckpoint.EndTimeDays) or
+     not IsFiniteValue(ACheckpoint.TimeStepDays) or
+     not IsFiniteValue(ACheckpoint.TargetSimulationDaysPerSecond) or
+     (ACheckpoint.TimeStepDays < 0.0) or
+     (ACheckpoint.TargetSimulationDaysPerSecond < 0.0) then
+    raise EArgumentException.Create('Checkpoint contains invalid run settings.');
+  if (Length(ACheckpoint.EscapeReported) <> 0) and
+     (Length(ACheckpoint.EscapeReported) <> ACheckpoint.State.BodyCount) then
+    raise EArgumentException.Create('Checkpoint escape flags do not match body count.');
+
+  FLock.Acquire;
+  try
+    if (FStatus <> ssIdle) or Assigned(FWorker) then
+      raise EInvalidOperation.Create(
+        'A checkpoint can only be restored before the engine is started.');
+    FState.Free;
+    FState := CloneState(ACheckpoint.State);
+    FEventJournal.RestoreSnapshot(ACheckpoint.Events);
+    FPreviousEncounters := Copy(ACheckpoint.PreviousEncounters, 0,
+      Length(ACheckpoint.PreviousEncounters));
+    FEscapeReported := Copy(ACheckpoint.EscapeReported, 0,
+      Length(ACheckpoint.EscapeReported));
+    if Length(FEscapeReported) = 0 then
+      SetLength(FEscapeReported, FState.BodyCount);
+    FEndTimeDays := ACheckpoint.EndTimeDays;
+    FTimeStepDays := ACheckpoint.TimeStepDays;
+    FCompletedSteps := ACheckpoint.CompletedSteps;
+    FTargetSimulationDaysPerSecond :=
+      ACheckpoint.TargetSimulationDaysPerSecond;
+  finally
+    FLock.Release;
+  end;
 end;
 
 function TSimulationEngine.GetEventCount: Integer;

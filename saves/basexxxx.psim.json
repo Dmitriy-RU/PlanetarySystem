@@ -1,0 +1,137 @@
+﻿{
+  "Format": "PlanetarySystemCheckpoint",
+  "Version": 1,
+  "EndTimeDays": 365250.0,
+  "TimeStepDays": 0.5,
+  "CompletedSteps": "1753",
+  "TargetSimulationDaysPerSecond": 6.02594109562782,
+  "State": {
+    "TimeDays": 876.5,
+    "Bodies": [
+      {
+        "Id": "1",
+        "Name": "Star",
+        "Kind": 0,
+        "MassSolar": 1.0,
+        "RadiusAU": 0.00465047,
+        "PositionXAU": 0.00113614579743425,
+        "PositionYAU": 0.000141650253110985,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 3.87687699823198E-6,
+        "VelocityYAUPerDay": 1.668176262822E-5,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "2",
+        "Name": "Inner planet",
+        "Kind": 1,
+        "MassSolar": 0.001,
+        "RadiusAU": 4E-5,
+        "PositionXAU": -0.808222804519976,
+        "PositionYAU": 0.591036407921772,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": -0.010064137361935,
+        "VelocityYAUPerDay": -0.0138926653192615,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "3",
+        "Name": "Outer planet",
+        "Kind": 1,
+        "MassSolar": 0.0005,
+        "RadiusAU": 3E-5,
+        "PositionXAU": -0.655845590414233,
+        "PositionYAU": -1.46537283730151,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 0.0123745168294006,
+        "VelocityYAUPerDay": -0.00557819324911938,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "4",
+        "Name": "Crossing asteroid A",
+        "Kind": 4,
+        "MassSolar": 1E-10,
+        "RadiusAU": 2E-6,
+        "PositionXAU": -1.39262614025455,
+        "PositionYAU": -0.819344846395874,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 0.00957278333134679,
+        "VelocityYAUPerDay": -0.00633342170241491,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "5",
+        "Name": "Crossing asteroid B",
+        "Kind": 4,
+        "MassSolar": 1E-10,
+        "RadiusAU": 2E-6,
+        "PositionXAU": -0.584445233544391,
+        "PositionYAU": -1.60447486554025,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 0.00991724388158234,
+        "VelocityYAUPerDay": -0.000510565406004409,
+        "VelocityZAUPerDay": 0.0
+      }
+    ]
+  },
+  "Events": [
+    {
+      "Sequence": "1",
+      "Kind": 0,
+      "TimeDays": 119.5,
+      "BodyIdA": "2",
+      "BodyIdB": "5",
+      "BodyNameA": "Inner planet",
+      "BodyNameB": "Crossing asteroid B",
+      "DistanceAU": 0.237676928214939,
+      "RelativeSpeedAUPerDay": 0.00930298821556827,
+      "InfluenceFraction": 0.0102135293436192,
+      "SpecificOrbitalEnergyAU2PerDay2": 0.0
+    },
+    {
+      "Sequence": "2",
+      "Kind": 0,
+      "TimeDays": 620.0,
+      "BodyIdA": "3",
+      "BodyIdB": "4",
+      "BodyNameA": "Outer planet",
+      "BodyNameB": "Crossing asteroid A",
+      "DistanceAU": 0.321903288522953,
+      "RelativeSpeedAUPerDay": 0.00436070895419702,
+      "InfluenceFraction": 0.0100286031326673,
+      "SpecificOrbitalEnergyAU2PerDay2": 0.0
+    },
+    {
+      "Sequence": "3",
+      "Kind": 0,
+      "TimeDays": 833.5,
+      "BodyIdA": "3",
+      "BodyIdB": "5",
+      "BodyNameA": "Outer planet",
+      "BodyNameB": "Crossing asteroid B",
+      "DistanceAU": 0.39606383795438,
+      "RelativeSpeedAUPerDay": 0.00553075532524182,
+      "InfluenceFraction": 0.0100747545910686,
+      "SpecificOrbitalEnergyAU2PerDay2": 0.0
+    }
+  ],
+  "PreviousEncounters": [
+    {
+      "BodyIndexA": 2,
+      "BodyIndexB": 4,
+      "CurrentDistanceAU": 0.156356596347168,
+      "PredictedMinimumDistanceAU": 0.156356596347168,
+      "CurrentInfluenceFraction": 0.0562808750080726,
+      "PredictedInfluenceFraction": 0.0562808750080726,
+      "TimeToClosestApproachDays": 0.0
+    }
+  ],
+  "EscapeReported": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ]
+}

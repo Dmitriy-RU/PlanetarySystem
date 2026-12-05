@@ -43,6 +43,7 @@ type
 
     function Add(const AEvent: TSystemEvent): UInt64;
     function GetSnapshot: TArray<TSystemEvent>;
+    procedure RestoreSnapshot(const AEvents: TArray<TSystemEvent>);
     procedure Clear;
 
     property Count: Integer read GetCount;
@@ -52,7 +53,8 @@ type
 implementation
 
 uses
-  System.SysUtils;
+  System.SysUtils,
+  System.Math;
 
 constructor TEventJournal.Create(const ACapacity: Integer);
 begin
@@ -106,6 +108,31 @@ begin
   FLock.Acquire;
   try
     Result := Copy(FEvents, 0, Length(FEvents));
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TEventJournal.RestoreSnapshot(const AEvents: TArray<TSystemEvent>);
+var
+  I, FirstIndex: Integer;
+  MaxSequence: UInt64;
+begin
+  FLock.Acquire;
+  try
+    FirstIndex := Max(0, Length(AEvents) - FCapacity);
+    FEvents := nil;
+    SetLength(FEvents, Length(AEvents) - FirstIndex);
+    MaxSequence := 0;
+    for I := FirstIndex to High(AEvents) do
+    begin
+      FEvents[I - FirstIndex] := AEvents[I];
+      if AEvents[I].Sequence > MaxSequence then
+        MaxSequence := AEvents[I].Sequence;
+    end;
+    if MaxSequence = High(UInt64) then
+      raise ERangeError.Create('Event sequence number is exhausted.');
+    FNextSequence := MaxSequence + 1;
   finally
     FLock.Release;
   end;
