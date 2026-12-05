@@ -179,7 +179,7 @@ begin
     Result.BodyInfo[3].Name := 'Crossing asteroid A';
     Result.BodyInfo[3].Kind := bkAsteroid;
     Result.MassSolar[3] := AsteroidMass;
-    Result.RadiusAU[3] := 1.0E-8;
+    Result.RadiusAU[3] := 2.0E-6;
     SetKeplerianBodyState(Result, 3, AsteroidMass,
       1.3, 0.5, 0.0, Pi / 3.0);
 
@@ -187,7 +187,7 @@ begin
     Result.BodyInfo[4].Name := 'Crossing asteroid B';
     Result.BodyInfo[4].Kind := bkAsteroid;
     Result.MassSolar[4] := AsteroidMass;
-    Result.RadiusAU[4] := 1.0E-8;
+    Result.RadiusAU[4] := 2.0E-6;
     SetKeplerianBodyState(Result, 4, AsteroidMass,
       1.3, 0.5, Pi / 3.0, 4.0 * Pi / 3.0);
 
