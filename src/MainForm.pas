@@ -179,6 +179,7 @@ begin
   FOrbitLabel.AutoSize := False;
   FOrbitLabel.SetBounds(8, 72, 1070, 20);
   FOrbitLabel.Anchors := [akLeft, akTop, akRight];
+  FOrbitLabel.Font.Size := 8;
   FOrbitLabel.Caption := 'Orbital elements unavailable';
 
   FView := TSystemView.Create(Self);
@@ -363,7 +364,7 @@ begin
       ApoapsisText := 'n/a';
 
     FOrbitLabel.Caption := Format(
-      '%s / %s  %s  |  a=%s AU  e=%.6f  i=%.3f deg  Omega=%.3f deg  omega=%.3f deg  q=%.6f AU  Q=%s AU  T=%s days',
+      '%s/%s %s | a=%s AU e=%.5f i=%.2f deg O=%.2f deg w=%.2f deg q=%.5f Q=%s T=%s d',
       [OrbitingName, CentralName, RegimeText, SemiMajorText,
        Elements.Eccentricity, Elements.InclinationRad * 180.0 / Pi,
        Elements.LongitudeAscendingNodeRad * 180.0 / Pi,
