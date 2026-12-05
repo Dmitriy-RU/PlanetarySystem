@@ -53,3 +53,19 @@ This is a linear-motion screening estimate, not an N-body trajectory prediction.
 A later refinement can use acceleration-aware prediction, orbital geometry, Hill-radius criteria, and adaptive re-evaluation. The current detector is deliberately independent of the integrator and simulation engine so it can be tested and refined without changing established integration behavior.
 
 The implementation currently checks every pair and therefore has O(N²) complexity. Spatial hierarchies or candidate-pair caches are future optimizations for large populations.
+
+
+## Mutual Hill-radius screening
+
+The UI can use `DetectMutualHillEncounters` to screen pairs of orbiting bodies against a pair-specific distance threshold. The most massive body is supplied as the central body and is excluded from candidate pairs.
+
+For each remaining pair, the mutual Hill radius is estimated from the mean current distance of both bodies to the central body:
+
+```text
+R_H = a_mean * ((m1 + m2) / (3 * M_central))^(1/3)
+D_detection = multiplier * R_H
+```
+
+The same constant-relative-velocity prediction is evaluated against that pair's threshold. The returned encounter includes `DetectionDistanceAU`, allowing a caller to estimate how deep the predicted approach is relative to the screening boundary.
+
+This remains a broad-phase heuristic. It assumes one dominant central body and does not replace an acceleration-aware encounter predictor. The Hill-radius threshold is intended for playback awareness and conservative screening, not collision detection.
