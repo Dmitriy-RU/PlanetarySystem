@@ -52,7 +52,8 @@ type
     FPreviousEncounters: TArray<TEncounter>;
     FEscapeReported: TArray<Boolean>;
     procedure ProcessDynamicEvents(const AState: TSystemState);
-  FTimePeriodRequested: Boolean;
+    function GetEventCount: Integer;
+    FTimePeriodRequested: Boolean;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
     function GetCompletedSteps: UInt64;
@@ -82,7 +83,7 @@ type
     // Zero means unlimited speed. A positive value sets simulated days per real second.
     property TargetSimulationDaysPerSecond: Double read GetTargetSimulationDaysPerSecond
       write SetTargetSimulationDaysPerSecond;
-    property EventCount: Integer read FEventJournal.Count;
+    property EventCount: Integer read GetEventCount;
   end;
 
 implementation
@@ -415,6 +416,11 @@ end;
 function TSimulationEngine.GetEventsSnapshot: TArray<TSystemEvent>;
 begin
   Result := FEventJournal.GetSnapshot;
+end;
+
+function TSimulationEngine.GetEventCount: Integer;
+begin
+  Result := FEventJournal.Count;
 end;
 
 procedure TSimulationEngine.ProcessDynamicEvents(const AState: TSystemState);
