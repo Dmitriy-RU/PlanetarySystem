@@ -134,6 +134,7 @@
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Engine.pas"/>
         <DCCReference Include="Visualization\PlanetarySystem.Visualization.View2D.pas"/>
         <DCCReference Include="Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas"/>
+        <DCCReference Include="Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

@@ -14,7 +14,8 @@ uses
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Visualization.View2D,
-  PlanetarySystem.Physics.Diagnostics.System;
+  PlanetarySystem.Physics.Diagnostics.System,
+  PlanetarySystem.Physics.Orbits.Elements;
 
 type
   TForm1 = class(TForm)
@@ -28,6 +29,7 @@ type
     FResetViewButton: TButton;
     FStatusLabel: TLabel;
     FDiagnosticsLabel: TLabel;
+    FOrbitLabel: TLabel;
     FRefreshTimer: TTimer;
     FDisplayedTimeDays: Double;
     FInitialEnergy: Double;
@@ -42,6 +44,7 @@ type
     procedure UpdateStatus;
     procedure UpdateDiagnostics(const AState: TSystemState;
       const ASetReference: Boolean = False);
+    procedure UpdateOrbitalElements(const AState: TSystemState);
     function CreateInitialSystem: TSystemState;
   published
     procedure FormCreate(Sender: TObject);
@@ -123,7 +126,7 @@ begin
   FToolbar := TPanel.Create(Self);
   FToolbar.Parent := Self;
   FToolbar.Align := alTop;
-  FToolbar.Height := 76;
+  FToolbar.Height := 100;
   FToolbar.BevelOuter := bvNone;
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
@@ -171,6 +174,14 @@ begin
   FDiagnosticsLabel.Anchors := [akLeft, akTop, akRight];
   FDiagnosticsLabel.Caption := 'Diagnostics unavailable';
 
+  FOrbitLabel := TLabel.Create(Self);
+  FOrbitLabel.Parent := FToolbar;
+  FOrbitLabel.AutoSize := False;
+  FOrbitLabel.SetBounds(8, 72, 1070, 20);
+  FOrbitLabel.Anchors := [akLeft, akTop, akRight];
+  FOrbitLabel.Font.Size := 8;
+  FOrbitLabel.Caption := 'Orbital elements unavailable';
+
   FView := TSystemView.Create(Self);
   FView.Parent := Self;
   FView.Align := alClient;
@@ -181,6 +192,7 @@ begin
     FView.UpdateState(InitialState);
     FDisplayedTimeDays := InitialState.TimeDays;
     UpdateDiagnostics(InitialState, True);
+    UpdateOrbitalElements(InitialState);
   finally
     InitialState.Free;
   end;
@@ -288,6 +300,82 @@ begin
     [EnergyText, MomentumDrift, AngularMomentumDrift]);
 end;
 
+procedure TForm1.UpdateOrbitalElements(const AState: TSystemState);
+var
+  CentralIndex, OrbitingIndex, I: Integer;
+  Elements: TOrbitalElements;
+  RegimeText, SemiMajorText, PeriodText, ApoapsisText: string;
+  CentralName, OrbitingName: string;
+begin
+  if AState.BodyCount < 2 then
+  begin
+    FOrbitLabel.Caption := 'Orbital elements unavailable: at least two bodies are required';
+    Exit;
+  end;
+
+  CentralIndex := 0;
+  for I := 1 to AState.BodyCount - 1 do
+    if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then
+      CentralIndex := I;
+
+  OrbitingIndex := -1;
+  for I := 0 to AState.BodyCount - 1 do
+    if I <> CentralIndex then
+    begin
+      OrbitingIndex := I;
+      Break;
+    end;
+
+  if OrbitingIndex < 0 then
+    Exit;
+
+  CentralName := AState.BodyInfo[CentralIndex].Name;
+  OrbitingName := AState.BodyInfo[OrbitingIndex].Name;
+  if CentralName = '' then
+    CentralName := Format('Body %d', [CentralIndex]);
+  if OrbitingName = '' then
+    OrbitingName := Format('Body %d', [OrbitingIndex]);
+
+  try
+    Elements := TOrbitalElementsCalculator.Calculate(
+      AState, CentralIndex, OrbitingIndex);
+
+    case Elements.Regime of
+      ortElliptic: RegimeText := 'Elliptic';
+      ortParabolic: RegimeText := 'Parabolic';
+      ortHyperbolic: RegimeText := 'Hyperbolic';
+    else
+      RegimeText := 'Unknown';
+    end;
+
+    if Elements.HasSemiMajorAxis then
+      SemiMajorText := FormatFloat('0.000000', Elements.SemiMajorAxisAU)
+    else
+      SemiMajorText := 'n/a';
+
+    if Elements.HasPeriod then
+      PeriodText := FormatFloat('0.00', Elements.PeriodDays)
+    else
+      PeriodText := 'n/a';
+
+    if Elements.HasApoapsis then
+      ApoapsisText := FormatFloat('0.000000', Elements.ApoapsisDistanceAU)
+    else
+      ApoapsisText := 'n/a';
+
+    FOrbitLabel.Caption := Format(
+      '%s/%s %s | a=%s AU e=%.5f i=%.2f deg O=%.2f deg w=%.2f deg q=%.5f Q=%s T=%s d',
+      [OrbitingName, CentralName, RegimeText, SemiMajorText,
+       Elements.Eccentricity, Elements.InclinationRad * 180.0 / Pi,
+       Elements.LongitudeAscendingNodeRad * 180.0 / Pi,
+       Elements.ArgumentPeriapsisRad * 180.0 / Pi,
+       Elements.PeriapsisDistanceAU, ApoapsisText, PeriodText]);
+  except
+    on E: Exception do
+      FOrbitLabel.Caption := 'Orbital elements unavailable: ' + E.Message;
+  end;
+end;
+
 procedure TForm1.RefreshTimerTick(Sender: TObject);
 var
   Snapshot: TSystemState;
@@ -301,6 +389,7 @@ begin
     FView.UpdateState(Snapshot);
     FDisplayedTimeDays := Snapshot.TimeDays;
     UpdateDiagnostics(Snapshot);
+    UpdateOrbitalElements(Snapshot);
   finally
     Snapshot.Free;
   end;

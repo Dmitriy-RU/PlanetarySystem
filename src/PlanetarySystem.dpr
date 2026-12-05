@@ -9,7 +9,8 @@ uses
   PlanetarySystem.Physics.Integrators.Leapfrog in 'Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
   PlanetarySystem.Simulation.Engine in 'Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Visualization.View2D in 'Visualization\PlanetarySystem.Visualization.View2D.pas',
-  PlanetarySystem.Physics.Diagnostics.System in 'Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas';
+  PlanetarySystem.Physics.Diagnostics.System in 'Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas',
+  PlanetarySystem.Physics.Orbits.Elements in 'Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas';
 
 {$R *.res}
 

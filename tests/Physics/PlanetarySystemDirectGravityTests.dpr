@@ -17,6 +17,10 @@ uses
     '..\..\src\Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas',
   PlanetarySystem.Physics.Diagnostics.Tests in
     'PlanetarySystem.Physics.Diagnostics.Tests.pas',
+  PlanetarySystem.Physics.Orbits.Elements in
+    '..\..\src\Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas',
+  PlanetarySystem.Physics.Orbits.ElementsTests in
+    'PlanetarySystem.Physics.Orbits.ElementsTests.pas',
   PlanetarySystem.Simulation.Engine in
     '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.EngineTests in
@@ -211,7 +215,8 @@ begin
   TestNegativeMassRejected;
   RunLeapfrogTests;
   RunSystemDiagnosticsTests;
+  RunOrbitalElementsTests;
   RunSimulationEngineTests;
-  Writeln('PASS: physics, diagnostics and simulation engine tests');
+  Writeln('PASS: physics, diagnostics, orbital elements and simulation engine tests');
   Readln;
 end.
