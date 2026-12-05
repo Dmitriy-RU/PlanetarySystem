@@ -616,7 +616,10 @@ begin
     Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
     Dialog.Options := Dialog.Options + [ofFileMustExist];
     if not Dialog.Execute then
+    begin
+      Dialog.Free;
       Exit;
+    end;
 
     Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
     try

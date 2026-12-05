@@ -16,7 +16,6 @@ uses
   System.Classes,
   System.JSON,
   System.IOUtils,
-  System.Math,
   Winapi.Windows,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Events,
@@ -28,12 +27,12 @@ var
   V: TJSONValue;
   FS: TFormatSettings;
 begin
+  Result := ADefault;
   V := AObject.GetValue(AName);
   if not (V is TJSONNumber) then
-    raise EConvertError.CreateFmt('Missing or invalid numeric value: %s', [AName]);
+    Exit;
   FS := TFormatSettings.Invariant;
-  if not TryStrToFloat(V.Value, Result, FS) or
-     IsNan(Result) or IsInfinite(Result) then
+  if not TryStrToFloat(V.Value, Result, FS) then
     raise EConvertError.CreateFmt('Invalid numeric value: %s', [AName]);
 end;
 
