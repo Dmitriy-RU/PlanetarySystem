@@ -23,6 +23,7 @@ type
   private const
     TrailCapacity = 360;
     MaxTrailPoints = 250000;
+    MaxTrailBodiesWithTrails = 2000;
   private
     FBodyInfo: TArray<TBodyInfo>;
     FPositionX: TArray<Double>;
@@ -91,7 +92,8 @@ var
 begin
   if ACount <= 0 then
     FTrailCapacity := 0
-  else if ACount > MaxTrailPoints div 12 then
+  else if (ACount > MaxTrailBodiesWithTrails) or
+          (ACount > MaxTrailPoints div 12) then
     FTrailCapacity := 0
   else
     FTrailCapacity := Min(TrailCapacity, Max(12, MaxTrailPoints div ACount));
@@ -123,7 +125,7 @@ begin
   FTrails[AIndex][LNext].X := FPositionX[AIndex];
   FTrails[AIndex][LNext].Y := FPositionY[AIndex];
   FTrailNext[AIndex] := (LNext + 1) mod FTrailCapacity;
-  if FTrailCounts[AIndex] < TrailCapacity then
+  if FTrailCounts[AIndex] < FTrailCapacity then
     Inc(FTrailCounts[AIndex]);
 end;
 
@@ -252,6 +254,9 @@ begin
     LCenter := WorldToScreen(FPositionX[I], FPositionY[I]);
     LSize := BodySize(FBodyInfo[I].Kind);
     LColor := BodyColor(FBodyInfo[I].Kind);
+    if (LCenter.X < -LSize) or (LCenter.X > ClientWidth + LSize) or
+       (LCenter.Y < -LSize) or (LCenter.Y > ClientHeight + LSize) then
+      Continue;
 
     Canvas.Pen.Color := LColor;
     Canvas.Brush.Color := LColor;
