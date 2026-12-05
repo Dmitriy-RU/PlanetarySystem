@@ -213,18 +213,46 @@ begin
 end;
 
 begin
+  Writeln('=== Direct gravity ===');
   TestTwoBodyAcceleration;
   TestMomentumBalance;
   TestSymmetricConfiguration;
   TestSingleBodyAndReusableBuffer;
   TestCoincidentBodiesRejected;
   TestNegativeMassRejected;
+  Writeln('PASS: direct gravity');
+
+  Writeln;
+  Writeln('=== Leapfrog integrator ===');
   RunLeapfrogTests;
+  Writeln('PASS: Leapfrog integrator');
+
+  Writeln;
+  Writeln('=== System diagnostics ===');
   RunSystemDiagnosticsTests;
+  Writeln('PASS: system diagnostics');
+
+  Writeln;
+  Writeln('=== Orbital elements ===');
   RunOrbitalElementsTests;
+  Writeln('PASS: orbital elements');
+
+  Writeln;
+  Writeln('=== Three-body dynamics ===');
   RunThreeBodyPerturbationTests;
+  Writeln('PASS: three-body dynamics');
+
+  Writeln;
+  Writeln('=== Simulation engine ===');
   RunSimulationEngineTests;
+  Writeln('PASS: simulation engine');
+
+  Writeln;
+  Writeln('=== Encounter detection ===');
   RunEncounterDetectionTests;
-  Writeln('PASS: physics, diagnostics, orbital elements, three-body perturbations, simulation engine and encounter detection tests');
+  Writeln('PASS: encounter detection');
+
+  Writeln;
+  Writeln('PASS: all physics tests');
   Readln;
 end.
