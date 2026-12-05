@@ -139,6 +139,93 @@ begin
   end;
 end;
 
+procedure TestOrbitalOrientationAndRelativeState;
+var
+  State: TSystemState;
+  Elements: TOrbitalElements;
+  Mu, Eccentricity, SemiMajorAxis, Periapsis, Speed: Double;
+  Inclination, NodeLongitude, PeriapsisArgument: Double;
+  CO, SO, CI, SI, CW, SW: Double;
+  PX, PY, PZ, QX, QY, QZ: Double;
+begin
+  State := CreateTwoBodyState(1.0, 0.001);
+  try
+    Mu := GravitationalParameter(State);
+    Eccentricity := 0.2;
+    SemiMajorAxis := 1.0;
+    Periapsis := SemiMajorAxis * (1.0 - Eccentricity);
+    Inclination := 30.0 * Pi / 180.0;
+    NodeLongitude := 40.0 * Pi / 180.0;
+    PeriapsisArgument := 20.0 * Pi / 180.0;
+
+    CO := Cos(NodeLongitude);
+    SO := Sin(NodeLongitude);
+    CI := Cos(Inclination);
+    SI := Sin(Inclination);
+    CW := Cos(PeriapsisArgument);
+    SW := Sin(PeriapsisArgument);
+
+    PX := CO * CW - SO * SW * CI;
+    PY := SO * CW + CO * SW * CI;
+    PZ := SW * SI;
+    QX := -CO * SW - SO * CW * CI;
+    QY := -SO * SW + CO * CW * CI;
+    QZ := CW * SI;
+    Speed := Sqrt(Mu * (1.0 + Eccentricity) / Periapsis);
+
+    // Give the central body a non-zero position and velocity. The elements
+    // must be derived from relative, not absolute, state vectors.
+    State.PositionXAU[0] := 5.0;
+    State.PositionYAU[0] := -2.0;
+    State.PositionZAU[0] := 0.5;
+    State.VelocityXAUPerDay[0] := 0.1;
+    State.VelocityYAUPerDay[0] := -0.2;
+    State.VelocityZAUPerDay[0] := 0.3;
+
+    State.PositionXAU[1] := State.PositionXAU[0] + Periapsis * PX;
+    State.PositionYAU[1] := State.PositionYAU[0] + Periapsis * PY;
+    State.PositionZAU[1] := State.PositionZAU[0] + Periapsis * PZ;
+    State.VelocityXAUPerDay[1] := State.VelocityXAUPerDay[0] + Speed * QX;
+    State.VelocityYAUPerDay[1] := State.VelocityYAUPerDay[0] + Speed * QY;
+    State.VelocityZAUPerDay[1] := State.VelocityZAUPerDay[0] + Speed * QZ;
+
+    Elements := TOrbitalElementsCalculator.Calculate(State, 0, 1);
+
+    CheckNear(Elements.InclinationRad, Inclination, 1.0E-12,
+      'Inclination from relative state is incorrect.');
+    CheckNear(Elements.LongitudeAscendingNodeRad, NodeLongitude, 1.0E-12,
+      'Longitude of ascending node is incorrect.');
+    CheckNear(Elements.ArgumentPeriapsisRad, PeriapsisArgument, 1.0E-12,
+      'Argument of periapsis is incorrect.');
+    CheckNear(Elements.Eccentricity, Eccentricity, 1.0E-12,
+      'Eccentricity from rotated orbit is incorrect.');
+  finally
+    State.Free;
+  end;
+end;
+
+procedure TestNegativeMassRejected;
+var
+  State: TSystemState;
+  Raised: Boolean;
+begin
+  State := CreateTwoBodyState(1.0, -0.1);
+  try
+    State.PositionXAU[1] := 1.0;
+    State.VelocityYAUPerDay[1] := 1.0;
+    Raised := False;
+    try
+      TOrbitalElementsCalculator.Calculate(State, 0, 1);
+    except
+      on E: EArgumentException do
+        Raised := True;
+    end;
+    CheckTrue(Raised, 'Negative selected mass must be rejected.');
+  finally
+    State.Free;
+  end;
+end;
+
 procedure TestHyperbolicOrbit;
 var
   State: TSystemState;
@@ -279,6 +366,8 @@ begin
   TestCircularOrbit;
   TestEllipticOrbitAtPeriapsis;
   TestInclinedOrbit;
+  TestOrbitalOrientationAndRelativeState;
+  TestNegativeMassRejected;
   TestHyperbolicOrbit;
   TestParabolicOrbit;
   TestInvalidIndicesRejected;
