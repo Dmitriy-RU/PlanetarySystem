@@ -28,5 +28,5 @@ No VCL classes or UI callbacks are used. A VCL layer can poll status and request
 
 - One engine instance runs one simulation and can be started only once.
 - The time step is fixed except for the shortened final step.
-- There is no automatic adaptive step selection, event detection, checkpointing, or persistence yet.
+- There is no automatic adaptive step selection or automatic checkpoint schedule yet. Manual checkpoints are versioned JSON files containing the full system state, retained event journal, run horizon and step size, completed-step count, playback target, and event-detector continuation data. The worker publishes each completed integration step under the engine lock; checkpoint capture takes that same lock and copies the committed state, so it does not need to pause the simulation. JSON is written to a temporary file and atomically replaces the destination only after the write succeeds.
 - Stop is cooperative: an integration step already in progress is allowed to finish, but its result is discarded if stop was requested before publication.

@@ -11,11 +11,14 @@ uses
   Vcl.ExtCtrls,
   Vcl.ComCtrls,
   Vcl.Graphics,
+  Vcl.Dialogs,
   PlanetarySystem.UI.WindowPlacement,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Simulation.Events,
+  PlanetarySystem.Simulation.Checkpoint,
+  PlanetarySystem.Simulation.Persistence,
   PlanetarySystem.Visualization.View2D,
   PlanetarySystem.Physics.Diagnostics.System,
   PlanetarySystem.Physics.Orbits.Elements,
@@ -31,6 +34,10 @@ type
     FEventsWindow: TForm;
     FShowDiagnosticsButton: TButton;
     FShowEventsButton: TButton;
+    FSaveButton: TButton;
+    FLoadButton: TButton;
+    FRunEndTimeDays: Double;
+    FRunTimeStepDays: Double;
     FToolbar: TPanel;
     FStartButton: TButton;
     FPauseButton: TButton;
@@ -71,6 +78,8 @@ type
     procedure ResetViewButtonClick(Sender: TObject);
     procedure ShowDiagnosticsWindowClick(Sender: TObject);
     procedure ShowEventsWindowClick(Sender: TObject);
+    procedure SaveButtonClick(Sender: TObject);
+    procedure LoadButtonClick(Sender: TObject);
     procedure AuxiliaryWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure UpdateSpeedLabel;
@@ -319,12 +328,24 @@ begin
   FStatusLabel := TLabel.Create(Self);
   FStatusLabel.Parent := FToolbar;
   FStatusLabel.AutoSize := False;
-  FStatusLabel.SetBounds(620, 8, 450, 30);
+  FStatusLabel.SetBounds(770, 8, 300, 30);
   FStatusLabel.Anchors := [akTop, akRight];
   FStatusLabel.Layout := tlCenter;
   FStatusLabel.Alignment := taRightJustify;
   FStatusLabel.Margins.Right := 12;
   FStatusLabel.Caption := 'Ready';
+
+  FSaveButton := TButton.Create(Self);
+  FSaveButton.Parent := FToolbar;
+  FSaveButton.SetBounds(610, 8, 72, 30);
+  FSaveButton.Caption := 'Save';
+  FSaveButton.OnClick := SaveButtonClick;
+
+  FLoadButton := TButton.Create(Self);
+  FLoadButton.Parent := FToolbar;
+  FLoadButton.SetBounds(690, 8, 72, 30);
+  FLoadButton.Caption := 'Load';
+  FLoadButton.OnClick := LoadButtonClick;
 
   FShowDiagnosticsButton := TButton.Create(Self);
   FShowDiagnosticsButton.Parent := FToolbar;
@@ -447,6 +468,8 @@ begin
   FView.Parent := Self;
   FView.Align := alClient;
 
+  FRunEndTimeDays := 365.25 * 1000.0;
+  FRunTimeStepDays := 0.5;
   InitialState := CreateInitialSystem;
   try
     FEngine := TSimulationEngine.Create(InitialState);
@@ -499,7 +522,7 @@ begin
     FLastSpeedSampleTimeDays := FDisplayedTimeDays;
     FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
     UpdateSpeedLabel;
-    FEngine.Start(365.25 * 1000.0, 0.5);
+    FEngine.Start(FRunEndTimeDays, FRunTimeStepDays);
 
     FStartButton.Enabled := False;
     FPauseButton.Enabled := True;
@@ -540,6 +563,117 @@ begin
   if Assigned(FEngine) then
     FEngine.Stop;
   RefreshTimerTick(nil);
+end;
+
+procedure TForm1.SaveButtonClick(Sender: TObject);
+var
+  Dialog: TSaveDialog;
+  Checkpoint: TSimulationCheckpoint;
+begin
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Dialog.Title := 'Save simulation checkpoint';
+    Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
+    Dialog.DefaultExt := 'psim.json';
+    Dialog.FileName := 'simulation.psim.json';
+    if not Dialog.Execute then
+      Exit;
+
+    Checkpoint := FEngine.CreateCheckpoint;
+    try
+      SaveCheckpointToFile(Checkpoint, Dialog.FileName);
+    finally
+      Checkpoint.Free;
+    end;
+    FStatusLabel.Caption := 'Checkpoint saved';
+  except
+    on E: Exception do
+      FStatusLabel.Caption := 'Save failed: ' + E.Message;
+  end;
+  Dialog.Free;
+end;
+
+procedure TForm1.LoadButtonClick(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Checkpoint: TSimulationCheckpoint;
+  NewEngine: TSimulationEngine;
+  Snapshot: TSystemState;
+  SavedRate: Double;
+begin
+  if FEngine.Status in [ssRunning, ssPaused] then
+  begin
+    FStatusLabel.Caption := 'Pause or stop the simulation before loading';
+    Exit;
+  end;
+
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'Load simulation checkpoint';
+    Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
+    Dialog.Options := Dialog.Options + [ofFileMustExist];
+    if not Dialog.Execute then
+      Exit;
+
+    Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
+    try
+      NewEngine := TSimulationEngine.Create(Checkpoint.State);
+      try
+        NewEngine.RestoreCheckpoint(Checkpoint);
+      except
+        NewEngine.Free;
+        raise;
+      end;
+
+      FRefreshTimer.Enabled := False;
+      FreeAndNil(FEngine);
+      FEngine := NewEngine;
+
+      FRunTimeStepDays := Checkpoint.TimeStepDays;
+      if FRunTimeStepDays <= 0.0 then
+        FRunTimeStepDays := 0.5;
+      FRunEndTimeDays := Checkpoint.EndTimeDays;
+      if FRunEndTimeDays <= Checkpoint.State.TimeDays then
+        FRunEndTimeDays := Checkpoint.State.TimeDays + 365.25 * 1000.0;
+
+      SavedRate := Checkpoint.TargetSimulationDaysPerSecond;
+      if SavedRate <= 0.0 then
+        FSpeedTrackBar.Position := 0
+      else
+        FSpeedTrackBar.Position := EnsureRange(Round(SavedRate),
+          FSpeedTrackBar.Min, FSpeedTrackBar.Max);
+      FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+      FActualSimulationDaysPerSecond := 0.0;
+      FDisplayedTimeDays := Checkpoint.State.TimeDays;
+      FLastSpeedSampleTimeDays := FDisplayedTimeDays;
+      FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
+      FAdaptivePlaybackRate := Max(0.001, FTargetSimulationDaysPerSecond);
+      FStartButton.Enabled := True;
+      FPauseButton.Enabled := False;
+      FStopButton.Enabled := False;
+      FPauseButton.Caption := 'Pause';
+
+      Snapshot := FEngine.GetSnapshot;
+      try
+        FView.UpdateState(Snapshot);
+        UpdateDiagnostics(Snapshot, True);
+        UpdateOrbitalElements(Snapshot);
+      finally
+        Snapshot.Free;
+      end;
+      FEventsDirty := True;
+      FLastEventSequence := 0;
+      RefreshEventJournal;
+      UpdateSpeedLabel;
+      UpdateStatus;
+    finally
+      Checkpoint.Free;
+    end;
+  except
+    on E: Exception do
+      FStatusLabel.Caption := 'Load failed: ' + E.Message;
+  end;
+  Dialog.Free;
 end;
 
 procedure TForm1.ResetViewButtonClick(Sender: TObject);

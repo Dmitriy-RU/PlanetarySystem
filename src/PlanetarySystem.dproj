@@ -124,6 +124,8 @@
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
         <DCCReference Include="PlanetarySystem.UI.WindowPlacement.pas"/>
+        <DCCReference Include="Simulation\PlanetarySystem.Simulation.Checkpoint.pas"/>
+        <DCCReference Include="Simulation\PlanetarySystem.Simulation.Persistence.pas"/>
         <DCCReference Include="MainForm.pas">
             <Form>Form1</Form>
             <FormType>dfm</FormType>
