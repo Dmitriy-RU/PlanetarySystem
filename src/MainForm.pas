@@ -30,6 +30,8 @@ type
     FRefreshTimer: TTimer;
     FDisplayedTimeDays: Double;
     FInitialEnergy: Double;
+    FInitialLinearMomentum: TVector3D;
+    FInitialAngularMomentum: TVector3D;
     FHasInitialEnergy: Boolean;
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
@@ -247,7 +249,8 @@ procedure TForm1.UpdateDiagnostics(const AState: TSystemState;
   const ASetReference: Boolean);
 var
   Values: TSystemDiagnosticsData;
-  EnergyErrorPercent, MomentumMagnitude, AngularMomentumMagnitude: Double;
+  EnergyErrorPercent, MomentumDrift, AngularMomentumDrift: Double;
+  MomentumDifference, AngularMomentumDifference: TVector3D;
   EnergyText: string;
 begin
   Values := TSystemDiagnostics.Calculate(AState);
@@ -255,6 +258,8 @@ begin
   if ASetReference then
   begin
     FInitialEnergy := Values.TotalEnergy;
+    FInitialLinearMomentum := Values.LinearMomentum;
+    FInitialAngularMomentum := Values.AngularMomentum;
     FHasInitialEnergy := Abs(FInitialEnergy) > 1.0E-30;
   end;
 
@@ -267,12 +272,18 @@ begin
   else
     EnergyText := 'dE/E0: n/a';
 
-  MomentumMagnitude := VectorLength(Values.LinearMomentum);
-  AngularMomentumMagnitude := VectorLength(Values.AngularMomentum);
+  MomentumDifference.X := Values.LinearMomentum.X - FInitialLinearMomentum.X;
+  MomentumDifference.Y := Values.LinearMomentum.Y - FInitialLinearMomentum.Y;
+  MomentumDifference.Z := Values.LinearMomentum.Z - FInitialLinearMomentum.Z;
+  AngularMomentumDifference.X := Values.AngularMomentum.X - FInitialAngularMomentum.X;
+  AngularMomentumDifference.Y := Values.AngularMomentum.Y - FInitialAngularMomentum.Y;
+  AngularMomentumDifference.Z := Values.AngularMomentum.Z - FInitialAngularMomentum.Z;
+  MomentumDrift := VectorLength(MomentumDifference);
+  AngularMomentumDrift := VectorLength(AngularMomentumDifference);
 
   FDiagnosticsLabel.Caption := Format(
-    '%s  |  |P|: %.6g  solar-mass AU/day  |  |L|: %.6g  solar-mass AU^2/day',
-    [EnergyText, MomentumMagnitude, AngularMomentumMagnitude]);
+    '%s  |  dP: %.6g  solar-mass AU/day  |  dL: %.6g  solar-mass AU^2/day',
+    [EnergyText, MomentumDrift, AngularMomentumDrift]);
 end;
 
 procedure TForm1.RefreshTimerTick(Sender: TObject);
