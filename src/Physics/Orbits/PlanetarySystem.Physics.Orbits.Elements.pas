@@ -99,6 +99,7 @@ var
   RelativePosition, RelativeVelocity: TVector3D;
   AngularMomentum, NodeVector, EccentricityVector: TVector3D;
   Mu, RadiusSquared, Radius, SpeedSquared: Double;
+  CentralMass, OrbitingMass: Double;
   AngularMomentumMagnitude, NodeMagnitude, EccentricityMagnitude: Double;
   SpecificEnergy, EnergyScale, EnergyTolerance: Double;
   CosInclination, SemiMajorAxis: Double;
@@ -124,9 +125,15 @@ begin
 
   Result := Default(TOrbitalElements);
 
+  CentralMass := AState.MassSolar[ACentralBodyIndex];
+  OrbitingMass := AState.MassSolar[AOrbitingBodyIndex];
+  RequireFinite(CentralMass, 'Central body mass is not finite.');
+  RequireFinite(OrbitingMass, 'Orbiting body mass is not finite.');
+  if (CentralMass < 0.0) or (OrbitingMass < 0.0) then
+    raise EArgumentException.Create('Selected body masses cannot be negative.');
+
   Mu := GravitationalConstantAU3PerSolarMassDay2 *
-    (AState.MassSolar[ACentralBodyIndex] +
-     AState.MassSolar[AOrbitingBodyIndex]);
+    (CentralMass + OrbitingMass);
   RequireFinite(Mu, 'The gravitational parameter is not finite.');
   if Mu <= 0.0 then
     raise EArgumentException.Create(
