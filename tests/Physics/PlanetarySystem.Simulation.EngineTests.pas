@@ -281,6 +281,53 @@ begin
   Check(Raised, 'A non-positive journal capacity must be rejected.');
 end;
 
+
+procedure TestEscapeCandidateIsJournaled;
+var
+  InitialState: TSystemState;
+  Engine: TSimulationEngine;
+  Events: TArray<TSystemEvent>;
+begin
+  InitialState := TSystemState.Create;
+  try
+    InitialState.SetBodyCount(2);
+    InitialState.BodyInfo[0].Id := 1;
+    InitialState.BodyInfo[0].Name := 'Star';
+    InitialState.BodyInfo[1].Id := 2;
+    InitialState.BodyInfo[1].Name := 'Escaping test body';
+    InitialState.MassSolar[0] := 1.0;
+    InitialState.MassSolar[1] := 1.0E-10;
+    InitialState.PositionXAU[1] := 1.0;
+    InitialState.VelocityXAUPerDay[1] := 0.1;
+
+    Engine := TSimulationEngine.Create(InitialState);
+    try
+      Engine.Start(0.02, 0.01);
+      WaitForTerminalStatus(Engine);
+      Check(Engine.Status = ssCompleted,
+        'Escape-candidate simulation did not complete.');
+
+      Events := Engine.GetEventsSnapshot;
+      Check(Length(Events) = 1,
+        'Expected exactly one escape-candidate event.');
+      Check(Events[0].Kind = sekEscapeCandidate,
+        'Unexpected event kind for hyperbolic test body.');
+      Check(Events[0].BodyIdA = 2,
+        'Escape event contains an incorrect body ID.');
+      Check(Events[0].BodyNameA = 'Escaping test body',
+        'Escape event contains an incorrect body name.');
+      Check(Events[0].SpecificOrbitalEnergyAU2PerDay2 > 0.0,
+        'Escape event must have positive specific orbital energy.');
+      Check(Events[0].TimeDays > 0.0,
+        'Escape event was not timestamped after an integration step.');
+    finally
+      Engine.Free;
+    end;
+  finally
+    InitialState.Free;
+  end;
+end;
+
 procedure RunSimulationEngineTests;
 begin
   TestRunToEndTime;
@@ -291,6 +338,7 @@ begin
   TestEventJournalSequenceAndSnapshot;
   TestEventJournalCapacityAndClear;
   TestEventJournalRejectsInvalidCapacity;
+  TestEscapeCandidateIsJournaled;
 end;
 
 end.
