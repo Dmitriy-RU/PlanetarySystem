@@ -1,0 +1,23 @@
+﻿{
+  "Main": {
+    "Left": 1382,
+    "Top": 390,
+    "Width": 1100,
+    "Height": 720,
+    "WindowState": "maximized"
+  },
+  "Diagnostics": {
+    "Left": 3003,
+    "Top": 519,
+    "Width": 900,
+    "Height": 320,
+    "WindowState": "normal"
+  },
+  "Events": {
+    "Left": -1368,
+    "Top": 489,
+    "Width": 1100,
+    "Height": 430,
+    "WindowState": "normal"
+  }
+}

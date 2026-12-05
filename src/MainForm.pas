@@ -11,6 +11,7 @@ uses
   Vcl.ExtCtrls,
   Vcl.ComCtrls,
   Vcl.Graphics,
+  PlanetarySystem.UI.WindowPlacement,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
@@ -24,7 +25,12 @@ type
   TForm1 = class(TForm)
   private
     FEngine: TSimulationEngine;
+    FMainPlacementRestored: Boolean;
     FView: TSystemView;
+    FDiagnosticsWindow: TForm;
+    FEventsWindow: TForm;
+    FShowDiagnosticsButton: TButton;
+    FShowEventsButton: TButton;
     FToolbar: TPanel;
     FStartButton: TButton;
     FPauseButton: TButton;
@@ -63,6 +69,9 @@ type
     procedure PauseButtonClick(Sender: TObject);
     procedure StopButtonClick(Sender: TObject);
     procedure ResetViewButtonClick(Sender: TObject);
+    procedure ShowDiagnosticsWindowClick(Sender: TObject);
+    procedure ShowEventsWindowClick(Sender: TObject);
+    procedure AuxiliaryWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure UpdateSpeedLabel;
     procedure UpdateAdaptivePlaybackRate(const AState: TSystemState);
@@ -79,6 +88,7 @@ type
     function CreateInitialSystem: TSystemState;
   published
     procedure FormCreate(Sender: TObject);
+    procedure FormShow(Sender: TObject);
   public
     destructor Destroy; override;
   end;
@@ -134,6 +144,11 @@ end;
 
 destructor TForm1.Destroy;
 begin
+  SaveWindowPlacement(Self, 'Main');
+  if Assigned(FDiagnosticsWindow) then
+    SaveWindowPlacement(FDiagnosticsWindow, 'Diagnostics');
+  if Assigned(FEventsWindow) then
+    SaveWindowPlacement(FEventsWindow, 'Events');
   if Assigned(FRefreshTimer) then
     FRefreshTimer.Enabled := False;
   if Assigned(FEngine) then
@@ -247,14 +262,30 @@ var
   InitialState: TSystemState;
 begin
   Caption := 'Planetary System Simulator';
-  Width := 1100;
-  Height := 720;
-  Position := poScreenCenter;
+  Position := poDesigned;
+
+  FDiagnosticsWindow := TForm.Create(Self);
+  FDiagnosticsWindow.Caption := 'System diagnostics and orbital elements';
+  FDiagnosticsWindow.Position := poDesigned;
+  FDiagnosticsWindow.BorderStyle := bsSizeable;
+  FDiagnosticsWindow.Width := 900;
+  FDiagnosticsWindow.Height := 320;
+  FDiagnosticsWindow.OnClose := AuxiliaryWindowClose;
+  RestoreWindowPlacement(FDiagnosticsWindow, 'Diagnostics', 900, 320);
+
+  FEventsWindow := TForm.Create(Self);
+  FEventsWindow.Caption := 'Simulation event journal';
+  FEventsWindow.Position := poDesigned;
+  FEventsWindow.BorderStyle := bsSizeable;
+  FEventsWindow.Width := 1100;
+  FEventsWindow.Height := 430;
+  FEventsWindow.OnClose := AuxiliaryWindowClose;
+  RestoreWindowPlacement(FEventsWindow, 'Events', 1100, 430);
 
   FToolbar := TPanel.Create(Self);
   FToolbar.Parent := Self;
   FToolbar.Align := alTop;
-  FToolbar.Height := 150;
+  FToolbar.Height := 90;
   FToolbar.BevelOuter := bvNone;
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
@@ -288,12 +319,24 @@ begin
   FStatusLabel := TLabel.Create(Self);
   FStatusLabel.Parent := FToolbar;
   FStatusLabel.AutoSize := False;
-  FStatusLabel.SetBounds(400, 8, 680, 30);
+  FStatusLabel.SetBounds(620, 8, 450, 30);
   FStatusLabel.Anchors := [akTop, akRight];
   FStatusLabel.Layout := tlCenter;
   FStatusLabel.Alignment := taRightJustify;
   FStatusLabel.Margins.Right := 12;
   FStatusLabel.Caption := 'Ready';
+
+  FShowDiagnosticsButton := TButton.Create(Self);
+  FShowDiagnosticsButton.Parent := FToolbar;
+  FShowDiagnosticsButton.SetBounds(400, 8, 100, 30);
+  FShowDiagnosticsButton.Caption := 'Diagnostics';
+  FShowDiagnosticsButton.OnClick := ShowDiagnosticsWindowClick;
+
+  FShowEventsButton := TButton.Create(Self);
+  FShowEventsButton.Parent := FToolbar;
+  FShowEventsButton.SetBounds(510, 8, 90, 30);
+  FShowEventsButton.Caption := 'Events';
+  FShowEventsButton.OnClick := ShowEventsWindowClick;
 
   FSpeedLabel := TLabel.Create(Self);
   FSpeedLabel.Parent := FToolbar;
@@ -314,27 +357,27 @@ begin
   FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
 
   FDiagnosticsLabel := TLabel.Create(Self);
-  FDiagnosticsLabel.Parent := FToolbar;
+  FDiagnosticsLabel.Parent := FDiagnosticsWindow;
   FDiagnosticsLabel.AutoSize := False;
-  FDiagnosticsLabel.SetBounds(8, 82, 1070, 20);
+  FDiagnosticsLabel.SetBounds(8, 8, 860, 24);
   FDiagnosticsLabel.Anchors := [akLeft, akTop, akRight];
   FDiagnosticsLabel.Caption := 'Diagnostics unavailable';
 
   FOrbitLabel := TLabel.Create(Self);
-  FOrbitLabel.Parent := FToolbar;
+  FOrbitLabel.Parent := FDiagnosticsWindow;
   FOrbitLabel.AutoSize := False;
 //  FOrbitLabel.SetBounds(8, 70, 1070, 48);
-  FOrbitLabel.SetBounds(8, 106, 1070, 40);
-  FOrbitLabel.Anchors := [akLeft, akTop, akRight];
-  FOrbitLabel.Font.Size := 8;
+  FOrbitLabel.SetBounds(8, 40, 860, 240);
+  FOrbitLabel.Anchors := [akLeft, akTop, akRight, akBottom];
+  FOrbitLabel.Font.Size := 9;
   FOrbitLabel.WordWrap := True;
   FOrbitLabel.Caption := 'Orbital elements unavailable';
 
 
   FEventPanel := TPanel.Create(Self);
-  FEventPanel.Parent := Self;
-  FEventPanel.Align := alBottom;
-  FEventPanel.Height := 210;
+  FEventPanel.Parent := FEventsWindow;
+  FEventPanel.Align := alClient;
+  FEventPanel.Height := 430;
   FEventPanel.BevelOuter := bvNone;
   FEventPanel.ParentBackground := False;
   FEventPanel.Color := clBtnFace;
@@ -424,6 +467,17 @@ begin
   RefreshEventJournal;
   UpdateSpeedLabel;
   UpdateStatus;
+  FDiagnosticsWindow.Show;
+  FEventsWindow.Show;
+end;
+
+procedure TForm1.FormShow(Sender: TObject);
+begin
+  if FMainPlacementRestored then
+    Exit;
+
+  FMainPlacementRestored := True;
+  RestoreWindowPlacement(Self, 'Main', 1100, 720);
 end;
 
 procedure TForm1.StartButtonClick(Sender: TObject);
@@ -491,6 +545,30 @@ end;
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
 begin
   FView.ResetCamera;
+end;
+
+procedure TForm1.ShowDiagnosticsWindowClick(Sender: TObject);
+begin
+  if Assigned(FDiagnosticsWindow) then
+  begin
+    FDiagnosticsWindow.Show;
+    FDiagnosticsWindow.BringToFront;
+  end;
+end;
+
+procedure TForm1.ShowEventsWindowClick(Sender: TObject);
+begin
+  if Assigned(FEventsWindow) then
+  begin
+    FEventsWindow.Show;
+    FEventsWindow.BringToFront;
+  end;
+end;
+
+procedure TForm1.AuxiliaryWindowClose(Sender: TObject;
+  var Action: TCloseAction);
+begin
+  Action := caHide;
 end;
 
 procedure TForm1.SpeedTrackBarChange(Sender: TObject);
