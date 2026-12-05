@@ -35,6 +35,7 @@ type
   private
     FLock: TCriticalSection;
     FWakeEvent: TEvent;
+    FPacingEvent: TEvent;
     FState: TSystemState;
     FWorker: TSimulationWorker;
     FStatus: TSimulationStatus;
@@ -44,10 +45,14 @@ type
     FTimeStepDays: Double;
     FCompletedSteps: UInt64;
     FErrorMessage: string;
+    FTargetStepsPerSecond: Double;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
     function GetCompletedSteps: UInt64;
     function GetErrorMessage: string;
+    function GetTargetStepsPerSecond: Double;
+    procedure SetTargetStepsPerSecond(const AValue: Double);
+    procedure WaitForPacing(const AStepStartedAt: Int64);
   public
     constructor Create(const AInitialState: TSystemState);
     destructor Destroy; override;
@@ -65,12 +70,16 @@ type
     property Status: TSimulationStatus read GetStatus;
     property CompletedSteps: UInt64 read GetCompletedSteps;
     property ErrorMessage: string read GetErrorMessage;
+    // Zero means unthrottled. A positive value limits completed steps per second.
+    property TargetStepsPerSecond: Double read GetTargetStepsPerSecond
+      write SetTargetStepsPerSecond;
   end;
 
 implementation
 
 uses
   System.Math,
+  System.Diagnostics,
   PlanetarySystem.Physics.Integrators.Leapfrog;
 
 function IsFiniteValue(const AValue: Double): Boolean;
@@ -119,10 +128,13 @@ begin
   inherited Create;
   FLock := TCriticalSection.Create;
   FWakeEvent := TEvent.Create(nil, True, False, '');
+  FPacingEvent := TEvent.Create(nil, False, False, '');
+  FTargetStepsPerSecond := 0.0;
   try
     FState := CloneState(AInitialState);
     FStatus := ssIdle;
   except
+    FPacingEvent.Free;
     FWakeEvent.Free;
     FLock.Free;
     raise;
@@ -138,6 +150,7 @@ begin
     FWorker.Free;
   end;
   FState.Free;
+  FPacingEvent.Free;
   FWakeEvent.Free;
   FLock.Free;
   inherited;
@@ -187,6 +200,7 @@ begin
       FPaused := True;
       FStatus := ssPaused;
       FWakeEvent.ResetEvent;
+      FPacingEvent.SetEvent;
     end;
   finally
     FLock.Release;
@@ -202,6 +216,7 @@ begin
       FPaused := False;
       FStatus := ssRunning;
       FWakeEvent.SetEvent;
+      FPacingEvent.SetEvent;
     end;
   finally
     FLock.Release;
@@ -217,6 +232,7 @@ begin
       FStopRequested := True;
       FStatus := ssStopped;
       FWakeEvent.SetEvent;
+      FPacingEvent.SetEvent;
     end;
   finally
     FLock.Release;
@@ -263,11 +279,70 @@ begin
   end;
 end;
 
+function TSimulationEngine.GetTargetStepsPerSecond: Double;
+begin
+  FLock.Acquire;
+  try
+    Result := FTargetStepsPerSecond;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.SetTargetStepsPerSecond(const AValue: Double);
+begin
+  if IsNan(AValue) or IsInfinite(AValue) or (AValue < 0.0) or
+     ((AValue > 0.0) and (AValue < 0.001)) or (AValue > 1000000.0) then
+    raise EArgumentOutOfRangeException.Create(
+      'TargetStepsPerSecond must be zero or between 0.001 and 1000000.');
+
+  FLock.Acquire;
+  try
+    FTargetStepsPerSecond := AValue;
+    FPacingEvent.SetEvent;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.WaitForPacing(const AStepStartedAt: Int64);
+var
+  LRate: Double;
+  LTargetTicks, LElapsedTicks: Int64;
+  LWaitMilliseconds: Integer;
+begin
+  while True do
+  begin
+    FLock.Acquire;
+    try
+      if FStopRequested or FPaused then
+        Exit;
+      LRate := FTargetStepsPerSecond;
+    finally
+      FLock.Release;
+    end;
+
+    if LRate <= 0.0 then
+      Exit;
+
+    LTargetTicks := Round(TStopwatch.Frequency / LRate);
+    LElapsedTicks := TStopwatch.GetTimeStamp - AStepStartedAt;
+    if LElapsedTicks >= LTargetTicks then
+      Exit;
+
+    LWaitMilliseconds := Ceil(
+      (LTargetTicks - LElapsedTicks) * 1000.0 / TStopwatch.Frequency);
+    LWaitMilliseconds := EnsureRange(LWaitMilliseconds, 1, 100);
+    FPacingEvent.WaitFor(LWaitMilliseconds);
+  end;
+end;
+
 procedure TSimulationEngine.ExecuteWorker;
 var
   WorkingState: TSystemState;
   StepDays, RemainingDays: Double;
   MustWait, MustStop: Boolean;
+  StepStartedAt: Int64;
 begin
   while True do
   begin
@@ -310,6 +385,7 @@ begin
       Continue;
     end;
 
+    StepStartedAt := TStopwatch.GetTimeStamp;
     try
       TLeapfrogIntegrator.Step(WorkingState, StepDays);
     except
@@ -347,6 +423,8 @@ begin
     finally
       FLock.Release;
     end;
+
+    WaitForPacing(StepStartedAt);
   end;
 end;
 
