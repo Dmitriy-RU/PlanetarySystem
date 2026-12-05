@@ -26,8 +26,8 @@ type
     MaxTrailBodiesWithTrails = 2000;
   private
     FBodyInfo: TArray<TBodyInfo>;
-    FPositionX: TArray<Double>;
-    FPositionY: TArray<Double>;
+    FPositionX: TArray<TDistanceAU>;
+    FPositionY: TArray<TDistanceAU>;
     FTrails: TArray<TWorldTrail>;
     FTrailCounts: TArray<Integer>;
     FTrailNext: TArray<Integer>;
