@@ -680,6 +680,9 @@ var
   Node: TTreeNode;
   ScreenPoint: TPoint;
 begin
+  if Button <> mbRight then
+    Exit;
+
   Node := FObjectTree.GetNodeAt(X, Y);
   if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
     Exit;
