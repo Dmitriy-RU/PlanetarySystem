@@ -677,7 +677,11 @@ begin
     end;
   except
     on E: Exception do
+    begin
       FStatusLabel.Caption := 'Load failed: ' + E.Message;
+      MessageDlg('The checkpoint could not be loaded.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+    end;
   end;
   Dialog.Free;
 end;
