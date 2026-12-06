@@ -93,6 +93,7 @@ var
   DX, DY, DZ, DistanceSquared, LineLengthSquared, Projection: Double;
   ClosestX, ClosestY, ClosestZ, DeviationSquared, CurvatureTolerance: Double;
   LFound: Boolean;
+  TempTrajectory: TBodyTrajectory;
 begin
   if AState = nil then
     Exit;
@@ -116,6 +117,12 @@ begin
     begin
       Initialize(AState);
       Exit;
+    end;
+    if J <> I then
+    begin
+      TempTrajectory := FTrajectories[I];
+      FTrajectories[I] := FTrajectories[J];
+      FTrajectories[J] := TempTrajectory;
     end;
 
     P.TimeDays := AState.TimeDays;
@@ -148,7 +155,6 @@ begin
           Projection := ((P.XAU - PreviousPoint.XAU) * DX +
             (P.YAU - PreviousPoint.YAU) * DY +
             (P.ZAU - PreviousPoint.ZAU) * DZ) / LineLengthSquared;
-          Projection := EnsureRange(Projection, 0.0, 1.0);
           ClosestX := PreviousPoint.XAU + Projection * DX;
           ClosestY := PreviousPoint.YAU + Projection * DY;
           ClosestZ := PreviousPoint.ZAU + Projection * DZ;
