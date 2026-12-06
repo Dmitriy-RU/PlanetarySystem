@@ -517,7 +517,8 @@ begin
     FEngine.PauseOnGravitationalEncounter :=
       FPauseOnEncounterCheckBox.Checked;
     FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
-    FView.UpdateState(InitialState, FEngine.GetTrajectoriesSnapshot);
+    FView.UpdateState(InitialState, FEngine.GetTrajectoriesSnapshot,
+      FEngine.TrajectoryHistoryDays);
     FDisplayedTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
@@ -705,7 +706,7 @@ begin
 
       Snapshot := FEngine.GetSnapshot(Trajectories);
       try
-        FView.UpdateState(Snapshot, Trajectories);
+        FView.UpdateState(Snapshot, Trajectories, FEngine.TrajectoryHistoryDays);
         UpdateDiagnostics(Snapshot, True);
         UpdateOrbitalElements(Snapshot);
       finally
@@ -1117,7 +1118,7 @@ begin
 
   Snapshot := FEngine.GetSnapshot(Trajectories);
   try
-    FView.UpdateState(Snapshot, Trajectories);
+    FView.UpdateState(Snapshot, Trajectories, FEngine.TrajectoryHistoryDays);
     FDisplayedTimeDays := Snapshot.TimeDays;
 
     LNowTicks := TStopwatch.GetTimeStamp;

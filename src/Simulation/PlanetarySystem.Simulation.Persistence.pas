@@ -23,9 +23,6 @@ uses
   PlanetarySystem.Physics.Events.Encounters,
   PlanetarySystem.Simulation.Trajectories;
 
-const
-  MaximumCheckpointTrajectoryPoints = 500000;
-
 function NumberValue(const AObject: TJSONObject; const AName: string;
   const ADefault: Double = 0.0): Double;
 var
@@ -246,7 +243,7 @@ var
   Root, StateObject, BodyObject, EventObject, EncounterObject,
     TrajectoryObject, PointObject: TJSONObject;
   Bodies, Events, Encounters, EscapeFlags, Trajectories, Points: TJSONArray;
-  I, J, KindValue, VersionValue, TotalTrajectoryPoints: Integer;
+  I, J, KindValue, VersionValue: Integer;
   E: TSystemEvent;
   Encounter: TEncounter;
   Trajectory: TBodyTrajectory;
@@ -402,7 +399,6 @@ begin
         if Trajectories.Count > Result.State.BodyCount then
           raise EConvertError.Create('Trajectory count exceeds body count.');
         SetLength(Result.Trajectories, Trajectories.Count);
-        TotalTrajectoryPoints := 0;
         for I := 0 to Trajectories.Count - 1 do
         begin
           TrajectoryObject := RequireObject(Trajectories.Items[I], 'Trajectory');
@@ -410,9 +406,6 @@ begin
           Trajectory.BodyId := UInt64Value(TrajectoryObject, 'BodyId');
           PointsValue := TrajectoryObject.GetValue('Points');
           Points := RequireArray(PointsValue, 'Trajectory.Points');
-          Inc(TotalTrajectoryPoints, Points.Count);
-          if TotalTrajectoryPoints > MaximumCheckpointTrajectoryPoints then
-            raise EConvertError.Create('Checkpoint trajectory history exceeds the point limit.');
           SetLength(Trajectory.Points, Points.Count);
           for J := 0 to Points.Count - 1 do
           begin

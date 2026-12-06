@@ -606,8 +606,7 @@ begin
     FEventJournal.RestoreSnapshot(ACheckpoint.Events);
     FTrajectoryHistoryDays := ACheckpoint.TrajectoryHistoryDays;
     FTrajectoryDistanceAU := ACheckpoint.TrajectoryDistanceAU;
-    FTrajectoryHistory.RestoreSnapshot(ACheckpoint.Trajectories, FState,
-      FTrajectoryHistoryDays);
+    FTrajectoryHistory.RestoreSnapshot(ACheckpoint.Trajectories, FState);
     FPreviousEncounters := Copy(ACheckpoint.PreviousEncounters, 0,
       Length(ACheckpoint.PreviousEncounters));
     FEscapeReported := Copy(ACheckpoint.EscapeReported, 0,
@@ -641,7 +640,7 @@ begin
   FLock.Acquire;
   try
     FTrajectoryHistoryDays := AValue;
-    FTrajectoryHistory.Trim(FState.TimeDays, FTrajectoryHistoryDays);
+    
   finally
     FLock.Release;
   end;
@@ -881,8 +880,7 @@ begin
 
       ProcessDynamicEvents(WorkingState, GravitationalEncounterAdded,
         EscapeCandidateAdded);
-      FTrajectoryHistory.AddState(WorkingState, FTrajectoryHistoryDays,
-        FTrajectoryDistanceAU);
+      FTrajectoryHistory.AddState(WorkingState, FTrajectoryDistanceAU);
       if (GravitationalEncounterAdded and FPauseOnGravitationalEncounter) or
          (EscapeCandidateAdded and FPauseOnEscapeCandidate) then
       begin

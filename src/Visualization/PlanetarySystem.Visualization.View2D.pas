@@ -19,6 +19,8 @@ type
     FPositionX: TArray<TDistanceAU>;
     FPositionY: TArray<TDistanceAU>;
     FTrajectories: TTrajectorySnapshot;
+    FCurrentTimeDays: Double;
+    FHistoryDays: Double;
     FCameraX: Double;
     FCameraY: Double;
     FZoom: Double;
@@ -39,7 +41,8 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     procedure UpdateState(const AState: TSystemState;
-      const ATrajectories: TTrajectorySnapshot);
+      const ATrajectories: TTrajectorySnapshot;
+      const AHistoryDays: Double);
     procedure ResetCamera;
   end;
 
@@ -72,7 +75,7 @@ begin
 end;
 
 procedure TSystemView.UpdateState(const AState: TSystemState;
-  const ATrajectories: TTrajectorySnapshot);
+  const ATrajectories: TTrajectorySnapshot; const AHistoryDays: Double);
 begin
   if AState = nil then
     Exit;
@@ -80,6 +83,8 @@ begin
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
   FTrajectories := Copy(ATrajectories, 0, Length(ATrajectories));
+  FCurrentTimeDays := AState.TimeDays;
+  FHistoryDays := AHistoryDays;
   Invalidate;
 end;
 
@@ -129,11 +134,13 @@ end;
 
 procedure TSystemView.Paint;
 var
-  I, J, LBodyIndex, LCount, LSize: Integer;
+  I, J, LBodyIndex, LCount, LSize, LStartIndex, LTargetIndex,
+    LPointCount: Integer;
   LPoints: TArray<TPoint>;
   LCenter: TPoint;
   LColor: TColor;
-  LScaleAU: Double;
+  LScaleAU, LCutoffTime, LRatio: Double;
+  LBoundaryPoint: TTrajectoryPoint;
   LScalePixels: Integer;
   LScaleLabel: string;
 begin
@@ -155,6 +162,7 @@ begin
     Canvas.LineTo(ClientWidth, LCenter.Y);
   end;
 
+  LCutoffTime := FCurrentTimeDays - FHistoryDays;
   for I := 0 to High(FTrajectories) do
   begin
     LCount := Length(FTrajectories[I].Points);
@@ -170,11 +178,42 @@ begin
     if LBodyIndex < 0 then
       Continue;
 
-    SetLength(LPoints, LCount);
-    for J := 0 to LCount - 1 do
-      LPoints[J] := WorldToScreen(
+    LStartIndex := 0;
+    while (LStartIndex < LCount) and
+      (FTrajectories[I].Points[LStartIndex].TimeDays < LCutoffTime) do
+      Inc(LStartIndex);
+    if LStartIndex >= LCount then
+      Continue;
+
+    if LStartIndex > 0 then
+      LPointCount := LCount - LStartIndex + 1
+    else
+      LPointCount := LCount;
+    if LPointCount < 2 then
+      Continue;
+
+    SetLength(LPoints, LPointCount);
+    LTargetIndex := 0;
+    if LStartIndex > 0 then
+    begin
+      LBoundaryPoint := FTrajectories[I].Points[LStartIndex - 1];
+      LRatio := (LCutoffTime - LBoundaryPoint.TimeDays) /
+        (FTrajectories[I].Points[LStartIndex].TimeDays -
+         LBoundaryPoint.TimeDays);
+      LPoints[0] := WorldToScreen(
+        LBoundaryPoint.XAU + LRatio *
+          (FTrajectories[I].Points[LStartIndex].XAU - LBoundaryPoint.XAU),
+        LBoundaryPoint.YAU + LRatio *
+          (FTrajectories[I].Points[LStartIndex].YAU - LBoundaryPoint.YAU));
+      LTargetIndex := 1;
+    end;
+    for J := LStartIndex to LCount - 1 do
+    begin
+      LPoints[LTargetIndex] := WorldToScreen(
         FTrajectories[I].Points[J].XAU,
         FTrajectories[I].Points[J].YAU);
+      Inc(LTargetIndex);
+    end;
 
     Canvas.Pen.Color := BodyColor(FBodyInfo[LBodyIndex].Kind);
     Canvas.Pen.Width := 1;
