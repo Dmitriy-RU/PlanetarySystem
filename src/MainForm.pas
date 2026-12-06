@@ -1118,7 +1118,7 @@ begin
 
   Snapshot := FEngine.GetSnapshot(Trajectories);
   try
-    FView.UpdateState(Snapshot, Trajectories);
+    FView.UpdateState(Snapshot, Trajectories, FEngine.TrajectoryHistoryDays);
     FDisplayedTimeDays := Snapshot.TimeDays;
 
     LNowTicks := TStopwatch.GetTimeStamp;
