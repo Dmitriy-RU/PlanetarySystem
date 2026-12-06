@@ -14,7 +14,6 @@ The simulation engine coordinates the physics integrator independently of VCL. I
 - Status, CompletedSteps, and ErrorMessage expose progress.
 - GetSnapshot returns a deep copy that can be read by the UI without sharing mutable arrays with the worker.
 - TargetSimulationDaysPerSecond controls simulated time per real second. Zero means unlimited speed. A positive value paces each integration step according to its actual simulated duration; changing this value never changes the physical integration time step.
-- The VCL layer can apply an adaptive playback rate when the predicted gravitational acceleration contribution from a non-central body becomes significant relative to the background acceleration acting on its partner. The influence is evaluated from acceleration magnitudes, including the central body's contribution in the background. The rate is reduced and recovered smoothly, with a short hold after the influence falls below the threshold. This changes only wall-clock pacing; the Leapfrog time step and sequence of physical integration steps remain unchanged.
 - Pacing uses cumulative high-resolution-counter deadlines rather than restarting the timing interval after every wake-up. This prevents scheduler latency from accumulating as long-term speed drift.
 - The engine requests 1 ms Windows timer resolution while it exists so millisecond-scale pacing targets are practical. Actual achieved speed can still differ slightly because of OS scheduling; the UI reports measured model days per real second alongside the target.
 
