@@ -41,6 +41,7 @@ type
     FSettingsButton: TButton;
     FRunEndTimeDays: Double;
     FRunTimeStepDays: Double;
+    FTimeStepDisplayUnit: TTimeStepDisplayUnit;
     FToolbar: TPanel;
     FStartButton: TButton;
     FPauseButton: TButton;
@@ -496,7 +497,7 @@ begin
   FView.Align := alClient;
 
   FRunEndTimeDays := 365.25 * 100000.0;
-  FRunTimeStepDays := 0.01;
+  LoadTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
   LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU);
   InitialState := CreateInitialSystem;
   try
@@ -665,8 +666,7 @@ begin
       FEngine := NewEngine;
 
       FRunTimeStepDays := Checkpoint.TimeStepDays;
-      if FRunTimeStepDays <= 0.0 then
-        FRunTimeStepDays := 0.5;
+      SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
       FRunEndTimeDays := Checkpoint.EndTimeDays;
       if FRunEndTimeDays <= Checkpoint.State.TimeDays then
         FRunEndTimeDays := Checkpoint.State.TimeDays + 365.25 * 1000.0;
@@ -717,17 +717,21 @@ end;
 
 procedure TForm1.SettingsButtonClick(Sender: TObject);
 var
-  HistoryDays, DistanceAU: Double;
+  HistoryDays, DistanceAU, TimeStepDays: Double;
 begin
   if not Assigned(FEngine) then
     Exit;
   HistoryDays := FEngine.TrajectoryHistoryDays;
   DistanceAU := FEngine.TrajectoryDistanceAU;
-  if not ExecuteTrajectorySettings(HistoryDays, DistanceAU) then
+  TimeStepDays := FRunTimeStepDays;
+  if not ExecuteTrajectorySettings(HistoryDays, DistanceAU, TimeStepDays,
+    FTimeStepDisplayUnit) then
     Exit;
+  FRunTimeStepDays := TimeStepDays;
   FEngine.TrajectoryHistoryDays := HistoryDays;
   FEngine.TrajectoryDistanceAU := DistanceAU;
   SaveTrajectorySettings(HistoryDays, DistanceAU);
+  SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
 end;
 
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
