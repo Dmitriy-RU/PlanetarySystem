@@ -14,10 +14,6 @@ uses
 
 type
   TSystemView = class(TCustomControl)
-  private const
-    TrailCapacity = 360;
-    MaxTrailPoints = 250000;
-    MaxTrailBodiesWithTrails = 2000;
   private
     FBodyInfo: TArray<TBodyInfo>;
     FPositionX: TArray<TDistanceAU>;
