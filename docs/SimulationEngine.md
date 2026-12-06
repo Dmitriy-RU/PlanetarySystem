@@ -7,9 +7,9 @@ The simulation engine coordinates the physics integrator independently of VCL. I
 ## Control model
 
 - Create the engine from an initialized TSystemState.
-- Call Start(endTimeDays, timeStepDays) once.
+- Call Start(timeStepDays) once.
 - The worker advances the state using TLeapfrogIntegrator.
-- The final integration step is shortened when necessary to reach the requested end time without overshooting it.
+- The worker advances continuously with the configured fixed integration step until Stop is requested or a future model-defined terminal event occurs.
 - Pause, Resume, and Stop control the worker.
 - Status, CompletedSteps, and ErrorMessage expose progress.
 - GetSnapshot returns a deep copy that can be read by the UI without sharing mutable arrays with the worker.
@@ -26,6 +26,6 @@ No VCL classes or UI callbacks are used. A VCL layer can poll status and request
 ## Limitations
 
 - One engine instance runs one simulation and can be started only once.
-- The time step is fixed except for the shortened final step.
-- There is no automatic adaptive step selection or automatic checkpoint schedule yet. Manual checkpoints are versioned JSON files containing the full system state, retained event journal, run horizon and step size, completed-step count, playback target, and event-detector continuation data. The worker publishes each completed integration step under the engine lock; checkpoint capture takes that same lock and copies the committed state, so it does not need to pause the simulation. JSON is written to a temporary file and atomically replaces the destination only after the write succeeds.
+- The time step is fixed throughout the run. There is no simulation-time horizon or automatic completion based on elapsed model time.
+- There is no automatic adaptive step selection or automatic checkpoint schedule yet. Manual checkpoints are versioned JSON files containing the full system state, retained event journal, integration step size, completed-step count, playback target, and event-detector continuation data. The worker publishes each completed integration step under the engine lock; checkpoint capture takes that same lock and copies the committed state, so it does not need to pause the simulation. JSON is written to a temporary file and atomically replaces the destination only after the write succeeds.
 - Stop is cooperative: an integration step already in progress is allowed to finish, but its result is discarded if stop was requested before publication.
