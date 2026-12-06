@@ -28,7 +28,7 @@ The file has an explicit format identifier and version. Unknown versions are rej
 
 ## Restore behavior
 
-A loaded checkpoint creates a fresh idle engine. Press **Start** to continue. The checkpoint restores the integration step and simulation state. There is no simulation-time horizon; after loading, press **Start** to continue until the user stops the simulation or a future model-defined terminal event occurs.
+A loaded checkpoint creates a fresh idle engine and restores the integration step and simulation state. Press **Start** to continue; the simulation then runs until the user stops it or a future model-defined terminal event occurs.
 
 The diagnostic reference values are initialized from the restored state, so energy and momentum drift are measured from the moment of loading. View zoom and window placement remain application settings and are not part of a simulation checkpoint.
 
