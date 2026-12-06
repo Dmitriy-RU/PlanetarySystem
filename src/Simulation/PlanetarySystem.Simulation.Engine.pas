@@ -524,8 +524,14 @@ begin
   if not IsFiniteValue(ACheckpoint.EndTimeDays) or
      not IsFiniteValue(ACheckpoint.TimeStepDays) or
      not IsFiniteValue(ACheckpoint.TargetSimulationDaysPerSecond) or
+     not IsFiniteValue(ACheckpoint.TrajectoryHistoryDays) or
+     not IsFiniteValue(ACheckpoint.TrajectoryDistanceAU) or
      (ACheckpoint.TimeStepDays < 0.0) or
-     (ACheckpoint.TargetSimulationDaysPerSecond < 0.0) then
+     (ACheckpoint.TargetSimulationDaysPerSecond < 0.0) or
+     (ACheckpoint.TrajectoryHistoryDays < 1.0) or
+     (ACheckpoint.TrajectoryHistoryDays > 10000000.0) or
+     (ACheckpoint.TrajectoryDistanceAU <= 0.0) or
+     (ACheckpoint.TrajectoryDistanceAU > 1000.0) then
     raise EArgumentException.Create('Checkpoint contains invalid run settings.');
   if (Length(ACheckpoint.EscapeReported) <> 0) and
      (Length(ACheckpoint.EscapeReported) <> ACheckpoint.State.BodyCount) then
@@ -540,11 +546,7 @@ begin
     FState := CloneState(ACheckpoint.State);
     FEventJournal.RestoreSnapshot(ACheckpoint.Events);
     FTrajectoryHistoryDays := ACheckpoint.TrajectoryHistoryDays;
-    if FTrajectoryHistoryDays <= 0.0 then
-      FTrajectoryHistoryDays := 1000.0;
     FTrajectoryDistanceAU := ACheckpoint.TrajectoryDistanceAU;
-    if FTrajectoryDistanceAU <= 0.0 then
-      FTrajectoryDistanceAU := 0.001;
     FTrajectoryHistory.RestoreSnapshot(ACheckpoint.Trajectories, FState,
       FTrajectoryHistoryDays);
     FPreviousEncounters := Copy(ACheckpoint.PreviousEncounters, 0,
