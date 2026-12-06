@@ -49,6 +49,7 @@ type
     FWorkspaceSplitter: TSplitter;
     FObjectTree: TTreeView;
     FStatusBar: TStatusBar;
+    FUpdatingObjectSelection: Boolean;
     FStartButton: TButton;
     FPauseButton: TButton;
     FStopButton: TButton;
@@ -99,6 +100,8 @@ type
     procedure RefreshEventJournal;
     procedure UpdateEventDetails;
     procedure UpdateStatus;
+    procedure ObjectTreeChange(Sender: TObject; Node: TTreeNode);
+    procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
       const ASetReference: Boolean = False);
@@ -422,6 +425,7 @@ begin
   FObjectTree.ReadOnly := True;
   FObjectTree.HideSelection := False;
   FObjectTree.ShowRoot := True;
+  FObjectTree.OnChange := ObjectTreeChange;
 
   FWorkspaceSplitter := TSplitter.Create(Self);
   FWorkspaceSplitter.Parent := FMainContentPanel;
@@ -433,6 +437,7 @@ begin
   FView := TSystemView.Create(Self);
   FView.Parent := FMainContentPanel;
   FView.Align := alClient;
+  FView.OnBodySelected := ViewBodySelected;
 
   FDiagnosticsLabel := TLabel.Create(Self);
   FDiagnosticsLabel.Parent := FDiagnosticsWindow;
@@ -568,7 +573,8 @@ begin
         BodyName := InitialState.BodyInfo[I].Name;
         if BodyName = '' then
           BodyName := Format('Body %d', [I + 1]);
-        FObjectTree.Items.AddChild(RootNode, BodyName);
+        FObjectTree.Items.AddChild(RootNode, BodyName).Data :=
+          Pointer(NativeInt(I + 1));
       end;
       RootNode.Expand(False);
     finally
@@ -592,6 +598,46 @@ begin
   UpdateStatus;
   FDiagnosticsWindow.Show;
   FEventsWindow.Show;
+end;
+
+
+procedure TForm1.ObjectTreeChange(Sender: TObject; Node: TTreeNode);
+var
+  LBodyIndex: Integer;
+begin
+  if FUpdatingObjectSelection or (Node = nil) or
+     (Node.Parent = nil) or (Node.Data = nil) then
+    Exit;
+
+  LBodyIndex := NativeInt(Node.Data) - 1;
+  FView.SelectBodyByIndex(LBodyIndex);
+end;
+
+procedure TForm1.ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
+var
+  Node: TTreeNode;
+begin
+  if not Assigned(FObjectTree) then
+    Exit;
+
+  FUpdatingObjectSelection := True;
+  try
+    Node := FObjectTree.Items.GetFirstNode;
+    if Node <> nil then
+      Node := Node.GetFirstChild;
+    while Node <> nil do
+    begin
+      if (Node.Data <> nil) and
+         ((NativeInt(Node.Data) - 1) = ABodyIndex) then
+      begin
+        FObjectTree.Selected := Node;
+        Exit;
+      end;
+      Node := Node.GetNextSibling;
+    end;
+  finally
+    FUpdatingObjectSelection := False;
+  end;
 end;
 
 procedure TForm1.FormShow(Sender: TObject);
