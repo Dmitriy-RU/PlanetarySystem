@@ -107,8 +107,8 @@ type
     procedure UpdateEventDetails;
     procedure UpdateStatus;
     procedure ObjectTreeChange(Sender: TObject; Node: TTreeNode);
-    procedure ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Integer);
+    procedure ObjectTreeContextPopup(Sender: TObject; MousePos: TPoint;
+      var Handled: Boolean);
     procedure ObjectTreePopupPopup(Sender: TObject);
     procedure ObjectTreeShowHideClick(Sender: TObject);
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
@@ -436,7 +436,7 @@ begin
   FObjectTree.HideSelection := False;
   FObjectTree.ShowRoot := True;
   FObjectTree.OnChange := ObjectTreeChange;
-  FObjectTree.OnMouseDown := ObjectTreeMouseDown;
+  FObjectTree.OnContextPopup := ObjectTreeContextPopup;
 
   FObjectTreePopup := TPopupMenu.Create(Self);
   FObjectTreePopup.OnPopup := ObjectTreePopupPopup;
@@ -641,17 +641,21 @@ begin
   FView.SelectBodyByIndex(LBodyIndex);
 end;
 
-procedure TForm1.ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
-  Shift: TShiftState; X, Y: Integer);
+procedure TForm1.ObjectTreeContextPopup(Sender: TObject;
+  MousePos: TPoint; var Handled: Boolean);
 var
   Node: TTreeNode;
+  ClientPoint: TPoint;
 begin
-  if Button <> mbRight then
+  ClientPoint := FObjectTree.ScreenToClient(MousePos);
+  Node := FObjectTree.GetNodeAt(ClientPoint.X, ClientPoint.Y);
+  if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
+  begin
+    Handled := True;
     Exit;
+  end;
 
-  Node := FObjectTree.GetNodeAt(X, Y);
-  if Node <> nil then
-    FObjectTree.Selected := Node;
+  FObjectTree.Selected := Node;
 end;
 
 procedure TForm1.ObjectTreePopupPopup(Sender: TObject);
