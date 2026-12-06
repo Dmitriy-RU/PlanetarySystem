@@ -4,7 +4,7 @@
 
 The encounter detector identifies pairs of non-central bodies whose mutual gravitational influence becomes significant relative to the background acceleration acting on either body. It evaluates both the current state and a short linear prediction.
 
-The detector does not modify the system state, advance simulation time, change the integration step, or select a physical model. The VCL layer uses its output only to adjust wall-clock playback pacing.
+The detector does not modify the system state, advance simulation time, change the integration step, or select a physical model. Its results are used by the simulation event layer to record close-approach events; they do not control playback speed.
 
 ## Influence measure
 
