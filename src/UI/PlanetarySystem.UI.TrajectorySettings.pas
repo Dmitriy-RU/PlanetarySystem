@@ -7,9 +7,12 @@ type
 
 function ExecuteTrajectorySettings(var AHistoryDays, ADistanceAU,
   ATimeStepDays, AInfluenceThreshold, APredictionHorizonDays: Double;
+  var AAdaptiveRecording: Boolean;
   var ATimeStepUnit: TTimeStepDisplayUnit): Boolean;
-procedure LoadTrajectorySettings(out AHistoryDays, ADistanceAU: Double);
-procedure SaveTrajectorySettings(const AHistoryDays, ADistanceAU: Double);
+procedure LoadTrajectorySettings(out AHistoryDays, ADistanceAU: Double;
+  out AAdaptiveRecording: Boolean);
+procedure SaveTrajectorySettings(const AHistoryDays, ADistanceAU: Double;
+  const AAdaptiveRecording: Boolean);
 procedure LoadTimeStepSettings(out ATimeStepDays: Double;
   out ATimeStepUnit: TTimeStepDisplayUnit);
 procedure SaveTimeStepSettings(const ATimeStepDays: Double;
@@ -81,7 +84,8 @@ begin
   Result := ChangeFileExt(ParamStr(0), '.json');
 end;
 
-procedure LoadTrajectorySettings(out AHistoryDays, ADistanceAU: Double);
+procedure LoadTrajectorySettings(out AHistoryDays, ADistanceAU: Double;
+  out AAdaptiveRecording: Boolean);
 var
   RootValue, SettingsValue, Value: TJSONValue;
   Root, Settings: TJSONObject;
@@ -89,6 +93,7 @@ var
 begin
   AHistoryDays := 1000.0;
   ADistanceAU := 0.001;
+  AAdaptiveRecording := True;
   if not TFile.Exists(SettingsFileName) then
     Exit;
   RootValue := TJSONObject.ParseJSONValue(
@@ -108,6 +113,9 @@ begin
     Value := Settings.GetValue('DistanceAU');
     if Assigned(Value) then
       TryStrToFloat(Value.Value, ADistanceAU, FS);
+    Value := Settings.GetValue('AdaptiveRecording');
+    if Assigned(Value) then
+      AAdaptiveRecording := SameText(Value.Value, 'true');
     if IsNan(AHistoryDays) or IsInfinite(AHistoryDays) or
        (AHistoryDays < 1.0) or (AHistoryDays > 10000000.0) then
       AHistoryDays := 1000.0;
@@ -119,7 +127,8 @@ begin
   end;
 end;
 
-procedure SaveTrajectorySettings(const AHistoryDays, ADistanceAU: Double);
+procedure SaveTrajectorySettings(const AHistoryDays, ADistanceAU: Double;
+  const AAdaptiveRecording: Boolean);
 var
   RootValue: TJSONValue;
   Root, Settings: TJSONObject;
@@ -141,6 +150,7 @@ begin
     Settings := TJSONObject.Create;
     Settings.AddPair('HistoryDays', TJSONNumber.Create(AHistoryDays));
     Settings.AddPair('DistanceAU', TJSONNumber.Create(ADistanceAU));
+    Settings.AddPair('AdaptiveRecording', TJSONBool.Create(AAdaptiveRecording));
     Pair := Root.RemovePair('TrajectorySettings');
     Pair.Free;
     Root.AddPair('TrajectorySettings', Settings);
@@ -329,6 +339,7 @@ end;
 
 function ExecuteTrajectorySettings(var AHistoryDays, ADistanceAU,
   ATimeStepDays, AInfluenceThreshold, APredictionHorizonDays: Double;
+  var AAdaptiveRecording: Boolean;
   var ATimeStepUnit: TTimeStepDisplayUnit): Boolean;
 var
   Dialog: TForm;
@@ -336,6 +347,7 @@ var
     HorizonLabel: TLabel;
   TimeStepEdit, HistoryEdit, DistanceEdit, InfluenceEdit,
     HorizonEdit: TEdit;
+  AdaptiveRecordingCheckBox: TCheckBox;
   TimeStepUnitCombo: TComboBox;
   UnitChangeHandler: TTimeStepUnitChangeHandler;
   OKButton, CancelButton: TButton;
@@ -351,7 +363,7 @@ begin
     Dialog.Position := poScreenCenter;
     Dialog.BorderStyle := bsDialog;
     Dialog.ClientWidth := 470;
-    Dialog.ClientHeight := 278;
+    Dialog.ClientHeight := 318;
     Dialog.Font.Name := 'Segoe UI';
     Dialog.Font.Size := 9;
 
@@ -422,16 +434,22 @@ begin
     HorizonEdit.Text := FloatToStr(APredictionHorizonDays, FS);
     HorizonEdit.Enabled := False;
 
+    AdaptiveRecordingCheckBox := TCheckBox.Create(Dialog);
+    AdaptiveRecordingCheckBox.Parent := Dialog;
+    AdaptiveRecordingCheckBox.SetBounds(16, 202, 418, 24);
+    AdaptiveRecordingCheckBox.Caption := 'Adaptive trajectory recording';
+    AdaptiveRecordingCheckBox.Checked := AAdaptiveRecording;
+
     OKButton := TButton.Create(Dialog);
     OKButton.Parent := Dialog;
-    OKButton.SetBounds(276, 226, 72, 30);
+    OKButton.SetBounds(276, 266, 72, 30);
     OKButton.Caption := 'OK';
     OKButton.ModalResult := mrOk;
     OKButton.Default := True;
 
     CancelButton := TButton.Create(Dialog);
     CancelButton.Parent := Dialog;
-    CancelButton.SetBounds(356, 226, 78, 30);
+    CancelButton.SetBounds(356, 266, 78, 30);
     CancelButton.Caption := 'Cancel';
     CancelButton.ModalResult := mrCancel;
     CancelButton.Cancel := True;
@@ -494,6 +512,7 @@ begin
       ATimeStepUnit := tsduDays;
     AHistoryDays := NewHistoryDays;
     ADistanceAU := NewDistanceAU;
+    AAdaptiveRecording := AdaptiveRecordingCheckBox.Checked;
     Result := True;
   finally
     Dialog.Free;
