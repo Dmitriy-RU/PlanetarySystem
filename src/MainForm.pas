@@ -610,6 +610,8 @@ begin
 
     Checkpoint := FEngine.CreateCheckpoint;
     try
+      if FEngine.Status = ssIdle then
+        Checkpoint.TimeStepDays := FRunTimeStepDays;
       SaveCheckpointToFile(Checkpoint, Dialog.FileName);
     finally
       Checkpoint.Free;
