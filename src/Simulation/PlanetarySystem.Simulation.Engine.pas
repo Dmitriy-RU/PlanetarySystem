@@ -548,7 +548,7 @@ begin
      not IsFiniteValue(ACheckpoint.TargetSimulationDaysPerSecond) or
      not IsFiniteValue(ACheckpoint.TrajectoryHistoryDays) or
      not IsFiniteValue(ACheckpoint.TrajectoryDistanceAU) or
-     (ACheckpoint.TimeStepDays < 0.0) or
+     (ACheckpoint.TimeStepDays <= 0.0) or
      (ACheckpoint.TargetSimulationDaysPerSecond < 0.0) or
      (ACheckpoint.TrajectoryHistoryDays < 1.0) or
      (ACheckpoint.TrajectoryHistoryDays > 10000000.0) or
