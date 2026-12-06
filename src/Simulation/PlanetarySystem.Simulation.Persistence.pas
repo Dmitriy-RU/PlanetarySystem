@@ -20,7 +20,11 @@ uses
   Winapi.Windows,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Events,
-  PlanetarySystem.Physics.Events.Encounters;
+  PlanetarySystem.Physics.Events.Encounters,
+  PlanetarySystem.Simulation.Trajectories;
+
+const
+  MaximumCheckpointTrajectoryPoints = 500000;
 
 function NumberValue(const AObject: TJSONObject; const AName: string;
   const ADefault: Double = 0.0): Double;
@@ -99,11 +103,14 @@ end;
 procedure SaveCheckpointToFile(const ACheckpoint: TSimulationCheckpoint;
   const AFileName: string);
 var
-  Root, StateObject, BodyObject, EventObject, EncounterObject: TJSONObject;
-  Bodies, Events, Encounters, EscapeFlags: TJSONArray;
-  I: Integer;
+  Root, StateObject, BodyObject, EventObject, EncounterObject,
+    TrajectoryObject, PointObject: TJSONObject;
+  Bodies, Events, Encounters, EscapeFlags, Trajectories, Points: TJSONArray;
+  I, J: Integer;
   E: TSystemEvent;
   TempFile, ErrorText: string;
+  Trajectory: TBodyTrajectory;
+  Point: TTrajectoryPoint;
 begin
   if (ACheckpoint = nil) or (ACheckpoint.State = nil) then
     raise EArgumentNilException.Create('ACheckpoint');
@@ -115,7 +122,9 @@ begin
   Root := TJSONObject.Create;
   try
     Root.AddPair('Format', 'PlanetarySystemCheckpoint');
-    Root.AddPair('Version', TJSONNumber.Create(1));
+    Root.AddPair('Version', TJSONNumber.Create(2));
+    AddNumber(Root, 'TrajectoryHistoryDays', ACheckpoint.TrajectoryHistoryDays);
+    AddNumber(Root, 'TrajectoryDistanceAU', ACheckpoint.TrajectoryDistanceAU);
     AddNumber(Root, 'EndTimeDays', ACheckpoint.EndTimeDays);
     AddNumber(Root, 'TimeStepDays', ACheckpoint.TimeStepDays);
     AddUInt64(Root, 'CompletedSteps', ACheckpoint.CompletedSteps);
@@ -195,6 +204,26 @@ begin
     for I := 0 to High(ACheckpoint.EscapeReported) do
       EscapeFlags.AddElement(TJSONBool.Create(ACheckpoint.EscapeReported[I]));
 
+    Trajectories := TJSONArray.Create;
+    Root.AddPair('Trajectories', Trajectories);
+    for Trajectory in ACheckpoint.Trajectories do
+    begin
+      TrajectoryObject := TJSONObject.Create;
+      Trajectories.AddElement(TrajectoryObject);
+      AddUInt64(TrajectoryObject, 'BodyId', Trajectory.BodyId);
+      Points := TJSONArray.Create;
+      TrajectoryObject.AddPair('Points', Points);
+      for Point in Trajectory.Points do
+      begin
+        PointObject := TJSONObject.Create;
+        Points.AddElement(PointObject);
+        AddNumber(PointObject, 'TimeDays', Point.TimeDays);
+        AddNumber(PointObject, 'XAU', Point.XAU);
+        AddNumber(PointObject, 'YAU', Point.YAU);
+        AddNumber(PointObject, 'ZAU', Point.ZAU);
+      end;
+    end;
+
     TempFile := AFileName + '.tmp';
     try
       TFile.WriteAllText(TempFile, Root.Format(2), TEncoding.UTF8);
@@ -213,12 +242,15 @@ end;
 function LoadCheckpointFromFile(const AFileName: string): TSimulationCheckpoint;
 var
   RootValue, StateValue, BodiesValue, EventsValue, EncountersValue,
-    EscapeValue, ItemValue: TJSONValue;
-  Root, StateObject, BodyObject, EventObject, EncounterObject: TJSONObject;
-  Bodies, Events, Encounters, EscapeFlags: TJSONArray;
-  I, KindValue: Integer;
+    EscapeValue, ItemValue, TrajectoriesValue, PointsValue: TJSONValue;
+  Root, StateObject, BodyObject, EventObject, EncounterObject,
+    TrajectoryObject, PointObject: TJSONObject;
+  Bodies, Events, Encounters, EscapeFlags, Trajectories, Points: TJSONArray;
+  I, J, KindValue, VersionValue, TotalTrajectoryPoints: Integer;
   E: TSystemEvent;
   Encounter: TEncounter;
+  Trajectory: TBodyTrajectory;
+  Point: TTrajectoryPoint;
   ErrorText: string;
 begin
   if not TFile.Exists(AFileName) then
@@ -232,7 +264,8 @@ begin
     Root := RequireObject(RootValue, 'root');
     if StringValue(Root, 'Format') <> 'PlanetarySystemCheckpoint' then
       raise EConvertError.Create('Unrecognized checkpoint file format.');
-    if IntegerValue(Root, 'Version', 0) <> 1 then
+    VersionValue := IntegerValue(Root, 'Version', 0);
+    if not (VersionValue in [1, 2]) then
       raise EConvertError.Create('Unsupported checkpoint format version.');
 
     Result := TSimulationCheckpoint.Create;
@@ -242,6 +275,18 @@ begin
       Result.CompletedSteps := UInt64Value(Root, 'CompletedSteps');
       Result.TargetSimulationDaysPerSecond :=
         NumberValue(Root, 'TargetSimulationDaysPerSecond');
+      Result.TrajectoryHistoryDays := 1000.0;
+      Result.TrajectoryDistanceAU := 0.001;
+      if VersionValue >= 2 then
+      begin
+        if Assigned(Root.GetValue('TrajectoryHistoryDays')) then
+          Result.TrajectoryHistoryDays := NumberValue(Root, 'TrajectoryHistoryDays');
+        if Assigned(Root.GetValue('TrajectoryDistanceAU')) then
+          Result.TrajectoryDistanceAU := NumberValue(Root, 'TrajectoryDistanceAU');
+        if (Result.TrajectoryHistoryDays <= 0.0) or
+           (Result.TrajectoryDistanceAU <= 0.0) then
+          raise EConvertError.Create('Invalid trajectory history settings.');
+      end;
 
       StateValue := Root.GetValue('State');
       StateObject := RequireObject(StateValue, 'State');
@@ -349,6 +394,38 @@ begin
       end
       else
         SetLength(Result.EscapeReported, Result.State.BodyCount);
+
+      TrajectoriesValue := Root.GetValue('Trajectories');
+      if Assigned(TrajectoriesValue) then
+      begin
+        Trajectories := RequireArray(TrajectoriesValue, 'Trajectories');
+        if Trajectories.Count > Result.State.BodyCount then
+          raise EConvertError.Create('Trajectory count exceeds body count.');
+        SetLength(Result.Trajectories, Trajectories.Count);
+        TotalTrajectoryPoints := 0;
+        for I := 0 to Trajectories.Count - 1 do
+        begin
+          TrajectoryObject := RequireObject(Trajectories.Items[I], 'Trajectory');
+          Trajectory := Default(TBodyTrajectory);
+          Trajectory.BodyId := UInt64Value(TrajectoryObject, 'BodyId');
+          PointsValue := TrajectoryObject.GetValue('Points');
+          Points := RequireArray(PointsValue, 'Trajectory.Points');
+          Inc(TotalTrajectoryPoints, Points.Count);
+          if TotalTrajectoryPoints > MaximumCheckpointTrajectoryPoints then
+            raise EConvertError.Create('Checkpoint trajectory history exceeds the point limit.');
+          SetLength(Trajectory.Points, Points.Count);
+          for J := 0 to Points.Count - 1 do
+          begin
+            PointObject := RequireObject(Points.Items[J], 'Trajectory.Point');
+            Point.TimeDays := NumberValue(PointObject, 'TimeDays');
+            Point.XAU := NumberValue(PointObject, 'XAU');
+            Point.YAU := NumberValue(PointObject, 'YAU');
+            Point.ZAU := NumberValue(PointObject, 'ZAU');
+            Trajectory.Points[J] := Point;
+          end;
+          Result.Trajectories[I] := Trajectory;
+        end;
+      end;
     except
       Result.Free;
       raise;

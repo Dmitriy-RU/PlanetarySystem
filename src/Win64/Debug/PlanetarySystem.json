@@ -1,10 +1,14 @@
 ﻿{
+  "TrajectorySettings": {
+    "HistoryDays": 100000.0,
+    "DistanceAU": 0.1
+  },
   "Main": {
-    "Left": 1382,
-    "Top": 390,
+    "Left": 807,
+    "Top": 72,
     "Width": 1100,
     "Height": 720,
-    "WindowState": "maximized"
+    "WindowState": "normal"
   },
   "Diagnostics": {
     "Left": -1506,
@@ -14,8 +18,8 @@
     "WindowState": "normal"
   },
   "Events": {
-    "Left": -1643,
-    "Top": 142,
+    "Left": -1667,
+    "Top": 234,
     "Width": 1100,
     "Height": 760,
     "WindowState": "normal"

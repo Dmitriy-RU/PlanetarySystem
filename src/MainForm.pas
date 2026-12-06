@@ -13,12 +13,14 @@ uses
   Vcl.Graphics,
   Vcl.Dialogs,
   PlanetarySystem.UI.WindowPlacement,
+  PlanetarySystem.UI.TrajectorySettings,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Simulation.Events,
   PlanetarySystem.Simulation.Checkpoint,
   PlanetarySystem.Simulation.Persistence,
+  PlanetarySystem.Simulation.Trajectories,
   PlanetarySystem.Visualization.View2D,
   PlanetarySystem.Physics.Diagnostics.System,
   PlanetarySystem.Physics.Orbits.Elements,
@@ -36,6 +38,7 @@ type
     FShowEventsButton: TButton;
     FSaveButton: TButton;
     FLoadButton: TButton;
+    FSettingsButton: TButton;
     FRunEndTimeDays: Double;
     FRunTimeStepDays: Double;
     FToolbar: TPanel;
@@ -83,6 +86,7 @@ type
     procedure ShowEventsWindowClick(Sender: TObject);
     procedure SaveButtonClick(Sender: TObject);
     procedure LoadButtonClick(Sender: TObject);
+    procedure SettingsButtonClick(Sender: TObject);
     procedure AuxiliaryWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure UpdateSpeedLabel;
@@ -273,6 +277,7 @@ end;
 procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
+  TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
@@ -332,8 +337,8 @@ begin
   FStatusLabel := TLabel.Create(Self);
   FStatusLabel.Parent := FToolbar;
   FStatusLabel.AutoSize := False;
-  FStatusLabel.SetBounds(770, 8, 300, 30);
-  FStatusLabel.Anchors := [akTop, akRight];
+  FStatusLabel.SetBounds(620, 44, 540, 24);
+  FStatusLabel.Anchors := [akTop, akLeft];
   FStatusLabel.Layout := tlCenter;
   FStatusLabel.Alignment := taRightJustify;
   FStatusLabel.Margins.Right := 12;
@@ -350,6 +355,12 @@ begin
   FLoadButton.SetBounds(690, 8, 72, 30);
   FLoadButton.Caption := 'Load';
   FLoadButton.OnClick := LoadButtonClick;
+
+  FSettingsButton := TButton.Create(Self);
+  FSettingsButton.Parent := FToolbar;
+  FSettingsButton.SetBounds(770, 8, 84, 30);
+  FSettingsButton.Caption := 'Settings';
+  FSettingsButton.OnClick := SettingsButtonClick;
 
   FShowDiagnosticsButton := TButton.Create(Self);
   FShowDiagnosticsButton.Parent := FToolbar;
@@ -492,13 +503,16 @@ begin
 
   FRunEndTimeDays := 365.25 * 100000.0;
   FRunTimeStepDays := 0.01;
+  LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU);
   InitialState := CreateInitialSystem;
   try
     FEngine := TSimulationEngine.Create(InitialState);
+    FEngine.TrajectoryHistoryDays := TrajectoryHistoryDays;
+    FEngine.TrajectoryDistanceAU := TrajectoryDistanceAU;
     FEngine.PauseOnGravitationalEncounter :=
       FPauseOnEncounterCheckBox.Checked;
     FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
-    FView.UpdateState(InitialState);
+    FView.UpdateState(InitialState, FEngine.GetTrajectoriesSnapshot);
     FDisplayedTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
@@ -627,6 +641,7 @@ var
   Checkpoint: TSimulationCheckpoint;
   NewEngine: TSimulationEngine;
   Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
   SavedRate: Double;
 begin
   if FEngine.Status in [ssRunning, ssPaused] then
@@ -687,9 +702,9 @@ begin
       FStopButton.Enabled := False;
       FPauseButton.Caption := 'Pause';
 
-      Snapshot := FEngine.GetSnapshot;
+      Snapshot := FEngine.GetSnapshot(Trajectories);
       try
-        FView.UpdateState(Snapshot);
+        FView.UpdateState(Snapshot, Trajectories);
         UpdateDiagnostics(Snapshot, True);
         UpdateOrbitalElements(Snapshot);
       finally
@@ -712,6 +727,21 @@ begin
     end;
   end;
   Dialog.Free;
+end;
+
+procedure TForm1.SettingsButtonClick(Sender: TObject);
+var
+  HistoryDays, DistanceAU: Double;
+begin
+  if not Assigned(FEngine) then
+    Exit;
+  HistoryDays := FEngine.TrajectoryHistoryDays;
+  DistanceAU := FEngine.TrajectoryDistanceAU;
+  if not ExecuteTrajectorySettings(HistoryDays, DistanceAU) then
+    Exit;
+  FEngine.TrajectoryHistoryDays := HistoryDays;
+  FEngine.TrajectoryDistanceAU := DistanceAU;
+  SaveTrajectorySettings(HistoryDays, DistanceAU);
 end;
 
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
@@ -1176,6 +1206,7 @@ end;
 procedure TForm1.RefreshTimerTick(Sender: TObject);
 var
   Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
   LStatus: TSimulationStatus;
   LNowTicks: Int64;
   LElapsedSeconds: Double;
@@ -1183,9 +1214,9 @@ begin
   if not Assigned(FEngine) then
     Exit;
 
-  Snapshot := FEngine.GetSnapshot;
+  Snapshot := FEngine.GetSnapshot(Trajectories);
   try
-    FView.UpdateState(Snapshot);
+    FView.UpdateState(Snapshot, Trajectories);
     FDisplayedTimeDays := Snapshot.TimeDays;
     UpdateAdaptivePlaybackRate(Snapshot);
 
