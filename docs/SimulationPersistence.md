@@ -8,7 +8,7 @@ The version 1 checkpoint contains:
 
 - simulation time and every body's stable ID, name, kind, mass, radius, position, and velocity;
 - the retained event journal, including sequence numbers;
-- the configured run end time and integration step;
+- the configured integration step;
 - completed integration-step count and target playback rate;
 - the event detector's active encounter set and per-body escape-report flags.
 
@@ -28,7 +28,7 @@ The file has an explicit format identifier and version. Unknown versions are rej
 
 ## Restore behavior
 
-A loaded checkpoint creates a fresh idle engine. Press **Start** to continue. If the checkpoint was captured during an unfinished run, the original end time and integration step are retained. If the saved run had already ended or had never started, the application offers a new default horizon of 1,000 simulated years from the restored time and a 0.5-day step.
+A loaded checkpoint creates a fresh idle engine. Press **Start** to continue. The checkpoint restores the integration step and simulation state. There is no simulation-time horizon; after loading, press **Start** to continue until the user stops the simulation or a future model-defined terminal event occurs.
 
 The diagnostic reference values are initialized from the restored state, so energy and momentum drift are measured from the moment of loading. View zoom and window placement remain application settings and are not part of a simulation checkpoint.
 
