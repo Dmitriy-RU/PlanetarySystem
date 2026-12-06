@@ -36,6 +36,7 @@ type
     function PointAt(const AIndex, ALogicalIndex: Integer): TTrajectoryPoint;
   public
     procedure Initialize(const AState: TSystemState);
+    procedure Trim(const ACurrentTimeDays, AHistoryDays: Double);
     procedure AddState(const AState: TSystemState;
       const AHistoryDays, ADistanceAU: Double);
     function GetSnapshot: TTrajectorySnapshot;
@@ -85,6 +86,15 @@ begin
     FNext[AIndex] := (FNext[AIndex] + 1) mod FMaxPointsPerBody;
     Dec(FCounts[AIndex]);
   end;
+end;
+
+procedure TTrajectoryHistory.Trim(const ACurrentTimeDays,
+  AHistoryDays: Double);
+var
+  I: Integer;
+begin
+  for I := 0 to High(FTrajectories) do
+    PruneOldPoints(I, ACurrentTimeDays, AHistoryDays);
 end;
 
 function TTrajectoryHistory.PointAt(const AIndex,
