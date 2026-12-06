@@ -68,6 +68,7 @@ type
     procedure SetPauseOnEscapeCandidate(const AValue: Boolean);
     procedure SetEncounterInfluenceThreshold(const AValue: Double);
     procedure SetEncounterPredictionHorizonDays(const AValue: Double);
+    procedure SetAdaptiveTrajectoryRecording(const AValue: Boolean);
     function GetEventCount: Integer;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
@@ -98,7 +99,6 @@ type
     function GetTrajectoriesSnapshot: TTrajectorySnapshot;
     procedure SetTrajectoryHistoryDays(const AValue: Double);
     procedure SetTrajectoryDistanceAU(const AValue: Double);
-    procedure SetAdaptiveTrajectoryRecording(const AValue: Boolean);
     function CreateCheckpoint: TSimulationCheckpoint;
     procedure RestoreCheckpoint(const ACheckpoint: TSimulationCheckpoint);
 
