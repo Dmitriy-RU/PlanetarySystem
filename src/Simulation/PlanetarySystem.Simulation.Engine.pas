@@ -59,10 +59,14 @@ type
     FTimePeriodRequested: Boolean;
     FPauseOnGravitationalEncounter: Boolean;
     FPauseOnEscapeCandidate: Boolean;
+    FEncounterInfluenceThreshold: Double;
+    FEncounterPredictionHorizonDays: Double;
     procedure ProcessDynamicEvents(const AState: TSystemState;
       out AGravitationalEncounterAdded, AEscapeCandidateAdded: Boolean);
     procedure SetPauseOnGravitationalEncounter(const AValue: Boolean);
     procedure SetPauseOnEscapeCandidate(const AValue: Boolean);
+    procedure SetEncounterInfluenceThreshold(const AValue: Double);
+    procedure SetEncounterPredictionHorizonDays(const AValue: Double);
     function GetEventCount: Integer;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
@@ -110,6 +114,10 @@ type
       write SetPauseOnGravitationalEncounter;
     property PauseOnEscapeCandidate: Boolean
       write SetPauseOnEscapeCandidate;
+    property EncounterInfluenceThreshold: Double
+      write SetEncounterInfluenceThreshold;
+    property EncounterPredictionHorizonDays: Double
+      write SetEncounterPredictionHorizonDays;
   end;
 
 implementation
@@ -169,6 +177,8 @@ begin
   FWakeEvent := TEvent.Create(nil, True, False, '');
   FPacingEvent := TEvent.Create(nil, False, False, '');
   FTargetSimulationDaysPerSecond := 0.0;
+  FEncounterInfluenceThreshold := 0.01;
+  FEncounterPredictionHorizonDays := 0.0;
   FTimePeriodRequested := timeBeginPeriod(1) = TIMERR_NOERROR;
   try
     FState := CloneState(AInitialState);
@@ -388,6 +398,33 @@ begin
   FLock.Acquire;
   try
     FPauseOnEscapeCandidate := AValue;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.SetEncounterInfluenceThreshold(const AValue: Double);
+begin
+  if not IsFiniteValue(AValue) or (AValue <= 0.0) or (AValue >= 1.0) then
+    raise EArgumentOutOfRangeException.Create(
+      'EncounterInfluenceThreshold must be between zero and one.');
+  FLock.Acquire;
+  try
+    FEncounterInfluenceThreshold := AValue;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.SetEncounterPredictionHorizonDays(
+  const AValue: Double);
+begin
+  if not IsFiniteValue(AValue) or (AValue < 0.0) then
+    raise EArgumentOutOfRangeException.Create(
+      'EncounterPredictionHorizonDays must be finite and non-negative.');
+  FLock.Acquire;
+  try
+    FEncounterPredictionHorizonDays := AValue;
   finally
     FLock.Release;
   end;
@@ -656,7 +693,8 @@ begin
   // Inspect the committed physical-step candidate, not a UI timer snapshot.
   try
     Encounters := TEncounterDetector.DetectAccelerationInfluenceEncounters(
-      AState, CentralIndex, 0.01, 0.0);
+      AState, CentralIndex, FEncounterInfluenceThreshold,
+      FEncounterPredictionHorizonDays);
   except
     // Event diagnostics must never terminate a valid physical integration.
     Encounters := nil;
