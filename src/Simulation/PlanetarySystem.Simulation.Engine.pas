@@ -841,10 +841,10 @@ begin
         Break;
       end;
 
-      FTrajectoryHistory.AddState(WorkingState, FTrajectoryHistoryDays,
-        FTrajectoryDistanceAU);
       ProcessDynamicEvents(WorkingState, GravitationalEncounterAdded,
         EscapeCandidateAdded);
+      FTrajectoryHistory.AddState(WorkingState, FTrajectoryHistoryDays,
+        FTrajectoryDistanceAU);
       if (GravitationalEncounterAdded and FPauseOnGravitationalEncounter) or
          (EscapeCandidateAdded and FPauseOnEscapeCandidate) then
       begin
