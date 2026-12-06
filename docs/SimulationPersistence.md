@@ -4,7 +4,7 @@
 
 The **Save** command writes a complete simulation checkpoint to a `.psim.json` file. The **Load** command restores a checkpoint into a new idle engine. Loading is refused while the current engine is running or paused; stop it first.
 
-The version 1 checkpoint contains:
+The current version 3 checkpoint contains:
 
 - simulation time and every body's stable ID, name, kind, mass, radius, position, and velocity;
 - the retained event journal, including sequence numbers;
