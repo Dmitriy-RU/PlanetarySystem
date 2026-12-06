@@ -275,6 +275,7 @@ procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
   TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
+  AdaptiveTrajectoryRecording: Boolean;
   EncounterInfluenceThreshold, EncounterPredictionHorizonDays: Double;
 begin
   Caption := 'Planetary System Simulator';
@@ -505,7 +506,8 @@ begin
     EncounterPredictionHorizonDays);
   FEncounterInfluenceThreshold := EncounterInfluenceThreshold;
   FEncounterPredictionHorizonDays := EncounterPredictionHorizonDays;
-  LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU);
+  LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU,
+    AdaptiveTrajectoryRecording);
   InitialState := CreateInitialSystem;
   try
     FEngine := TSimulationEngine.Create(InitialState);
@@ -514,6 +516,7 @@ begin
       FEncounterPredictionHorizonDays;
     FEngine.TrajectoryHistoryDays := TrajectoryHistoryDays;
     FEngine.TrajectoryDistanceAU := TrajectoryDistanceAU;
+    FEngine.AdaptiveTrajectoryRecording := AdaptiveTrajectoryRecording;
     FEngine.PauseOnGravitationalEncounter :=
       FPauseOnEncounterCheckBox.Checked;
     FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
@@ -666,6 +669,8 @@ begin
       NewEngine := TSimulationEngine.Create(Checkpoint.State);
       try
         NewEngine.RestoreCheckpoint(Checkpoint);
+        NewEngine.AdaptiveTrajectoryRecording :=
+          FEngine.AdaptiveTrajectoryRecording;
         NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
         NewEngine.EncounterPredictionHorizonDays :=
           FEncounterPredictionHorizonDays;
@@ -734,17 +739,20 @@ end;
 procedure TForm1.SettingsButtonClick(Sender: TObject);
 var
   HistoryDays, DistanceAU, TimeStepDays: Double;
+  AdaptiveRecording: Boolean;
   InfluenceThreshold, PredictionHorizonDays: Double;
 begin
   if not Assigned(FEngine) then
     Exit;
   HistoryDays := FEngine.TrajectoryHistoryDays;
   DistanceAU := FEngine.TrajectoryDistanceAU;
+  AdaptiveRecording := FEngine.AdaptiveTrajectoryRecording;
   TimeStepDays := FRunTimeStepDays;
   InfluenceThreshold := FEncounterInfluenceThreshold;
   PredictionHorizonDays := FEncounterPredictionHorizonDays;
   if not ExecuteTrajectorySettings(HistoryDays, DistanceAU, TimeStepDays,
-    InfluenceThreshold, PredictionHorizonDays, FTimeStepDisplayUnit) then
+    InfluenceThreshold, PredictionHorizonDays, AdaptiveRecording,
+    FTimeStepDisplayUnit) then
     Exit;
   FRunTimeStepDays := TimeStepDays;
   FEncounterInfluenceThreshold := InfluenceThreshold;
@@ -753,7 +761,8 @@ begin
   FEngine.EncounterPredictionHorizonDays := FEncounterPredictionHorizonDays;
   FEngine.TrajectoryHistoryDays := HistoryDays;
   FEngine.TrajectoryDistanceAU := DistanceAU;
-  SaveTrajectorySettings(HistoryDays, DistanceAU);
+  FEngine.AdaptiveTrajectoryRecording := AdaptiveRecording;
+  SaveTrajectorySettings(HistoryDays, DistanceAU, AdaptiveRecording);
   SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
   SaveEncounterSettings(FEncounterInfluenceThreshold,
     FEncounterPredictionHorizonDays);
