@@ -107,8 +107,8 @@ type
     procedure UpdateEventDetails;
     procedure UpdateStatus;
     procedure ObjectTreeChange(Sender: TObject; Node: TTreeNode);
-    procedure ObjectTreeContextPopup(Sender: TObject; MousePos: TPoint;
-      var Handled: Boolean);
+    procedure ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
     procedure ObjectTreePopupPopup(Sender: TObject);
     procedure ObjectTreeShowHideClick(Sender: TObject);
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
@@ -436,7 +436,7 @@ begin
   FObjectTree.HideSelection := False;
   FObjectTree.ShowRoot := True;
   FObjectTree.OnChange := ObjectTreeChange;
-  FObjectTree.OnContextPopup := ObjectTreeContextPopup;
+  FObjectTree.OnMouseDown := ObjectTreeMouseDown;
 
   FObjectTreePopup := TPopupMenu.Create(Self);
   FObjectTreePopup.OnPopup := ObjectTreePopupPopup;
@@ -452,7 +452,7 @@ begin
   FDeleteMenuItem.Caption := 'Delete';
   FDeleteMenuItem.Enabled := False;
   FObjectTreePopup.Items.Add(FDeleteMenuItem);
-  FObjectTree.PopupMenu := FObjectTreePopup;
+  { The popup is shown explicitly from ObjectTreeMouseDown. }
   FPopupBodyIndex := -1;
 
   FWorkspaceSplitter := TSplitter.Create(Self);
@@ -641,21 +641,22 @@ begin
   FView.SelectBodyByIndex(LBodyIndex);
 end;
 
-procedure TForm1.ObjectTreeContextPopup(Sender: TObject;
-  MousePos: TPoint; var Handled: Boolean);
+procedure TForm1.ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
 var
   Node: TTreeNode;
-  ClientPoint: TPoint;
+  ScreenPoint: TPoint;
 begin
-  ClientPoint := FObjectTree.ScreenToClient(MousePos);
-  Node := FObjectTree.GetNodeAt(ClientPoint.X, ClientPoint.Y);
-  if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
-  begin
-    Handled := True;
+  if Button <> mbRight then
     Exit;
-  end;
+
+  Node := FObjectTree.GetNodeAt(X, Y);
+  if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
+    Exit;
 
   FObjectTree.Selected := Node;
+  ScreenPoint := FObjectTree.ClientToScreen(Point(X, Y));
+  FObjectTreePopup.Popup(ScreenPoint.X, ScreenPoint.Y);
 end;
 
 procedure TForm1.ObjectTreePopupPopup(Sender: TObject);
