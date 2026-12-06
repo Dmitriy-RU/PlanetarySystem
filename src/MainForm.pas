@@ -298,6 +298,7 @@ begin
   FToolbar.BevelOuter := bvNone;
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
+
   FStartButton := TButton.Create(Self);
   FStartButton.Parent := FToolbar;
   FStartButton.SetBounds(8, 8, 84, 30);
@@ -596,7 +597,8 @@ begin
 end;
 
 procedure TForm1.LoadButtonClick(Sender: TObject);
-var  Dialog: TOpenDialog;
+var
+  Dialog: TOpenDialog;
   Checkpoint: TSimulationCheckpoint;
   NewEngine: TSimulationEngine;
   Snapshot: TSystemState;
@@ -899,7 +901,8 @@ begin
 
   CentralIndex := 0;
   for I := 1 to AState.BodyCount - 1 do
-    if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then      CentralIndex := I;
+    if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then
+      CentralIndex := I;
 
   NowTicks := TStopwatch.GetTimeStamp;
   CheckEncounters := (FLastEncounterCheckTicks = 0) or
@@ -1198,7 +1201,8 @@ begin
     StatusText := 'Unknown';
   end;
 
-  FStatusLabel.Caption := Format(    '%s  |  Time: %.2f days  |  Steps: %s',
+  FStatusLabel.Caption := Format(
+    '%s  |  Time: %.2f days  |  Steps: %s',
     [StatusText, FDisplayedTimeDays,
      FormatFloat('0', FEngine.CompletedSteps)]);
 end;
