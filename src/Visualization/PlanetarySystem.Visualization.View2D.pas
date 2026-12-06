@@ -28,6 +28,7 @@ type
     FZoom: Double;
     FDragging: Boolean;
     FDragMoved: Boolean;
+    FMouseDownPoint: TPoint;
     FSelectedBodyIndex: Integer;
     FOnBodySelected: TBodySelectedEvent;
     FLastMouse: TPoint;
@@ -330,6 +331,7 @@ begin
   begin
     FDragging := True;
     FDragMoved := False;
+    FMouseDownPoint := Point(X, Y);
     FLastMouse := Point(X, Y);
     MouseCapture := True;
     Cursor := crSizeAll;
@@ -341,7 +343,8 @@ begin
   inherited;
   if FDragging then
   begin
-    if (Abs(X - FLastMouse.X) > 2) or (Abs(Y - FLastMouse.Y) > 2) then
+    if (Abs(X - FMouseDownPoint.X) > 3) or
+       (Abs(Y - FMouseDownPoint.Y) > 3) then
       FDragMoved := True;
     FCameraX := FCameraX - (X - FLastMouse.X) / FZoom;
     FCameraY := FCameraY + (Y - FLastMouse.Y) / FZoom;
