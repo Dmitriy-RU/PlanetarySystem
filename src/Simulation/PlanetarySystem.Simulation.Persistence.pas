@@ -103,9 +103,8 @@ var
   Root, StateObject, BodyObject, EventObject, EncounterObject,
     TrajectoryObject, PointObject: TJSONObject;
   Bodies, Events, Encounters, EscapeFlags, Trajectories, Points: TJSONArray;
-  I: Integer;
-  E: TSystemEvent;
   I, J: Integer;
+  E: TSystemEvent;
   TempFile, ErrorText: string;
   Trajectory: TBodyTrajectory;
   Point: TTrajectoryPoint;
