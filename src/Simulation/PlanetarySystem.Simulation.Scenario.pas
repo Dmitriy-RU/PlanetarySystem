@@ -90,8 +90,8 @@ type
     function AllocateObjectId: UInt64;
     function GetBodyCount: Integer;
     function GetGroupCount: Integer;
-    function GetBody(const AIndex: Integer): TScenarioBody;
-    function GetGroup(const AIndex: Integer): TScenarioGroup;
+    function GetBody(AIndex: Integer): TScenarioBody;
+    function GetGroup(AIndex: Integer): TScenarioGroup;
   public
     constructor Create;
     destructor Destroy; override;
