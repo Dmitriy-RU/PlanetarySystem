@@ -196,12 +196,8 @@ end;
 
 procedure SaveTimeStepSettings(const ATimeStepDays: Double;
   const ATimeStepUnit: TTimeStepDisplayUnit);
-procedure LoadEncounterSettings(out AInfluenceThreshold,
-  APredictionHorizonDays: Double);
-procedure SaveEncounterSettings(const AInfluenceThreshold,
-  APredictionHorizonDays: Double);
 var
-  RootValue: TJSONValue;
+  RootValue, SettingsValue: TJSONValue;
   Root, Settings: TJSONObject;
   Pair: TJSONPair;
   UnitText: string;
@@ -219,16 +215,27 @@ begin
   if not Assigned(Root) then
     Root := TJSONObject.Create;
   try
+    SettingsValue := Root.GetValue('SimulationSettings');
+    if SettingsValue is TJSONObject then
+      Settings := TJSONObject(SettingsValue)
+    else
+    begin
+      Settings := TJSONObject.Create;
+      Pair := Root.RemovePair('SimulationSettings');
+      Pair.Free;
+      Root.AddPair('SimulationSettings', Settings);
+    end;
+
     if ATimeStepUnit = tsduSeconds then
       UnitText := 'seconds'
     else
       UnitText := 'days';
-    Settings := TJSONObject.Create;
+    Pair := Settings.RemovePair('TimeStepDays');
+    Pair.Free;
+    Pair := Settings.RemovePair('TimeStepUnit');
+    Pair.Free;
     Settings.AddPair('TimeStepDays', TJSONNumber.Create(ATimeStepDays));
     Settings.AddPair('TimeStepUnit', UnitText);
-    Pair := Root.RemovePair('SimulationSettings');
-    Pair.Free;
-    Root.AddPair('SimulationSettings', Settings);
     TFile.WriteAllText(SettingsFileName, Root.Format(2), TEncoding.UTF8);
   finally
     Root.Free;
