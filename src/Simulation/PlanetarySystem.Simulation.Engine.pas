@@ -9,7 +9,8 @@ uses
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Events,
   PlanetarySystem.Simulation.Checkpoint,
-  PlanetarySystem.Physics.Events.Encounters;
+  PlanetarySystem.Physics.Events.Encounters,
+  PlanetarySystem.Simulation.Trajectories;
 
 type
   TSimulationStatus = (
@@ -50,6 +51,9 @@ type
     FErrorMessage: string;
     FTargetSimulationDaysPerSecond: Double;
     FEventJournal: TEventJournal;
+    FTrajectoryHistory: TTrajectoryHistory;
+    FTrajectoryHistoryDays: Double;
+    FTrajectoryDistanceAU: Double;
     FPreviousEncounters: TArray<TEncounter>;
     FEscapeReported: TArray<Boolean>;
     FTimePeriodRequested: Boolean;
@@ -82,6 +86,9 @@ type
     // Returns a deep copy that is safe to inspect while the worker continues.
     function GetSnapshot: TSystemState;
     function GetEventsSnapshot: TArray<TSystemEvent>;
+    function GetTrajectoriesSnapshot: TTrajectorySnapshot;
+    procedure SetTrajectoryHistoryDays(const AValue: Double);
+    procedure SetTrajectoryDistanceAU(const AValue: Double);
     function CreateCheckpoint: TSimulationCheckpoint;
     procedure RestoreCheckpoint(const ACheckpoint: TSimulationCheckpoint);
 
@@ -92,6 +99,10 @@ type
     property TargetSimulationDaysPerSecond: Double read GetTargetSimulationDaysPerSecond
       write SetTargetSimulationDaysPerSecond;
     property EventCount: Integer read GetEventCount;
+    property TrajectoryHistoryDays: Double read FTrajectoryHistoryDays
+      write SetTrajectoryHistoryDays;
+    property TrajectoryDistanceAU: Double read FTrajectoryDistanceAU
+      write SetTrajectoryDistanceAU;
     property PauseOnGravitationalEncounter: Boolean
       write SetPauseOnGravitationalEncounter;
     property PauseOnEscapeCandidate: Boolean
@@ -159,8 +170,13 @@ begin
   try
     FState := CloneState(AInitialState);
     FEventJournal := TEventJournal.Create;
+    FTrajectoryHistory := TTrajectoryHistory.Create;
+    FTrajectoryHistoryDays := 1000.0;
+    FTrajectoryDistanceAU := 0.001;
+    FTrajectoryHistory.Initialize(FState);
     FStatus := ssIdle;
   except
+    FTrajectoryHistory.Free;
     FEventJournal.Free;
     FPacingEvent.Free;
     FWakeEvent.Free;
@@ -180,6 +196,7 @@ begin
     FWorker.Free;
   end;
   FState.Free;
+  FTrajectoryHistory.Free;
   FEventJournal.Free;
   FPacingEvent.Free;
   FWakeEvent.Free;
@@ -458,6 +475,9 @@ begin
       Result.State.Free;
       Result.State := CloneState(FState);
       Result.Events := FEventJournal.GetSnapshot;
+      Result.Trajectories := FTrajectoryHistory.GetSnapshot;
+      Result.TrajectoryHistoryDays := FTrajectoryHistoryDays;
+      Result.TrajectoryDistanceAU := FTrajectoryDistanceAU;
       Result.PreviousEncounters := Copy(FPreviousEncounters, 0,
         Length(FPreviousEncounters));
       Result.EscapeReported := Copy(FEscapeReported, 0,
@@ -506,6 +526,14 @@ begin
     FState.Free;
     FState := CloneState(ACheckpoint.State);
     FEventJournal.RestoreSnapshot(ACheckpoint.Events);
+    FTrajectoryHistoryDays := ACheckpoint.TrajectoryHistoryDays;
+    if FTrajectoryHistoryDays <= 0.0 then
+      FTrajectoryHistoryDays := 1000.0;
+    FTrajectoryDistanceAU := ACheckpoint.TrajectoryDistanceAU;
+    if FTrajectoryDistanceAU <= 0.0 then
+      FTrajectoryDistanceAU := 0.001;
+    FTrajectoryHistory.RestoreSnapshot(ACheckpoint.Trajectories, FState,
+      FTrajectoryHistoryDays);
     FPreviousEncounters := Copy(ACheckpoint.PreviousEncounters, 0,
       Length(ACheckpoint.PreviousEncounters));
     FEscapeReported := Copy(ACheckpoint.EscapeReported, 0,
@@ -517,6 +545,40 @@ begin
     FCompletedSteps := ACheckpoint.CompletedSteps;
     FTargetSimulationDaysPerSecond :=
       ACheckpoint.TargetSimulationDaysPerSecond;
+  finally
+    FLock.Release;
+  end;
+end;
+
+function TSimulationEngine.GetTrajectoriesSnapshot: TTrajectorySnapshot;
+begin
+  FLock.Acquire;
+  try
+    Result := FTrajectoryHistory.GetSnapshot;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.SetTrajectoryHistoryDays(const AValue: Double);
+begin
+  if IsNan(AValue) or IsInfinite(AValue) or (AValue < 1.0) or (AValue > 10000000.0) then
+    raise EArgumentOutOfRangeException.Create('TrajectoryHistoryDays must be between 1 and 10000000.');
+  FLock.Acquire;
+  try
+    FTrajectoryHistoryDays := AValue;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.SetTrajectoryDistanceAU(const AValue: Double);
+begin
+  if IsNan(AValue) or IsInfinite(AValue) or (AValue <= 0.0) or (AValue > 1000.0) then
+    raise EArgumentOutOfRangeException.Create('TrajectoryDistanceAU must be positive and no greater than 1000.');
+  FLock.Acquire;
+  try
+    FTrajectoryDistanceAU := AValue;
   finally
     FLock.Release;
   end;
@@ -741,6 +803,8 @@ begin
         Break;
       end;
 
+      FTrajectoryHistory.AddState(WorkingState, FTrajectoryHistoryDays,
+        FTrajectoryDistanceAU);
       ProcessDynamicEvents(WorkingState, GravitationalEncounterAdded,
         EscapeCandidateAdded);
       if (GravitationalEncounterAdded and FPauseOnGravitationalEncounter) or
