@@ -1,0 +1,84 @@
+﻿{
+  "Format": "PlanetarySystemCheckpoint",
+  "Version": 1,
+  "EndTimeDays": 0.0,
+  "TimeStepDays": 0.0,
+  "CompletedSteps": "0",
+  "TargetSimulationDaysPerSecond": 0.0,
+  "State": {
+    "TimeDays": 0.0,
+    "Bodies": [
+      {
+        "Id": "1",
+        "Name": "Star",
+        "Kind": 0,
+        "MassSolar": 1.0,
+        "RadiusAU": 0.00465047,
+        "PositionXAU": -0.000199700553130364,
+        "PositionYAU": 4.49658721795285E-11,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 7.53232093397501E-13,
+        "VelocityYAUPerDay": -1.0393683999503E-5,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "2",
+        "Name": "Inner planet",
+        "Kind": 1,
+        "MassSolar": 0.001,
+        "RadiusAU": 4E-5,
+        "PositionXAU": 0.99980029944687,
+        "PositionYAU": 4.49658721795285E-11,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 7.53232093397501E-13,
+        "VelocityYAUPerDay": 0.0172003041662876,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "3",
+        "Name": "Outer planet",
+        "Kind": 1,
+        "MassSolar": 0.0005,
+        "RadiusAU": 3E-5,
+        "PositionXAU": -1.60019970055313,
+        "PositionYAU": 4.49658721795285E-11,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 7.53232093397501E-13,
+        "VelocityYAUPerDay": -0.0136132464268466,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "4",
+        "Name": "Crossing asteroid A",
+        "Kind": 4,
+        "MassSolar": 1E-10,
+        "RadiusAU": 2E-6,
+        "PositionXAU": 0.38980029944687,
+        "PositionYAU": 0.675499814996828,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": -0.0150872388330117,
+        "VelocityYAUPerDay": 0.0174108491200052,
+        "VelocityZAUPerDay": 0.0
+      },
+      {
+        "Id": "5",
+        "Name": "Crossing asteroid B",
+        "Kind": 4,
+        "MassSolar": 1E-10,
+        "RadiusAU": 2E-6,
+        "PositionXAU": 0.649800299446869,
+        "PositionYAU": -1.12583302487481,
+        "PositionZAU": 0.0,
+        "VelocityXAUPerDay": 0.00754361941763568,
+        "VelocityYAUPerDay": 0.013055538419004,
+        "VelocityZAUPerDay": 0.0
+      }
+    ]
+  },
+  "Events": [
+  ],
+  "PreviousEncounters": [
+  ],
+  "EscapeReported": [
+  ]
+}
