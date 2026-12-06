@@ -32,7 +32,7 @@ type
   public
     procedure Initialize(const AState: TSystemState);
     procedure AddState(const AState: TSystemState;
-      const ADistanceAU: Double);
+      const ADistanceAU: Double; const AAdaptiveRecording: Boolean);
     function GetSnapshot: TTrajectorySnapshot;
     procedure RestoreSnapshot(const ASnapshot: TTrajectorySnapshot;
       const AState: TSystemState);
@@ -104,7 +104,7 @@ begin
 end;
 
 procedure TTrajectoryHistory.AddState(const AState: TSystemState;
-  const ADistanceAU: Double);
+  const ADistanceAU: Double; const AAdaptiveRecording: Boolean);
 var
   I, J, LLastIndex: Integer;
   P, LastPoint, PreviousPoint: TTrajectoryPoint;
@@ -137,6 +137,12 @@ begin
     P.XAU := AState.PositionXAU[I];
     P.YAU := AState.PositionYAU[I];
     P.ZAU := AState.PositionZAU[I];
+
+    if not AAdaptiveRecording then
+    begin
+      AppendPoint(J, P);
+      Continue;
+    end;
 
     LLastIndex := FCounts[J] - 1;
     LastPoint := PointAt(J, LLastIndex);

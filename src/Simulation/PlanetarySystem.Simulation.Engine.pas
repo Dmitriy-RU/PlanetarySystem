@@ -54,6 +54,7 @@ type
     FTrajectoryHistory: TTrajectoryHistory;
     FTrajectoryHistoryDays: Double;
     FTrajectoryDistanceAU: Double;
+    FAdaptiveTrajectoryRecording: Boolean;
     FPreviousEncounters: TArray<TEncounter>;
     FEscapeReported: TArray<Boolean>;
     FTimePeriodRequested: Boolean;
@@ -67,6 +68,7 @@ type
     procedure SetPauseOnEscapeCandidate(const AValue: Boolean);
     procedure SetEncounterInfluenceThreshold(const AValue: Double);
     procedure SetEncounterPredictionHorizonDays(const AValue: Double);
+    procedure SetAdaptiveTrajectoryRecording(const AValue: Boolean);
     function GetEventCount: Integer;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
@@ -75,6 +77,7 @@ type
     function GetTargetSimulationDaysPerSecond: Double;
     function GetTrajectoryHistoryDays: Double;
     function GetTrajectoryDistanceAU: Double;
+    function GetAdaptiveTrajectoryRecording: Boolean;
     procedure SetTargetSimulationDaysPerSecond(const AValue: Double);
     procedure WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double;
       var ANextDeadlineTicks: Int64; var APreviousRate: Double);
@@ -110,6 +113,8 @@ type
       write SetTrajectoryHistoryDays;
     property TrajectoryDistanceAU: Double read GetTrajectoryDistanceAU
       write SetTrajectoryDistanceAU;
+    property AdaptiveTrajectoryRecording: Boolean
+      read GetAdaptiveTrajectoryRecording write SetAdaptiveTrajectoryRecording;
     property PauseOnGravitationalEncounter: Boolean
       write SetPauseOnGravitationalEncounter;
     property PauseOnEscapeCandidate: Boolean
@@ -186,6 +191,7 @@ begin
     FTrajectoryHistory := TTrajectoryHistory.Create;
     FTrajectoryHistoryDays := 1000.0;
     FTrajectoryDistanceAU := 0.001;
+    FAdaptiveTrajectoryRecording := True;
     FTrajectoryHistory.Initialize(FState);
     FStatus := ssIdle;
   except
@@ -378,6 +384,27 @@ begin
   FLock.Acquire;
   try
     Result := FTrajectoryDistanceAU;
+  finally
+    FLock.Release;
+  end;
+end;
+
+function TSimulationEngine.GetAdaptiveTrajectoryRecording: Boolean;
+begin
+  FLock.Acquire;
+  try
+    Result := FAdaptiveTrajectoryRecording;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.SetAdaptiveTrajectoryRecording(
+  const AValue: Boolean);
+begin
+  FLock.Acquire;
+  try
+    FAdaptiveTrajectoryRecording := AValue;
   finally
     FLock.Release;
   end;
@@ -880,7 +907,8 @@ begin
 
       ProcessDynamicEvents(WorkingState, GravitationalEncounterAdded,
         EscapeCandidateAdded);
-      FTrajectoryHistory.AddState(WorkingState, FTrajectoryDistanceAU);
+      FTrajectoryHistory.AddState(WorkingState, FTrajectoryDistanceAU,
+        FAdaptiveTrajectoryRecording);
       if (GravitationalEncounterAdded and FPauseOnGravitationalEncounter) or
          (EscapeCandidateAdded and FPauseOnEscapeCandidate) then
       begin
