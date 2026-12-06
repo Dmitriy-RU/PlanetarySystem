@@ -14,6 +14,7 @@ uses
 
 type
   TBodySelectedEvent = procedure(Sender: TObject; ABodyIndex: Integer) of object;
+  TWorkspaceContextEvent = procedure(Sender: TObject; X, Y: Integer) of object;
 
   TSystemView = class(TCustomControl)
   private
@@ -32,6 +33,7 @@ type
     FSelectedBodyIndex: Integer;
     FBodyVisible: TArray<Boolean>;
     FOnBodySelected: TBodySelectedEvent;
+    FOnWorkspaceContextMenu: TWorkspaceContextEvent;
     FLastMouse: TPoint;
     function WorldToScreen(const AX, AY: Double): TPoint;
     function BodyColor(const AKind: TBodyKind): TColor;
@@ -56,6 +58,8 @@ type
     function IsBodyVisible(const ABodyIndex: Integer): Boolean;
     function BodyIndexAt(const X, Y: Integer): Integer;
     property OnBodySelected: TBodySelectedEvent read FOnBodySelected write FOnBodySelected;
+    property OnWorkspaceContextMenu: TWorkspaceContextEvent
+      read FOnWorkspaceContextMenu write FOnWorkspaceContextMenu;
   end;
 
 implementation
@@ -377,6 +381,8 @@ procedure TSystemView.MouseDown(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
 begin
   inherited;
+  if (Button = mbRight) and Assigned(FOnWorkspaceContextMenu) then
+    FOnWorkspaceContextMenu(Self, X, Y);
   if Button = mbLeft then
   begin
     FDragging := True;
