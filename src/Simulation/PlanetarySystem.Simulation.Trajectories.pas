@@ -24,6 +24,8 @@ type
   TTrajectoryHistory = class
   private
     FTrajectories: TTrajectorySnapshot;
+    FCounts: TArray<Integer>;
+    FCapacities: TArray<Integer>;
     procedure AppendPoint(const AIndex: Integer;
       const APoint: TTrajectoryPoint);
     function PointAt(const AIndex, ALogicalIndex: Integer): TTrajectoryPoint;
@@ -45,14 +47,25 @@ uses
 procedure TTrajectoryHistory.AppendPoint(const AIndex: Integer;
   const APoint: TTrajectoryPoint);
 var
-  LCount: Integer;
+  LNewCapacity: Integer;
 begin
   if (AIndex < 0) or (AIndex >= Length(FTrajectories)) then
     Exit;
 
-  LCount := Length(FTrajectories[AIndex].Points);
-  SetLength(FTrajectories[AIndex].Points, LCount + 1);
-  FTrajectories[AIndex].Points[LCount] := APoint;
+  if FCounts[AIndex] >= FCapacities[AIndex] then
+  begin
+    if FCapacities[AIndex] = 0 then
+      LNewCapacity := 16
+    else
+      LNewCapacity := FCapacities[AIndex] * 2;
+    if LNewCapacity <= FCapacities[AIndex] then
+      raise EOutOfMemory.Create('Trajectory history capacity overflow.');
+    SetLength(FTrajectories[AIndex].Points, LNewCapacity);
+    FCapacities[AIndex] := LNewCapacity;
+  end;
+
+  FTrajectories[AIndex].Points[FCounts[AIndex]] := APoint;
+  Inc(FCounts[AIndex]);
 end;
 
 function TTrajectoryHistory.PointAt(const AIndex,
@@ -70,10 +83,14 @@ begin
     raise EArgumentNilException.Create('AState');
 
   SetLength(FTrajectories, AState.BodyCount);
+  SetLength(FCounts, AState.BodyCount);
+  SetLength(FCapacities, AState.BodyCount);
   for I := 0 to AState.BodyCount - 1 do
   begin
     FTrajectories[I].BodyId := AState.BodyInfo[I].Id;
-    SetLength(FTrajectories[I].Points, 1);
+    FCapacities[I] := 16;
+    SetLength(FTrajectories[I].Points, FCapacities[I]);
+    FCounts[I] := 1;
     P.TimeDays := AState.TimeDays;
     P.XAU := AState.PositionXAU[I];
     P.YAU := AState.PositionYAU[I];
@@ -117,7 +134,7 @@ begin
     P.YAU := AState.PositionYAU[I];
     P.ZAU := AState.PositionZAU[I];
 
-    LLastIndex := Length(FTrajectories[J].Points) - 1;
+    LLastIndex := FCounts[J] - 1;
     LastPoint := PointAt(J, LLastIndex);
     DX := P.XAU - LastPoint.XAU;
     DY := P.YAU - LastPoint.YAU;
@@ -159,21 +176,22 @@ begin
   for I := 0 to High(FTrajectories) do
   begin
     Result[I].BodyId := FTrajectories[I].BodyId;
-    Result[I].Points := Copy(FTrajectories[I].Points, 0,
-      Length(FTrajectories[I].Points));
+    Result[I].Points := Copy(FTrajectories[I].Points, 0, FCounts[I]);
   end;
 end;
 
 procedure TTrajectoryHistory.RestoreSnapshot(
   const ASnapshot: TTrajectorySnapshot; const AState: TSystemState);
 var
-  I, J, K: Integer;
+  I, J, K, LCount: Integer;
   LFound: Boolean;
   P: TTrajectoryPoint;
 begin
   if AState = nil then
   begin
     FTrajectories := nil;
+    FCounts := nil;
+    FCapacities := nil;
     Exit;
   end;
 
@@ -184,22 +202,32 @@ begin
     for J := 0 to High(ASnapshot) do
       if ASnapshot[J].BodyId = AState.BodyInfo[I].Id then
       begin
-        SetLength(FTrajectories[I].Points, 0);
-        for K := 0 to High(ASnapshot[J].Points) do
+        LCount := Length(ASnapshot[J].Points);
+        FCapacities[I] := Max(16, LCount);
+        SetLength(FTrajectories[I].Points, FCapacities[I]);
+        FCounts[I] := 0;
+        for K := 0 to LCount - 1 do
         begin
           P := ASnapshot[J].Points[K];
           if P.TimeDays > AState.TimeDays then
             raise EArgumentException.Create(
               'Trajectory point is later than the checkpoint state.');
-          AppendPoint(I, P);
+          if (K > 0) and
+             (P.TimeDays < ASnapshot[J].Points[K - 1].TimeDays) then
+            raise EArgumentException.Create(
+              'Trajectory points must be in chronological order.');
+          FTrajectories[I].Points[K] := P;
+          Inc(FCounts[I]);
         end;
         LFound := True;
         Break;
       end;
 
-    if not LFound or (Length(FTrajectories[I].Points) = 0) then
+    if not LFound or (FCounts[I] = 0) then
     begin
-      SetLength(FTrajectories[I].Points, 1);
+      FCapacities[I] := 16;
+      SetLength(FTrajectories[I].Points, FCapacities[I]);
+      FCounts[I] := 1;
       FTrajectories[I].Points[0].TimeDays := AState.TimeDays;
       FTrajectories[I].Points[0].XAU := AState.PositionXAU[I];
       FTrajectories[I].Points[0].YAU := AState.PositionYAU[I];
