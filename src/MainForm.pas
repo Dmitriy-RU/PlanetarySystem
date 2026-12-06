@@ -44,11 +44,15 @@ type
     FEncounterInfluenceThreshold: Double;
     FEncounterPredictionHorizonDays: Double;
     FToolbar: TPanel;
+    FMainContentPanel: TPanel;
+    FObjectPanel: TPanel;
+    FWorkspaceSplitter: TSplitter;
+    FObjectTree: TTreeView;
+    FStatusBar: TStatusBar;
     FStartButton: TButton;
     FPauseButton: TButton;
     FStopButton: TButton;
     FResetViewButton: TButton;
-    FStatusLabel: TLabel;
     FSpeedLabel: TLabel;
     FSpeedTrackBar: TTrackBar;
     FDiagnosticsLabel: TLabel;
@@ -95,6 +99,7 @@ type
     procedure RefreshEventJournal;
     procedure UpdateEventDetails;
     procedure UpdateStatus;
+    procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
       const ASetReference: Boolean = False);
     procedure UpdateOrbitalElements(const AState: TSystemState);
@@ -273,6 +278,9 @@ end;
 procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
+  RootNode: TTreeNode;
+  BodyName: string;
+  I: Integer;
   TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
   AdaptiveTrajectoryRecording: Boolean;
   EncounterInfluenceThreshold, EncounterPredictionHorizonDays: Double;
@@ -301,86 +309,78 @@ begin
   FToolbar := TPanel.Create(Self);
   FToolbar.Parent := Self;
   FToolbar.Align := alTop;
-  FToolbar.Height := 90;
+  FToolbar.Height := 44;
   FToolbar.BevelOuter := bvNone;
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
 
   FStartButton := TButton.Create(Self);
   FStartButton.Parent := FToolbar;
-  FStartButton.SetBounds(8, 8, 84, 30);
+  FStartButton.SetBounds(8, 6, 64, 30);
   FStartButton.Caption := 'Start';
   FStartButton.OnClick := StartButtonClick;
 
   FPauseButton := TButton.Create(Self);
   FPauseButton.Parent := FToolbar;
-  FPauseButton.SetBounds(100, 8, 84, 30);
+  FPauseButton.SetBounds(76, 6, 64, 30);
   FPauseButton.Caption := 'Pause';
   FPauseButton.Enabled := False;
   FPauseButton.OnClick := PauseButtonClick;
 
   FStopButton := TButton.Create(Self);
   FStopButton.Parent := FToolbar;
-  FStopButton.SetBounds(192, 8, 84, 30);
+  FStopButton.SetBounds(144, 6, 60, 30);
   FStopButton.Caption := 'Stop';
   FStopButton.Enabled := False;
   FStopButton.OnClick := StopButtonClick;
 
   FResetViewButton := TButton.Create(Self);
   FResetViewButton.Parent := FToolbar;
-  FResetViewButton.SetBounds(284, 8, 104, 30);
+  FResetViewButton.SetBounds(208, 6, 90, 30);
   FResetViewButton.Caption := 'Reset view';
   FResetViewButton.OnClick := ResetViewButtonClick;
 
-  FStatusLabel := TLabel.Create(Self);
-  FStatusLabel.Parent := FToolbar;
-  FStatusLabel.AutoSize := False;
-  FStatusLabel.SetBounds(620, 44, 540, 24);
-  FStatusLabel.Anchors := [akTop, akLeft];
-  FStatusLabel.Layout := tlCenter;
-  FStatusLabel.Alignment := taRightJustify;
-  FStatusLabel.Margins.Right := 12;
-  FStatusLabel.Caption := 'Ready';
-
-  FSaveButton := TButton.Create(Self);
-  FSaveButton.Parent := FToolbar;
-  FSaveButton.SetBounds(610, 8, 72, 30);
-  FSaveButton.Caption := 'Save';
-  FSaveButton.OnClick := SaveButtonClick;
-
-  FLoadButton := TButton.Create(Self);
-  FLoadButton.Parent := FToolbar;
-  FLoadButton.SetBounds(690, 8, 72, 30);
-  FLoadButton.Caption := 'Load';
-  FLoadButton.OnClick := LoadButtonClick;
-
-  FSettingsButton := TButton.Create(Self);
-  FSettingsButton.Parent := FToolbar;
-  FSettingsButton.SetBounds(770, 8, 84, 30);
-  FSettingsButton.Caption := 'Settings';
-  FSettingsButton.OnClick := SettingsButtonClick;
-
   FShowDiagnosticsButton := TButton.Create(Self);
   FShowDiagnosticsButton.Parent := FToolbar;
-  FShowDiagnosticsButton.SetBounds(400, 8, 100, 30);
+  FShowDiagnosticsButton.SetBounds(302, 6, 90, 30);
   FShowDiagnosticsButton.Caption := 'Diagnostics';
   FShowDiagnosticsButton.OnClick := ShowDiagnosticsWindowClick;
 
   FShowEventsButton := TButton.Create(Self);
   FShowEventsButton.Parent := FToolbar;
-  FShowEventsButton.SetBounds(510, 8, 90, 30);
+  FShowEventsButton.SetBounds(396, 6, 60, 30);
   FShowEventsButton.Caption := 'Events';
   FShowEventsButton.OnClick := ShowEventsWindowClick;
 
+  FSaveButton := TButton.Create(Self);
+  FSaveButton.Parent := FToolbar;
+  FSaveButton.SetBounds(460, 6, 60, 30);
+  FSaveButton.Caption := 'Save';
+  FSaveButton.OnClick := SaveButtonClick;
+
+  FLoadButton := TButton.Create(Self);
+  FLoadButton.Parent := FToolbar;
+  FLoadButton.SetBounds(524, 6, 60, 30);
+  FLoadButton.Caption := 'Load';
+  FLoadButton.OnClick := LoadButtonClick;
+
+  FSettingsButton := TButton.Create(Self);
+  FSettingsButton.Parent := FToolbar;
+  FSettingsButton.SetBounds(588, 6, 72, 30);
+  FSettingsButton.Caption := 'Settings';
+  FSettingsButton.OnClick := SettingsButtonClick;
+
   FSpeedLabel := TLabel.Create(Self);
   FSpeedLabel.Parent := FToolbar;
-  FSpeedLabel.SetBounds(8, 48, 240, 24);
+  FSpeedLabel.SetBounds(668, 8, 180, 26);
+  FSpeedLabel.Anchors := [akTop, akRight];
   FSpeedLabel.Layout := tlCenter;
   FSpeedLabel.Caption := 'Simulation speed';
 
   FSpeedTrackBar := TTrackBar.Create(Self);
   FSpeedTrackBar.Parent := FToolbar;
-  FSpeedTrackBar.SetBounds(252, 42, 360, 34);
+  FSpeedTrackBar.SetBounds(850, 4, 220, 34);
+  FSpeedTrackBar.Anchors := [akTop, akRight];
   FSpeedTrackBar.Min := 0;
   FSpeedTrackBar.Max := 500;
   FSpeedTrackBar.Frequency := 50;
@@ -389,6 +389,50 @@ begin
   FSpeedTrackBar.Hint := 'Simulated days per real second';
   FSpeedTrackBar.OnChange := SpeedTrackBarChange;
   FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+
+  FStatusBar := TStatusBar.Create(Self);
+  FStatusBar.Parent := Self;
+  FStatusBar.Align := alBottom;
+  FStatusBar.SimplePanel := False;
+  FStatusBar.Panels.Add;
+  FStatusBar.Panels[0].Width := 180;
+  FStatusBar.Panels.Add;
+  FStatusBar.Panels[1].Width := 220;
+  FStatusBar.Panels.Add;
+  FStatusBar.Panels[2].Width := 140;
+  FStatusBar.Panels[0].Text := 'Ready';
+  FStatusBar.Panels[1].Text := 'Time: 0.00 days';
+  FStatusBar.Panels[2].Text := 'Steps: 0';
+
+  FMainContentPanel := TPanel.Create(Self);
+  FMainContentPanel.Parent := Self;
+  FMainContentPanel.Align := alClient;
+  FMainContentPanel.BevelOuter := bvNone;
+
+  FObjectPanel := TPanel.Create(Self);
+  FObjectPanel.Parent := FMainContentPanel;
+  FObjectPanel.Align := alLeft;
+  FObjectPanel.Width := 260;
+  FObjectPanel.BevelOuter := bvNone;
+  FObjectPanel.Caption := '';
+
+  FObjectTree := TTreeView.Create(Self);
+  FObjectTree.Parent := FObjectPanel;
+  FObjectTree.Align := alClient;
+  FObjectTree.ReadOnly := True;
+  FObjectTree.HideSelection := False;
+  FObjectTree.ShowRoot := True;
+
+  FWorkspaceSplitter := TSplitter.Create(Self);
+  FWorkspaceSplitter.Parent := FMainContentPanel;
+  FWorkspaceSplitter.Align := alLeft;
+  FWorkspaceSplitter.Width := 5;
+  FWorkspaceSplitter.MinSize := 160;
+  FWorkspaceSplitter.ResizeStyle := rsUpdate;
+
+  FView := TSystemView.Create(Self);
+  FView.Parent := FMainContentPanel;
+  FView.Align := alClient;
 
   FDiagnosticsLabel := TLabel.Create(Self);
   FDiagnosticsLabel.Parent := FDiagnosticsWindow;
@@ -495,10 +539,6 @@ begin
   FEventList.OnSelectItem := EventListSelectItem;
   FEventsDirty := True;
 
-  FView := TSystemView.Create(Self);
-  FView.Parent := Self;
-  FView.Align := alClient;
-
   LoadTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
   LoadEncounterSettings(EncounterInfluenceThreshold,
     EncounterPredictionHorizonDays);
@@ -520,6 +560,20 @@ begin
     FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
     FView.UpdateState(InitialState, FEngine.GetTrajectoriesSnapshot,
       FEngine.TrajectoryHistoryDays);
+    FObjectTree.Items.BeginUpdate;
+    try
+      RootNode := FObjectTree.Items.Add(nil, 'System');
+      for I := 0 to InitialState.BodyCount - 1 do
+      begin
+        BodyName := InitialState.BodyInfo[I].Name;
+        if BodyName = '' then
+          BodyName := Format('Body %d', [I + 1]);
+        FObjectTree.Items.AddChild(RootNode, BodyName);
+      end;
+      RootNode.Expand(False);
+    finally
+      FObjectTree.Items.EndUpdate;
+    end;
     FDisplayedTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
@@ -570,7 +624,7 @@ begin
   except
     on E: Exception do
     begin
-      FStatusLabel.Caption := 'Start failed: ' + E.Message;
+      SetStatusMessage('Start failed: ' + E.Message);
       FStartButton.Enabled := True;
     end;
   end;
@@ -628,10 +682,10 @@ begin
     finally
       Checkpoint.Free;
     end;
-    FStatusLabel.Caption := 'Checkpoint saved';
+    SetStatusMessage('Checkpoint saved');
   except
     on E: Exception do
-      FStatusLabel.Caption := 'Save failed: ' + E.Message;
+      SetStatusMessage('Save failed: ' + E.Message);
   end;
   Dialog.Free;
 end;
@@ -647,7 +701,7 @@ var
 begin
   if FEngine.Status in [ssRunning, ssPaused] then
   begin
-    FStatusLabel.Caption := 'Stop the simulation before loading';
+    SetStatusMessage('Stop the simulation before loading');
     Exit;
   end;
 
@@ -723,7 +777,7 @@ begin
   except
     on E: Exception do
     begin
-      FStatusLabel.Caption := 'Load failed: ' + E.Message;
+      SetStatusMessage('Load failed: ' + E.Message);
       MessageDlg('The checkpoint could not be loaded.' + sLineBreak +
         E.Message, mtError, [mbOK], 0);
     end;
@@ -1157,7 +1211,7 @@ begin
     FStopButton.Enabled := False;
     FPauseButton.Caption := 'Pause';
     if LStatus = ssFailed then
-      FStatusLabel.Caption := FStatusLabel.Caption + ' | ' + FEngine.ErrorMessage;
+      SetStatusMessage(FStatusBar.Panels[0].Text + ' | ' + FEngine.ErrorMessage);
   end;
 end;
 
@@ -1179,10 +1233,16 @@ begin
     StatusText := 'Unknown';
   end;
 
-  FStatusLabel.Caption := Format(
-    '%s  |  Time: %.2f days  |  Steps: %s',
-    [StatusText, FDisplayedTimeDays,
-     FormatFloat('0', FEngine.CompletedSteps)]);
+  FStatusBar.Panels[0].Text := StatusText;
+  FStatusBar.Panels[1].Text := Format('Time: %.2f days', [FDisplayedTimeDays]);
+  FStatusBar.Panels[2].Text := Format('Steps: %s',
+    [FormatFloat('0', FEngine.CompletedSteps)]);
+end;
+
+procedure TForm1.SetStatusMessage(const AText: string);
+begin
+  if Assigned(FStatusBar) and (FStatusBar.Panels.Count > 0) then
+    FStatusBar.Panels[0].Text := AText;
 end;
 
 end.
