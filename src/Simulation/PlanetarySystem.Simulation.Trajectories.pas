@@ -57,7 +57,11 @@ begin
     if FCapacities[AIndex] = 0 then
       LNewCapacity := 16
     else
+    begin
+      if FCapacities[AIndex] > High(Integer) div 2 then
+        raise EOutOfMemory.Create('Trajectory history capacity overflow.');
       LNewCapacity := FCapacities[AIndex] * 2;
+    end;
     if LNewCapacity <= FCapacities[AIndex] then
       raise EOutOfMemory.Create('Trajectory history capacity overflow.');
     SetLength(FTrajectories[AIndex].Points, LNewCapacity);
@@ -213,7 +217,7 @@ begin
             raise EArgumentException.Create(
               'Trajectory point is later than the checkpoint state.');
           if (K > 0) and
-             (P.TimeDays < ASnapshot[J].Points[K - 1].TimeDays) then
+             (P.TimeDays <= ASnapshot[J].Points[K - 1].TimeDays) then
             raise EArgumentException.Create(
               'Trajectory points must be in chronological order.');
           FTrajectories[I].Points[K] := P;
