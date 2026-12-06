@@ -5,13 +5,17 @@ interface
 uses
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Events,
-  PlanetarySystem.Physics.Events.Encounters;
+  PlanetarySystem.Physics.Events.Encounters,
+  PlanetarySystem.Simulation.Trajectories;
 
 type
   TSimulationCheckpoint = class
   public
     State: TSystemState;
     Events: TArray<TSystemEvent>;
+    Trajectories: TTrajectorySnapshot;
+    TrajectoryHistoryDays: Double;
+    TrajectoryDistanceAU: Double;
     PreviousEncounters: TArray<TEncounter>;
     EscapeReported: TArray<Boolean>;
     EndTimeDays: Double;
