@@ -28,6 +28,49 @@ uses
   Vcl.Dialogs,
   Vcl.ExtCtrls;
 
+type
+  TTimeStepUnitChangeHandler = class(TComponent)
+  private
+    FEdit: TEdit;
+    FCombo: TComboBox;
+    FPreviousIndex: Integer;
+    procedure ComboChange(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent; AEdit: TEdit;
+      ACombo: TComboBox);
+  end;
+
+constructor TTimeStepUnitChangeHandler.Create(AOwner: TComponent;
+  AEdit: TEdit; ACombo: TComboBox);
+begin
+  inherited Create(AOwner);
+  FEdit := AEdit;
+  FCombo := ACombo;
+  FPreviousIndex := FCombo.ItemIndex;
+  FCombo.OnChange := ComboChange;
+end;
+
+procedure TTimeStepUnitChangeHandler.ComboChange(Sender: TObject);
+var
+  Value: Double;
+  FS: TFormatSettings;
+begin
+  if (FPreviousIndex >= 0) and (FCombo.ItemIndex >= 0) and
+     (FPreviousIndex <> FCombo.ItemIndex) then
+  begin
+    FS := TFormatSettings.Invariant;
+    if TryStrToFloat(Trim(FEdit.Text), Value, FS) then
+    begin
+      if (FPreviousIndex = 0) and (FCombo.ItemIndex = 1) then
+        Value := Value * 86400.0
+      else if (FPreviousIndex = 1) and (FCombo.ItemIndex = 0) then
+        Value := Value / 86400.0;
+      FEdit.Text := FloatToStr(Value, FS);
+    end;
+  end;
+  FPreviousIndex := FCombo.ItemIndex;
+end;
+
 function SettingsFileName: string;
 begin
   Result := ChangeFileExt(ParamStr(0), '.json');
@@ -190,6 +233,7 @@ var
   TimeStepLabel, HistoryLabel, DistanceLabel: TLabel;
   TimeStepEdit, HistoryEdit, DistanceEdit: TEdit;
   TimeStepUnitCombo: TComboBox;
+  UnitChangeHandler: TTimeStepUnitChangeHandler;
   OKButton, CancelButton: TButton;
   FS: TFormatSettings;
   NewTimeStepValue, NewTimeStepDays, NewHistoryDays, NewDistanceAU: Double;
@@ -229,6 +273,8 @@ begin
       TimeStepUnitCombo.ItemIndex := 1
     else
       TimeStepUnitCombo.ItemIndex := 0;
+    UnitChangeHandler := TTimeStepUnitChangeHandler.Create(Dialog,
+      TimeStepEdit, TimeStepUnitCombo);
 
     HistoryLabel := TLabel.Create(Dialog);
     HistoryLabel.Parent := Dialog;
