@@ -13,6 +13,8 @@ uses
   PlanetarySystem.Simulation.Trajectories;
 
 type
+  TBodySelectedEvent = procedure(Sender: TObject; ABodyIndex: Integer) of object;
+
   TSystemView = class(TCustomControl)
   private
     FBodyInfo: TArray<TBodyInfo>;
@@ -25,6 +27,10 @@ type
     FCameraY: Double;
     FZoom: Double;
     FDragging: Boolean;
+    FDragMoved: Boolean;
+    FMouseDownPoint: TPoint;
+    FSelectedBodyIndex: Integer;
+    FOnBodySelected: TBodySelectedEvent;
     FLastMouse: TPoint;
     function WorldToScreen(const AX, AY: Double): TPoint;
     function BodyColor(const AKind: TBodyKind): TColor;
@@ -44,6 +50,8 @@ type
       const ATrajectories: TTrajectorySnapshot;
       const AHistoryDays: Double);
     procedure ResetCamera;
+    procedure SelectBodyByIndex(const ABodyIndex: Integer);
+    property OnBodySelected: TBodySelectedEvent read FOnBodySelected write FOnBodySelected;
   end;
 
 implementation
@@ -61,9 +69,36 @@ begin
   ParentColor := False;
   TabStop := True;
   FZoom := 180.0;
+  FSelectedBodyIndex := -1;
   FCameraX := 0.0;
   FCameraY := 0.0;
   Cursor := crCross;
+end;
+
+procedure TSystemView.SelectBodyByIndex(const ABodyIndex: Integer);
+var
+  P: TPoint;
+  TargetX, TargetY: Integer;
+begin
+  if (ABodyIndex < 0) or (ABodyIndex >= Length(FBodyInfo)) then
+    Exit;
+
+  FSelectedBodyIndex := ABodyIndex;
+  P := WorldToScreen(FPositionX[ABodyIndex], FPositionY[ABodyIndex]);
+  TargetX := P.X;
+  TargetY := P.Y;
+
+  if P.X < 20 then TargetX := 20
+  else if P.X > ClientWidth - 20 then TargetX := ClientWidth - 20;
+  if P.Y < 20 then TargetY := 20
+  else if P.Y > ClientHeight - 20 then TargetY := ClientHeight - 20;
+
+  if (TargetX <> P.X) or (TargetY <> P.Y) then
+  begin
+    FCameraX := FCameraX + (P.X - TargetX) / FZoom;
+    FCameraY := FCameraY - (P.Y - TargetY) / FZoom;
+  end;
+  Invalidate;
 end;
 
 procedure TSystemView.ResetCamera;
@@ -215,8 +250,16 @@ begin
       Inc(LTargetIndex);
     end;
 
-    Canvas.Pen.Color := BodyColor(FBodyInfo[LBodyIndex].Kind);
-    Canvas.Pen.Width := 1;
+    if LBodyIndex = FSelectedBodyIndex then
+    begin
+      Canvas.Pen.Color := clYellow;
+      Canvas.Pen.Width := 2;
+    end
+    else
+    begin
+      Canvas.Pen.Color := BodyColor(FBodyInfo[LBodyIndex].Kind);
+      Canvas.Pen.Width := 1;
+    end;
     Canvas.Polyline(LPoints);
   end;
 
@@ -233,6 +276,16 @@ begin
     Canvas.Brush.Color := LColor;
     Canvas.Ellipse(LCenter.X - LSize, LCenter.Y - LSize,
       LCenter.X + LSize + 1, LCenter.Y + LSize + 1);
+    if I = FSelectedBodyIndex then
+    begin
+      Canvas.Brush.Style := bsClear;
+      Canvas.Pen.Color := clYellow;
+      Canvas.Pen.Width := 2;
+      Canvas.Ellipse(LCenter.X - LSize - 5, LCenter.Y - LSize - 5,
+        LCenter.X + LSize + 6, LCenter.Y + LSize + 6);
+      Canvas.Brush.Style := bsSolid;
+      Canvas.Pen.Width := 1;
+    end;
 
     if (FBodyInfo[I].Name <> '') and (Length(FBodyInfo) <= 300) then
     begin
@@ -277,6 +330,8 @@ begin
   if Button = mbLeft then
   begin
     FDragging := True;
+    FDragMoved := False;
+    FMouseDownPoint := Point(X, Y);
     FLastMouse := Point(X, Y);
     MouseCapture := True;
     Cursor := crSizeAll;
@@ -288,6 +343,9 @@ begin
   inherited;
   if FDragging then
   begin
+    if (Abs(X - FMouseDownPoint.X) > 3) or
+       (Abs(Y - FMouseDownPoint.Y) > 3) then
+      FDragMoved := True;
     FCameraX := FCameraX - (X - FLastMouse.X) / FZoom;
     FCameraY := FCameraY + (Y - FLastMouse.Y) / FZoom;
     FLastMouse := Point(X, Y);
@@ -297,6 +355,10 @@ end;
 
 procedure TSystemView.MouseUp(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
+var
+  LBestIndex, LDistanceSquared, I: Integer;
+  LBestDistanceSquared: Integer;
+  LPoint: TPoint;
 begin
   inherited;
   if Button = mbLeft then
@@ -304,6 +366,27 @@ begin
     FDragging := False;
     MouseCapture := False;
     Cursor := crCross;
+    if not FDragMoved then
+    begin
+      LBestIndex := -1;
+      LBestDistanceSquared := 12 * 12;
+      for I := 0 to High(FBodyInfo) do
+      begin
+        LPoint := WorldToScreen(FPositionX[I], FPositionY[I]);
+        LDistanceSquared := Sqr(LPoint.X - X) + Sqr(LPoint.Y - Y);
+        if LDistanceSquared <= LBestDistanceSquared then
+        begin
+          LBestDistanceSquared := LDistanceSquared;
+          LBestIndex := I;
+        end;
+      end;
+      if LBestIndex >= 0 then
+      begin
+        SelectBodyByIndex(LBestIndex);
+        if Assigned(FOnBodySelected) then
+          FOnBodySelected(Self, LBestIndex);
+      end;
+    end;
   end;
 end;
 
