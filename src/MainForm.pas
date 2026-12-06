@@ -965,7 +965,7 @@ end;
 
 procedure TForm1.RefreshEventJournal;
 const
-  MaximumVisibleEvents = 2000;
+  MaximumVisibleEvents = 200;
 var
   Events: TArray<TSystemEvent>;
   Event: TSystemEvent;
@@ -997,7 +997,8 @@ begin
   try
     FEventList.Items.Clear;
     FirstIndex := Max(0, Length(Events) - MaximumVisibleEvents);
-    for I := FirstIndex to High(Events) do
+    // The journal snapshot is chronological; display newest events first.
+    for I := High(Events) downto FirstIndex do
     begin
       Event := Events[I];
       case Event.Kind of
