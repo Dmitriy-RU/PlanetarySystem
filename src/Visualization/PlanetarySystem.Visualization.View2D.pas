@@ -9,16 +9,10 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   PlanetarySystem.Core.State,
-  PlanetarySystem.Core.Types;
+  PlanetarySystem.Core.Types,
+  PlanetarySystem.Simulation.Trajectories;
 
 type
-  TWorldPoint = record
-    X: Double;
-    Y: Double;
-  end;
-
-  TWorldTrail = TArray<TWorldPoint>;
-
   TSystemView = class(TCustomControl)
   private const
     TrailCapacity = 360;
@@ -28,10 +22,7 @@ type
     FBodyInfo: TArray<TBodyInfo>;
     FPositionX: TArray<TDistanceAU>;
     FPositionY: TArray<TDistanceAU>;
-    FTrails: TArray<TWorldTrail>;
-    FTrailCounts: TArray<Integer>;
-    FTrailNext: TArray<Integer>;
-    FTrailCapacity: Integer;
+    FTrajectories: TTrajectorySnapshot;
     FCameraX: Double;
     FCameraY: Double;
     FZoom: Double;
@@ -40,8 +31,6 @@ type
     function WorldToScreen(const AX, AY: Double): TPoint;
     function BodyColor(const AKind: TBodyKind): TColor;
     function BodySize(const AKind: TBodyKind): Integer;
-    procedure ResetTrails(const ACount: Integer);
-    procedure AppendTrailPoint(const AIndex: Integer);
   protected
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState;
@@ -53,7 +42,8 @@ type
       MousePos: TPoint): Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
-    procedure UpdateState(const AState: TSystemState);
+    procedure UpdateState(const AState: TSystemState;
+      const ATrajectories: TTrajectorySnapshot);
     procedure ResetCamera;
   end;
 
@@ -85,76 +75,15 @@ begin
   Invalidate;
 end;
 
-procedure TSystemView.ResetTrails(const ACount: Integer);
-var
-  I: Integer;
-begin
-  if ACount <= 0 then
-    FTrailCapacity := 0
-  else if (ACount > MaxTrailBodiesWithTrails) or
-          (ACount > MaxTrailPoints div 12) then
-    FTrailCapacity := 0
-  else
-    FTrailCapacity := Min(TrailCapacity, Max(12, MaxTrailPoints div ACount));
-
-  if FTrailCapacity = 0 then
-  begin
-    SetLength(FTrails, 0);
-    SetLength(FTrailCounts, 0);
-    SetLength(FTrailNext, 0);
-    Exit;
-  end;
-
-  SetLength(FTrails, ACount);
-  SetLength(FTrailCounts, ACount);
-  SetLength(FTrailNext, ACount);
-  for I := 0 to ACount - 1 do
-    SetLength(FTrails[I], FTrailCapacity);
-end;
-
-procedure TSystemView.AppendTrailPoint(const AIndex: Integer);
-var
-  LNext: Integer;
-begin
-  if (FTrailCapacity <= 0) or (AIndex < 0) or
-     (AIndex >= Length(FTrails)) then
-    Exit;
-
-  LNext := FTrailNext[AIndex];
-  FTrails[AIndex][LNext].X := FPositionX[AIndex];
-  FTrails[AIndex][LNext].Y := FPositionY[AIndex];
-  FTrailNext[AIndex] := (LNext + 1) mod FTrailCapacity;
-  if FTrailCounts[AIndex] < FTrailCapacity then
-    Inc(FTrailCounts[AIndex]);
-end;
-
-procedure TSystemView.UpdateState(const AState: TSystemState);
-var
-  I: Integer;
-  LReset: Boolean;
+procedure TSystemView.UpdateState(const AState: TSystemState;
+  const ATrajectories: TTrajectorySnapshot);
 begin
   if AState = nil then
     Exit;
-
-  LReset := Length(FBodyInfo) <> AState.BodyCount;
-  if not LReset then
-    for I := 0 to AState.BodyCount - 1 do
-      if FBodyInfo[I].Id <> AState.BodyInfo[I].Id then
-      begin
-        LReset := True;
-        Break;
-      end;
-
-  if LReset then
-    ResetTrails(AState.BodyCount);
-
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
-
-  for I := 0 to AState.BodyCount - 1 do
-    AppendTrailPoint(I);
-
+  FTrajectories := Copy(ATrajectories, 0, Length(ATrajectories));
   Invalidate;
 end;
 
@@ -204,7 +133,7 @@ end;
 
 procedure TSystemView.Paint;
 var
-  I, J, LIndex, LCount, LSize: Integer;
+  I, J, LBodyIndex, LCount, LSize: Integer;
   LPoints: TArray<TPoint>;
   LCenter: TPoint;
   LColor: TColor;
@@ -230,20 +159,28 @@ begin
     Canvas.LineTo(ClientWidth, LCenter.Y);
   end;
 
-  for I := 0 to Length(FTrails) - 1 do
+  for I := 0 to High(FTrajectories) do
   begin
-    LCount := FTrailCounts[I];
+    LCount := Length(FTrajectories[I].Points);
     if LCount < 2 then
+      Continue;
+    LBodyIndex := -1;
+    for J := 0 to High(FBodyInfo) do
+      if FBodyInfo[J].Id = FTrajectories[I].BodyId then
+      begin
+        LBodyIndex := J;
+        Break;
+      end;
+    if LBodyIndex < 0 then
       Continue;
 
     SetLength(LPoints, LCount);
     for J := 0 to LCount - 1 do
-    begin
-      LIndex := (FTrailNext[I] - LCount + J + FTrailCapacity) mod FTrailCapacity;
-      LPoints[J] := WorldToScreen(FTrails[I][LIndex].X, FTrails[I][LIndex].Y);
-    end;
+      LPoints[J] := WorldToScreen(
+        FTrajectories[I].Points[J].XAU,
+        FTrajectories[I].Points[J].YAU);
 
-    Canvas.Pen.Color := BodyColor(FBodyInfo[I].Kind);
+    Canvas.Pen.Color := BodyColor(FBodyInfo[LBodyIndex].Kind);
     Canvas.Pen.Width := 1;
     Canvas.Polyline(LPoints);
   end;
