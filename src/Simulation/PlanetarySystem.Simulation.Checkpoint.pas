@@ -32,6 +32,8 @@ constructor TSimulationCheckpoint.Create;
 begin
   inherited Create;
   State := TSystemState.Create;
+  TrajectoryHistoryDays := 1000.0;
+  TrajectoryDistanceAU := 0.001;
 end;
 
 destructor TSimulationCheckpoint.Destroy;
