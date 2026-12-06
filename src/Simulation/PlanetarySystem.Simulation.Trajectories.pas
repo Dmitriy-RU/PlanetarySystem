@@ -24,12 +24,16 @@ type
   TTrajectoryHistory = class
   private const
     MaxTotalPoints = 500000;
-    MaxPointsPerBody = 1000000;
   private
     FTrajectories: TTrajectorySnapshot;
+    FCounts: TArray<Integer>;
+    FNext: TArray<Integer>;
     FMaxPointsPerBody: Integer;
-    procedure AppendPoint(var ATrajectory: TBodyTrajectory;
+    procedure AppendPoint(const AIndex: Integer;
       const APoint: TTrajectoryPoint);
+    procedure PruneOldPoints(const AIndex: Integer;
+      const ACurrentTimeDays, AHistoryDays: Double);
+    function PointAt(const AIndex, ALogicalIndex: Integer): TTrajectoryPoint;
   public
     procedure Initialize(const AState: TSystemState);
     procedure AddState(const AState: TSystemState;
@@ -45,22 +49,51 @@ uses
   System.Math,
   System.SysUtils;
 
-procedure TTrajectoryHistory.AppendPoint(
-  var ATrajectory: TBodyTrajectory; const APoint: TTrajectoryPoint);
+procedure TTrajectoryHistory.AppendPoint(const AIndex: Integer;
+  const APoint: TTrajectoryPoint);
 var
-  LCount: Integer;
+  LSlot: Integer;
 begin
-  LCount := Length(ATrajectory.Points);
-  if LCount >= FMaxPointsPerBody then
+  if (AIndex < 0) or (AIndex >= Length(FTrajectories)) or
+     (FMaxPointsPerBody <= 0) then
+    Exit;
+
+  if FCounts[AIndex] < FMaxPointsPerBody then
   begin
-    if LCount > 1 then
-      Move(ATrajectory.Points[1], ATrajectory.Points[0],
-        (LCount - 1) * SizeOf(TTrajectoryPoint));
-    Dec(LCount);
-    SetLength(ATrajectory.Points, LCount);
+    LSlot := (FNext[AIndex] + FCounts[AIndex]) mod FMaxPointsPerBody;
+    Inc(FCounts[AIndex]);
+  end
+  else
+  begin
+    LSlot := FNext[AIndex];
+    FNext[AIndex] := (FNext[AIndex] + 1) mod FMaxPointsPerBody;
   end;
-  SetLength(ATrajectory.Points, LCount + 1);
-  ATrajectory.Points[LCount] := APoint;
+  FTrajectories[AIndex].Points[LSlot] := APoint;
+end;
+
+procedure TTrajectoryHistory.PruneOldPoints(const AIndex: Integer;
+  const ACurrentTimeDays, AHistoryDays: Double);
+var
+  LOldest: Integer;
+begin
+  while FCounts[AIndex] > 1 do
+  begin
+    LOldest := FNext[AIndex];
+    if ACurrentTimeDays - FTrajectories[AIndex].Points[LOldest].TimeDays <=
+      AHistoryDays then
+      Break;
+    FNext[AIndex] := (FNext[AIndex] + 1) mod FMaxPointsPerBody;
+    Dec(FCounts[AIndex]);
+  end;
+end;
+
+function TTrajectoryHistory.PointAt(const AIndex,
+  ALogicalIndex: Integer): TTrajectoryPoint;
+var
+  LSlot: Integer;
+begin
+  LSlot := (FNext[AIndex] + ALogicalIndex) mod FMaxPointsPerBody;
+  Result := FTrajectories[AIndex].Points[LSlot];
 end;
 
 procedure TTrajectoryHistory.Initialize(const AState: TSystemState);
@@ -70,13 +103,18 @@ var
 begin
   if AState = nil then
     raise EArgumentNilException.Create('AState');
+
+  FMaxPointsPerBody := Max(2, MaxTotalPoints div Max(1, AState.BodyCount));
   SetLength(FTrajectories, AState.BodyCount);
-  FMaxPointsPerBody := Min(MaxPointsPerBody,
-    Max(2, MaxTotalPoints div Max(1, AState.BodyCount)));
+  SetLength(FCounts, AState.BodyCount);
+  SetLength(FNext, AState.BodyCount);
+
   for I := 0 to AState.BodyCount - 1 do
   begin
     FTrajectories[I].BodyId := AState.BodyInfo[I].Id;
-    SetLength(FTrajectories[I].Points, 1);
+    SetLength(FTrajectories[I].Points, FMaxPointsPerBody);
+    FCounts[I] := 1;
+    FNext[I] := 0;
     P.TimeDays := AState.TimeDays;
     P.XAU := AState.PositionXAU[I];
     P.YAU := AState.PositionYAU[I];
@@ -88,22 +126,18 @@ end;
 procedure TTrajectoryHistory.AddState(const AState: TSystemState;
   const AHistoryDays, ADistanceAU: Double);
 var
-  I, J: Integer;
+  I, J, LLastIndex: Integer;
   P, LastPoint, PreviousPoint: TTrajectoryPoint;
   DX, DY, DZ, DistanceSquared, LineLengthSquared, Projection: Double;
   ClosestX, ClosestY, ClosestZ, DeviationSquared, CurvatureTolerance: Double;
   LFound: Boolean;
-  TempTrajectory: TBodyTrajectory;
 begin
   if AState = nil then
     Exit;
   if Length(FTrajectories) <> AState.BodyCount then
     Initialize(AState);
 
-  FMaxPointsPerBody := Min(MaxPointsPerBody,
-    Max(2, MaxTotalPoints div Max(1, AState.BodyCount)));
   CurvatureTolerance := ADistanceAU * 0.1;
-
   for I := 0 to AState.BodyCount - 1 do
   begin
     LFound := False;
@@ -118,34 +152,27 @@ begin
       Initialize(AState);
       Exit;
     end;
-    if J <> I then
-    begin
-      TempTrajectory := FTrajectories[I];
-      FTrajectories[I] := FTrajectories[J];
-      FTrajectories[J] := TempTrajectory;
-    end;
 
     P.TimeDays := AState.TimeDays;
     P.XAU := AState.PositionXAU[I];
     P.YAU := AState.PositionYAU[I];
     P.ZAU := AState.PositionZAU[I];
-    with FTrajectories[I] do
-    begin
-      if Length(Points) = 0 then
-      begin
-        AppendPoint(FTrajectories[I], P);
-        Continue;
-      end;
 
-      LastPoint := Points[High(Points)];
+    if FCounts[J] = 0 then
+      AppendPoint(J, P)
+    else
+    begin
+      LLastIndex := FCounts[J] - 1;
+      LastPoint := PointAt(J, LLastIndex);
       DX := P.XAU - LastPoint.XAU;
       DY := P.YAU - LastPoint.YAU;
       DZ := P.ZAU - LastPoint.ZAU;
       DistanceSquared := Sqr(DX) + Sqr(DY) + Sqr(DZ);
+      DeviationSquared := 0.0;
 
-      if Length(Points) >= 2 then
+      if FCounts[J] >= 2 then
       begin
-        PreviousPoint := Points[High(Points) - 1];
+        PreviousPoint := PointAt(J, LLastIndex - 1);
         DX := LastPoint.XAU - PreviousPoint.XAU;
         DY := LastPoint.YAU - PreviousPoint.YAU;
         DZ := LastPoint.ZAU - PreviousPoint.ZAU;
@@ -160,39 +187,29 @@ begin
           ClosestZ := PreviousPoint.ZAU + Projection * DZ;
           DeviationSquared := Sqr(P.XAU - ClosestX) +
             Sqr(P.YAU - ClosestY) + Sqr(P.ZAU - ClosestZ);
-        end
-        else
-          DeviationSquared := 0.0;
-      end
-      else
-        DeviationSquared := 0.0;
+        end;
+      end;
 
       if (DistanceSquared >= Sqr(ADistanceAU)) or
          (DeviationSquared >= Sqr(CurvatureTolerance)) then
-        AppendPoint(FTrajectories[I], P);
-
-      while (Length(Points) > 1) and
-        (P.TimeDays - Points[0].TimeDays > AHistoryDays) do
-      begin
-        if Length(Points) > 1 then
-          Move(Points[1], Points[0],
-            (Length(Points) - 1) * SizeOf(TTrajectoryPoint));
-        SetLength(Points, Length(Points) - 1);
-      end;
+        AppendPoint(J, P);
     end;
+
+    PruneOldPoints(J, AState.TimeDays, AHistoryDays);
   end;
 end;
 
 function TTrajectoryHistory.GetSnapshot: TTrajectorySnapshot;
 var
-  I: Integer;
+  I, J: Integer;
 begin
   SetLength(Result, Length(FTrajectories));
   for I := 0 to High(FTrajectories) do
   begin
     Result[I].BodyId := FTrajectories[I].BodyId;
-    Result[I].Points := Copy(FTrajectories[I].Points, 0,
-      Length(FTrajectories[I].Points));
+    SetLength(Result[I].Points, FCounts[I]);
+    for J := 0 to FCounts[I] - 1 do
+      Result[I].Points[J] := PointAt(I, J);
   end;
 end;
 
@@ -202,48 +219,44 @@ procedure TTrajectoryHistory.RestoreSnapshot(
 var
   I, J, K: Integer;
   LFound: Boolean;
+  P: TTrajectoryPoint;
 begin
-  FTrajectories := nil;
-  if (AState = nil) or (Length(ASnapshot) = 0) then
+  if AState = nil then
   begin
-    if AState <> nil then
-      Initialize(AState);
+    FTrajectories := nil;
+    FCounts := nil;
+    FNext := nil;
     Exit;
   end;
 
-  FMaxPointsPerBody := Min(MaxPointsPerBody,
-    Max(2, MaxTotalPoints div Max(1, AState.BodyCount)));
-  SetLength(FTrajectories, AState.BodyCount);
+  Initialize(AState);
   for I := 0 to AState.BodyCount - 1 do
   begin
-    FTrajectories[I].BodyId := AState.BodyInfo[I].Id;
     LFound := False;
     for J := 0 to High(ASnapshot) do
       if ASnapshot[J].BodyId = AState.BodyInfo[I].Id then
       begin
-        FTrajectories[I].Points := Copy(ASnapshot[J].Points, 0,
-          Length(ASnapshot[J].Points));
+        FCounts[I] := 0;
+        FNext[I] := 0;
+        for K := 0 to High(ASnapshot[J].Points) do
+        begin
+          P := ASnapshot[J].Points[K];
+          if (P.TimeDays <= AState.TimeDays) and
+             (AState.TimeDays - P.TimeDays <= AHistoryDays) then
+            AppendPoint(I, P);
+        end;
         LFound := True;
         Break;
       end;
-    if not LFound or (Length(FTrajectories[I].Points) = 0) then
+
+    if not LFound or (FCounts[I] = 0) then
     begin
-      SetLength(FTrajectories[I].Points, 1);
+      FCounts[I] := 1;
+      FNext[I] := 0;
       FTrajectories[I].Points[0].TimeDays := AState.TimeDays;
       FTrajectories[I].Points[0].XAU := AState.PositionXAU[I];
       FTrajectories[I].Points[0].YAU := AState.PositionYAU[I];
       FTrajectories[I].Points[0].ZAU := AState.PositionZAU[I];
-    end;
-    K := 0;
-    while (K < Length(FTrajectories[I].Points) - 1) and
-      (AState.TimeDays - FTrajectories[I].Points[K].TimeDays > AHistoryDays) do
-      Inc(K);
-    if K > 0 then
-    begin
-      Move(FTrajectories[I].Points[K], FTrajectories[I].Points[0],
-        (Length(FTrajectories[I].Points) - K) * SizeOf(TTrajectoryPoint));
-      SetLength(FTrajectories[I].Points,
-        Length(FTrajectories[I].Points) - K);
     end;
   end;
 end;
