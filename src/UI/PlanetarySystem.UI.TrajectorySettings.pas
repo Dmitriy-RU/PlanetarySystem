@@ -437,7 +437,8 @@ begin
     AdaptiveRecordingCheckBox := TCheckBox.Create(Dialog);
     AdaptiveRecordingCheckBox.Parent := Dialog;
     AdaptiveRecordingCheckBox.SetBounds(16, 202, 418, 24);
-    AdaptiveRecordingCheckBox.Caption := 'Adaptive trajectory recording';
+    AdaptiveRecordingCheckBox.Caption :=
+      'Adaptive recording (off: every integration step)';
     AdaptiveRecordingCheckBox.Checked := AAdaptiveRecording;
 
     OKButton := TButton.Create(Dialog);
