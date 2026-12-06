@@ -84,7 +84,8 @@ type
     procedure Stop;
 
     // Returns a deep copy that is safe to inspect while the worker continues.
-    function GetSnapshot: TSystemState;
+    function GetSnapshot: TSystemState; overload;
+    function GetSnapshot(out ATrajectories: TTrajectorySnapshot): TSystemState; overload;
     function GetEventsSnapshot: TArray<TSystemEvent>;
     function GetTrajectoriesSnapshot: TTrajectorySnapshot;
     procedure SetTrajectoryHistoryDays(const AValue: Double);
@@ -293,6 +294,18 @@ begin
   FLock.Acquire;
   try
     Result := CloneState(FState);
+  finally
+    FLock.Release;
+  end;
+end;
+
+function TSimulationEngine.GetSnapshot(
+  out ATrajectories: TTrajectorySnapshot): TSystemState;
+begin
+  FLock.Acquire;
+  try
+    Result := CloneState(FState);
+    ATrajectories := FTrajectoryHistory.GetSnapshot;
   finally
     FLock.Release;
   end;
