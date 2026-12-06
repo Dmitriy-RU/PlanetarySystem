@@ -539,10 +539,6 @@ begin
   FEventList.OnSelectItem := EventListSelectItem;
   FEventsDirty := True;
 
-  FView := TSystemView.Create(Self);
-  FView.Parent := Self;
-  FView.Align := alClient;
-
   LoadTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
   LoadEncounterSettings(EncounterInfluenceThreshold,
     EncounterPredictionHorizonDays);
