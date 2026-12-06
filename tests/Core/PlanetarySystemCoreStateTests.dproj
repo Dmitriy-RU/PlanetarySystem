@@ -154,6 +154,7 @@
         </DelphiCompile>
         <DCCReference Include="..\..\src\Core\PlanetarySystem.Core.Types.pas"/>
         <DCCReference Include="..\..\src\Core\PlanetarySystem.Core.State.pas"/>
+        <DCCReference Include="..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
