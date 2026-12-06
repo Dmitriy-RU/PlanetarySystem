@@ -14,7 +14,7 @@ The list displays retained events in simulation-time order with:
 
 The panel refreshes from an engine snapshot during the existing UI refresh cycle. It does not inspect or access worker-owned state directly.
 
-The list shows the latest 2,000 retained records to keep the interface responsive. The engine journal itself retains up to its configured capacity (currently 10,000).
+The list shows the latest 200 retained records, with the newest event at the top. The engine journal itself retains up to its configured capacity (currently 10,000).
 
 ## Filters
 
