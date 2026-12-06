@@ -726,9 +726,6 @@ var
   BodyIndex: Integer;
   ScreenPoint: TPoint;
 begin
-  if Button <> mbRight then
-    Exit;
-
   BodyIndex := FView.BodyIndexAt(X, Y);
   FWorkspacePopupBodyIndex := BodyIndex;
   if BodyIndex >= 0 then
