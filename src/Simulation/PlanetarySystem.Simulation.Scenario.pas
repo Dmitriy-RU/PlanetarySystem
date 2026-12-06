@@ -115,8 +115,8 @@ type
     property CentralStarId: TBodyId read FCentralStarId;
     property BodyCount: Integer read GetBodyCount;
     property GroupCount: Integer read GetGroupCount;
-    property Bodies[const AIndex: Integer]: TScenarioBody read GetBody;
-    property Groups[const AIndex: Integer]: TScenarioGroup read GetGroup;
+    property Bodies[AIndex: Integer]: TScenarioBody read GetBody;
+    property Groups[AIndex: Integer]: TScenarioGroup read GetGroup;
   end;
 
 implementation
