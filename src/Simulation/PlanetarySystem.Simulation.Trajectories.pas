@@ -23,8 +23,8 @@ type
 
   TTrajectoryHistory = class
   private const
-    MaxTotalPoints = 250000;
-    MaxPointsPerBody = 4096;
+    MaxTotalPoints = 500000;
+    MaxPointsPerBody = 1000000;
   private
     FTrajectories: TTrajectorySnapshot;
     FMaxPointsPerBody: Integer;
