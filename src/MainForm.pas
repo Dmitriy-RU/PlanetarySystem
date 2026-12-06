@@ -20,6 +20,7 @@ uses
   PlanetarySystem.Simulation.Events,
   PlanetarySystem.Simulation.Checkpoint,
   PlanetarySystem.Simulation.Persistence,
+  PlanetarySystem.Simulation.Trajectories,
   PlanetarySystem.Visualization.View2D,
   PlanetarySystem.Physics.Diagnostics.System,
   PlanetarySystem.Physics.Orbits.Elements,
@@ -640,6 +641,7 @@ var
   Checkpoint: TSimulationCheckpoint;
   NewEngine: TSimulationEngine;
   Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
   SavedRate: Double;
 begin
   if FEngine.Status in [ssRunning, ssPaused] then
@@ -700,9 +702,9 @@ begin
       FStopButton.Enabled := False;
       FPauseButton.Caption := 'Pause';
 
-      Snapshot := FEngine.GetSnapshot;
+      Snapshot := FEngine.GetSnapshot(Trajectories);
       try
-        FView.UpdateState(Snapshot, FEngine.GetTrajectoriesSnapshot);
+        FView.UpdateState(Snapshot, Trajectories);
         UpdateDiagnostics(Snapshot, True);
         UpdateOrbitalElements(Snapshot);
       finally
@@ -1204,6 +1206,7 @@ end;
 procedure TForm1.RefreshTimerTick(Sender: TObject);
 var
   Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
   LStatus: TSimulationStatus;
   LNowTicks: Int64;
   LElapsedSeconds: Double;
@@ -1211,9 +1214,9 @@ begin
   if not Assigned(FEngine) then
     Exit;
 
-  Snapshot := FEngine.GetSnapshot;
+  Snapshot := FEngine.GetSnapshot(Trajectories);
   try
-    FView.UpdateState(Snapshot, FEngine.GetTrajectoriesSnapshot);
+    FView.UpdateState(Snapshot, Trajectories);
     FDisplayedTimeDays := Snapshot.TimeDays;
     UpdateAdaptivePlaybackRate(Snapshot);
 
