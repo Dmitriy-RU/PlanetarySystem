@@ -33,10 +33,27 @@ begin
   end;
 end;
 
-procedure TestRunToEndTime;
+procedure WaitForCompletedSteps(const AEngine: TSimulationEngine;
+  const AMinimumSteps: UInt64);
+var
+  StartedAt: UInt64;
+begin
+  StartedAt := GetTickCount64;
+  while AEngine.CompletedSteps < AMinimumSteps do
+  begin
+    if AEngine.Status in [ssStopped, ssFailed] then
+      raise Exception.Create('Simulation stopped before reaching the expected step count.');
+    if GetTickCount64 - StartedAt > 10000 then
+      raise Exception.Create('Timed out waiting for integration steps.');
+    Sleep(1);
+  end;
+end;
+
+procedure TestRunsUntilStopped;
 var
   InitialState, Snapshot: TSystemState;
   Engine: TSimulationEngine;
+  Steps: UInt64;
 begin
   InitialState := TSystemState.Create;
   try
@@ -45,18 +62,24 @@ begin
 
     Engine := TSimulationEngine.Create(InitialState);
     try
-      Engine.Start(10.0, 3.0);
+      Engine.TargetSimulationDaysPerSecond := 300.0;
+      Engine.Start(3.0);
+      WaitForCompletedSteps(Engine, 101);
+      Engine.Stop;
       WaitForTerminalStatus(Engine);
 
-      Check(Engine.Status = ssCompleted, 'Simulation did not complete.');
-      Check(Engine.CompletedSteps = 4, 'Unexpected number of integration steps.');
+      Check(Engine.Status = ssStopped,
+        'Simulation must continue until explicitly stopped.');
+      Steps := Engine.CompletedSteps;
+      Check(Steps >= 101, 'Simulation did not perform enough integration steps.');
 
       Snapshot := Engine.GetSnapshot;
       try
-        Check(Abs(Snapshot.TimeDays - 10.0) < 1.0E-12,
-          'Simulation did not stop at the requested end time.');
-        Check(Abs(Snapshot.PositionXAU[0] - 20.0) < 1.0E-12,
-          'Simulation produced an incorrect final position.');
+        Check(Snapshot.TimeDays > 300.0,
+          'Simulation did not advance continuously beyond a short horizon.');
+        Check(Abs(Snapshot.PositionXAU[0] -
+          2.0 * Snapshot.TimeDays) < 1.0E-9,
+          'Simulation produced an incorrect position.');
       finally
         Snapshot.Free;
       end;
@@ -114,7 +137,7 @@ begin
     InitialState.SetBodyCount(1);
     Engine := TSimulationEngine.Create(InitialState);
     try
-      Engine.Start(1.0E12, 1.0E-6);
+      Engine.Start(1.0E-6);
       Engine.Pause;
       Check(Engine.Status = ssPaused, 'Pause did not change engine status.');
       Engine.Resume;
@@ -147,7 +170,7 @@ begin
 
     Engine := TSimulationEngine.Create(InitialState);
     try
-      Engine.Start(1.0E100, 1.0E100);
+      Engine.Start(1.0E100);
       WaitForTerminalStatus(Engine);
       Check(Engine.Status = ssFailed, 'Invalid integration did not fail.');
       Check(Engine.ErrorMessage <> '', 'Worker failure message is empty.');
@@ -287,6 +310,7 @@ var
   InitialState: TSystemState;
   Engine: TSimulationEngine;
   Events: TArray<TSystemEvent>;
+  StartedAt: UInt64;
 begin
   InitialState := TSystemState.Create;
   try
@@ -302,10 +326,17 @@ begin
 
     Engine := TSimulationEngine.Create(InitialState);
     try
-      Engine.Start(0.02, 0.01);
-      WaitForTerminalStatus(Engine);
-      Check(Engine.Status = ssCompleted,
-        'Escape-candidate simulation did not complete.');
+      Engine.PauseOnEscapeCandidate := True;
+      Engine.Start(0.01);
+      StartedAt := GetTickCount64;
+      while Engine.Status <> ssPaused do
+      begin
+        if Engine.Status in [ssStopped, ssFailed] then
+          raise Exception.Create('Escape-candidate run stopped unexpectedly.');
+        if GetTickCount64 - StartedAt > 10000 then
+          raise Exception.Create('Timed out waiting for escape candidate.');
+        Sleep(1);
+      end;
 
       Events := Engine.GetEventsSnapshot;
       Check(Length(Events) = 1,
@@ -330,7 +361,7 @@ end;
 
 procedure RunSimulationEngineTests;
 begin
-  TestRunToEndTime;
+  TestRunsUntilStopped;
   TestInitialStateIsCopied;
   TestPauseResumeAndStop;
   TestWorkerFailureIsReported;

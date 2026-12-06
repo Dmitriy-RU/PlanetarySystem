@@ -18,7 +18,6 @@ type
     TrajectoryDistanceAU: Double;
     PreviousEncounters: TArray<TEncounter>;
     EscapeReported: TArray<Boolean>;
-    EndTimeDays: Double;
     TimeStepDays: Double;
     CompletedSteps: UInt64;
     TargetSimulationDaysPerSecond: Double;

@@ -39,7 +39,6 @@ type
     FSaveButton: TButton;
     FLoadButton: TButton;
     FSettingsButton: TButton;
-    FRunEndTimeDays: Double;
     FRunTimeStepDays: Double;
     FTimeStepDisplayUnit: TTimeStepDisplayUnit;
     FEncounterInfluenceThreshold: Double;
@@ -500,7 +499,6 @@ begin
   FView.Parent := Self;
   FView.Align := alClient;
 
-  FRunEndTimeDays := 365.25 * 100000.0;
   LoadTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
   LoadEncounterSettings(EncounterInfluenceThreshold,
     EncounterPredictionHorizonDays);
@@ -562,7 +560,7 @@ begin
     FLastSpeedSampleTimeDays := FDisplayedTimeDays;
     FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
     UpdateSpeedLabel;
-    FEngine.Start(FRunEndTimeDays, FRunTimeStepDays);
+    FEngine.Start(FRunTimeStepDays);
 
     FStartButton.Enabled := False;
     FPauseButton.Enabled := True;
@@ -688,9 +686,6 @@ begin
 
       FRunTimeStepDays := Checkpoint.TimeStepDays;
       SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
-      FRunEndTimeDays := Checkpoint.EndTimeDays;
-      if FRunEndTimeDays <= Checkpoint.State.TimeDays then
-        FRunEndTimeDays := Checkpoint.State.TimeDays + 365.25 * 1000.0;
 
       SavedRate := Checkpoint.TargetSimulationDaysPerSecond;
       if SavedRate <= 0.0 then

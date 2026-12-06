@@ -119,10 +119,9 @@ begin
   Root := TJSONObject.Create;
   try
     Root.AddPair('Format', 'PlanetarySystemCheckpoint');
-    Root.AddPair('Version', TJSONNumber.Create(2));
+    Root.AddPair('Version', TJSONNumber.Create(3));
     AddNumber(Root, 'TrajectoryHistoryDays', ACheckpoint.TrajectoryHistoryDays);
     AddNumber(Root, 'TrajectoryDistanceAU', ACheckpoint.TrajectoryDistanceAU);
-    AddNumber(Root, 'EndTimeDays', ACheckpoint.EndTimeDays);
     AddNumber(Root, 'TimeStepDays', ACheckpoint.TimeStepDays);
     AddUInt64(Root, 'CompletedSteps', ACheckpoint.CompletedSteps);
     AddNumber(Root, 'TargetSimulationDaysPerSecond',
@@ -262,12 +261,11 @@ begin
     if StringValue(Root, 'Format') <> 'PlanetarySystemCheckpoint' then
       raise EConvertError.Create('Unrecognized checkpoint file format.');
     VersionValue := IntegerValue(Root, 'Version', 0);
-    if not (VersionValue in [1, 2]) then
+    if not (VersionValue in [1, 2, 3]) then
       raise EConvertError.Create('Unsupported checkpoint format version.');
 
     Result := TSimulationCheckpoint.Create;
     try
-      Result.EndTimeDays := NumberValue(Root, 'EndTimeDays');
       Result.TimeStepDays := NumberValue(Root, 'TimeStepDays');
       Result.CompletedSteps := UInt64Value(Root, 'CompletedSteps');
       Result.TargetSimulationDaysPerSecond :=
