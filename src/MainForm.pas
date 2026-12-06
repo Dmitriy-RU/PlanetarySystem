@@ -5,6 +5,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
+  System.Types,
   Vcl.Forms,
   Vcl.Controls,
   Vcl.StdCtrls,
@@ -12,6 +13,7 @@ uses
   Vcl.ComCtrls,
   Vcl.Graphics,
   Vcl.Dialogs,
+  Vcl.Menus,
   PlanetarySystem.UI.WindowPlacement,
   PlanetarySystem.UI.TrajectorySettings,
   PlanetarySystem.Core.State,
@@ -48,6 +50,11 @@ type
     FObjectPanel: TPanel;
     FWorkspaceSplitter: TSplitter;
     FObjectTree: TTreeView;
+    FObjectTreePopup: TPopupMenu;
+    FPropertiesMenuItem: TMenuItem;
+    FVisibilityMenuItem: TMenuItem;
+    FDeleteMenuItem: TMenuItem;
+    FPopupBodyIndex: Integer;
     FStatusBar: TStatusBar;
     FUpdatingObjectSelection: Boolean;
     FStartButton: TButton;
@@ -101,6 +108,10 @@ type
     procedure UpdateEventDetails;
     procedure UpdateStatus;
     procedure ObjectTreeChange(Sender: TObject; Node: TTreeNode);
+    procedure ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure ObjectTreePopupPopup(Sender: TObject);
+    procedure ObjectTreeShowHideClick(Sender: TObject);
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -426,6 +437,24 @@ begin
   FObjectTree.HideSelection := False;
   FObjectTree.ShowRoot := True;
   FObjectTree.OnChange := ObjectTreeChange;
+  FObjectTree.OnMouseDown := ObjectTreeMouseDown;
+
+  FObjectTreePopup := TPopupMenu.Create(Self);
+  FObjectTreePopup.OnPopup := ObjectTreePopupPopup;
+  FPropertiesMenuItem := TMenuItem.Create(FObjectTreePopup);
+  FPropertiesMenuItem.Caption := 'Properties...';
+  FPropertiesMenuItem.Enabled := False;
+  FObjectTreePopup.Items.Add(FPropertiesMenuItem);
+  FVisibilityMenuItem := TMenuItem.Create(FObjectTreePopup);
+  FVisibilityMenuItem.Caption := 'Hide';
+  FVisibilityMenuItem.OnClick := ObjectTreeShowHideClick;
+  FObjectTreePopup.Items.Add(FVisibilityMenuItem);
+  FDeleteMenuItem := TMenuItem.Create(FObjectTreePopup);
+  FDeleteMenuItem.Caption := 'Delete';
+  FDeleteMenuItem.Enabled := False;
+  FObjectTreePopup.Items.Add(FDeleteMenuItem);
+  { The popup is shown explicitly from ObjectTreeMouseDown. }
+  FPopupBodyIndex := -1;
 
   FWorkspaceSplitter := TSplitter.Create(Self);
   FWorkspaceSplitter.Parent := FMainContentPanel;
@@ -611,6 +640,56 @@ begin
 
   LBodyIndex := NativeInt(Node.Data) - 1;
   FView.SelectBodyByIndex(LBodyIndex);
+end;
+
+procedure TForm1.ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Node: TTreeNode;
+  ScreenPoint: TPoint;
+begin
+  if Button <> mbRight then
+    Exit;
+
+  Node := FObjectTree.GetNodeAt(X, Y);
+  if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
+    Exit;
+
+  FObjectTree.Selected := Node;
+  ScreenPoint := FObjectTree.ClientToScreen(Point(X, Y));
+  FObjectTreePopup.Popup(ScreenPoint.X, ScreenPoint.Y);
+end;
+
+procedure TForm1.ObjectTreePopupPopup(Sender: TObject);
+var
+  Node: TTreeNode;
+begin
+  FPopupBodyIndex := -1;
+  Node := FObjectTree.Selected;
+  if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
+  begin
+    FPropertiesMenuItem.Enabled := False;
+    FVisibilityMenuItem.Enabled := False;
+    FDeleteMenuItem.Enabled := False;
+    Exit;
+  end;
+
+  FPopupBodyIndex := NativeInt(Node.Data) - 1;
+  FPropertiesMenuItem.Enabled := False;
+  FDeleteMenuItem.Enabled := False;
+  if FView.IsBodyVisible(FPopupBodyIndex) then
+    FVisibilityMenuItem.Caption := 'Hide'
+  else
+    FVisibilityMenuItem.Caption := 'Show';
+  FVisibilityMenuItem.Enabled := True;
+end;
+
+procedure TForm1.ObjectTreeShowHideClick(Sender: TObject);
+begin
+  if FPopupBodyIndex < 0 then
+    Exit;
+  FView.SetBodyVisible(FPopupBodyIndex,
+    not FView.IsBodyVisible(FPopupBodyIndex));
 end;
 
 procedure TForm1.ViewBodySelected(Sender: TObject; ABodyIndex: Integer);

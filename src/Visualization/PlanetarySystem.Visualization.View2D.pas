@@ -30,6 +30,7 @@ type
     FDragMoved: Boolean;
     FMouseDownPoint: TPoint;
     FSelectedBodyIndex: Integer;
+    FBodyVisible: TArray<Boolean>;
     FOnBodySelected: TBodySelectedEvent;
     FLastMouse: TPoint;
     function WorldToScreen(const AX, AY: Double): TPoint;
@@ -51,6 +52,8 @@ type
       const AHistoryDays: Double);
     procedure ResetCamera;
     procedure SelectBodyByIndex(const ABodyIndex: Integer);
+    procedure SetBodyVisible(const ABodyIndex: Integer; const AVisible: Boolean);
+    function IsBodyVisible(const ABodyIndex: Integer): Boolean;
     property OnBodySelected: TBodySelectedEvent read FOnBodySelected write FOnBodySelected;
   end;
 
@@ -109,11 +112,34 @@ begin
   Invalidate;
 end;
 
+procedure TSystemView.SetBodyVisible(const ABodyIndex: Integer;
+  const AVisible: Boolean);
+begin
+  if (ABodyIndex < 0) or (ABodyIndex >= Length(FBodyVisible)) then
+    Exit;
+  FBodyVisible[ABodyIndex] := AVisible;
+  Invalidate;
+end;
+
+function TSystemView.IsBodyVisible(const ABodyIndex: Integer): Boolean;
+begin
+  Result := (ABodyIndex >= 0) and
+    (ABodyIndex < Length(FBodyVisible)) and FBodyVisible[ABodyIndex];
+end;
+
 procedure TSystemView.UpdateState(const AState: TSystemState;
   const ATrajectories: TTrajectorySnapshot; const AHistoryDays: Double);
+var
+  I: Integer;
 begin
   if AState = nil then
     Exit;
+  if Length(FBodyVisible) <> AState.BodyCount then
+  begin
+    SetLength(FBodyVisible, AState.BodyCount);
+    for I := 0 to High(FBodyVisible) do
+      FBodyVisible[I] := True;
+  end;
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
@@ -210,7 +236,7 @@ begin
         LBodyIndex := J;
         Break;
       end;
-    if LBodyIndex < 0 then
+    if (LBodyIndex < 0) or not IsBodyVisible(LBodyIndex) then
       Continue;
 
     LStartIndex := 0;
@@ -265,6 +291,8 @@ begin
 
   for I := 0 to Length(FBodyInfo) - 1 do
   begin
+    if not IsBodyVisible(I) then
+      Continue;
     LCenter := WorldToScreen(FPositionX[I], FPositionY[I]);
     LSize := BodySize(FBodyInfo[I].Kind);
     LColor := BodyColor(FBodyInfo[I].Kind);
