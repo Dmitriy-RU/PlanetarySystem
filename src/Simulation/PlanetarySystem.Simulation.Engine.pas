@@ -45,7 +45,6 @@ type
     FStatus: TSimulationStatus;
     FStopRequested: Boolean;
     FPaused: Boolean;
-    FEndTimeDays: Double;
     FTimeStepDays: Double;
     FCompletedSteps: UInt64;
     FErrorMessage: string;
@@ -85,9 +84,9 @@ type
     constructor Create(const AInitialState: TSystemState);
     destructor Destroy; override;
 
-    // Runs from the current state time up to AEndTimeDays. The final step is
-    // shortened when needed so the requested end time is not overshot.
-    procedure Start(const AEndTimeDays, ATimeStepDays: Double);
+    // Starts continuous integration using the fixed physical time step.
+    // The simulation runs until Stop or a future terminal model event.
+    procedure Start(const ATimeStepDays: Double);
     procedure Pause;
     procedure Resume;
     procedure Stop;
@@ -225,12 +224,10 @@ begin
   inherited;
 end;
 
-procedure TSimulationEngine.Start(const AEndTimeDays, ATimeStepDays: Double);
+procedure TSimulationEngine.Start(const ATimeStepDays: Double);
 var
   ErrorText: string;
 begin
-  if not IsFiniteValue(AEndTimeDays) then
-    raise EArgumentOutOfRangeException.Create('AEndTimeDays must be finite.');
   if not IsFiniteValue(ATimeStepDays) or (ATimeStepDays <= 0.0) then
     raise EArgumentOutOfRangeException.Create('ATimeStepDays must be finite and positive.');
 
@@ -238,15 +235,11 @@ begin
   try
     if FStatus <> ssIdle then
       raise EInvalidOperation.Create('The simulation engine can only be started once.');
-    if AEndTimeDays <= FState.TimeDays then
-      raise EArgumentOutOfRangeException.Create(
-        'AEndTimeDays must be later than the current simulation time.');
     if not FState.Validate(ErrorText) then
       raise EArgumentException.Create('Invalid initial state: ' + ErrorText);
     if not IsFiniteValue(FState.TimeDays) then
       raise EArgumentException.Create('Initial simulation time must be finite.');
 
-    FEndTimeDays := AEndTimeDays;
     FTimeStepDays := ATimeStepDays;
     FStopRequested := False;
     FPaused := False;
@@ -581,7 +574,6 @@ begin
         Length(FPreviousEncounters));
       Result.EscapeReported := Copy(FEscapeReported, 0,
         Length(FEscapeReported));
-      Result.EndTimeDays := FEndTimeDays;
       Result.TimeStepDays := FTimeStepDays;
       Result.CompletedSteps := FCompletedSteps;
       Result.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
@@ -607,8 +599,7 @@ begin
     raise EArgumentException.Create('Invalid checkpoint state: ' + ErrorText);
   if not IsFiniteValue(ACheckpoint.State.TimeDays) then
     raise EArgumentException.Create('Checkpoint time must be finite.');
-  if not IsFiniteValue(ACheckpoint.EndTimeDays) or
-     not IsFiniteValue(ACheckpoint.TimeStepDays) or
+  if not IsFiniteValue(ACheckpoint.TimeStepDays) or
      not IsFiniteValue(ACheckpoint.TargetSimulationDaysPerSecond) or
      not IsFiniteValue(ACheckpoint.TrajectoryHistoryDays) or
      not IsFiniteValue(ACheckpoint.TrajectoryDistanceAU) or
@@ -640,7 +631,6 @@ begin
       Length(ACheckpoint.EscapeReported));
     if Length(FEscapeReported) = 0 then
       SetLength(FEscapeReported, FState.BodyCount);
-    FEndTimeDays := ACheckpoint.EndTimeDays;
     FTimeStepDays := ACheckpoint.TimeStepDays;
     FCompletedSteps := ACheckpoint.CompletedSteps;
     FTargetSimulationDaysPerSecond :=
@@ -822,7 +812,7 @@ end;
 procedure TSimulationEngine.ExecuteWorker;
 var
   WorkingState: TSystemState;
-  StepDays, RemainingDays: Double;
+  StepDays: Double;
   MustWait, MustStop: Boolean;
   GravitationalEncounterAdded, EscapeCandidateAdded: Boolean;
   StepStartedAt: Int64;
@@ -845,17 +835,8 @@ begin
         MustWait := FPaused;
         if not MustWait then
         begin
-          RemainingDays := FEndTimeDays - FState.TimeDays;
-          if RemainingDays <= 0.0 then
-          begin
-            FStatus := ssCompleted;
-            MustStop := True;
-          end
-          else
-          begin
-            StepDays := Min(FTimeStepDays, RemainingDays);
-            WorkingState := CloneState(FState);
-          end;
+          StepDays := FTimeStepDays;
+          WorkingState := CloneState(FState);
         end;
       end;
     finally
