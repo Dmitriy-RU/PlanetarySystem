@@ -604,6 +604,7 @@ begin
   FLock.Acquire;
   try
     FTrajectoryHistoryDays := AValue;
+    FTrajectoryHistory.Trim(FState.TimeDays, FTrajectoryHistoryDays);
   finally
     FLock.Release;
   end;
