@@ -13,6 +13,7 @@ uses
   Vcl.Graphics,
   Vcl.Dialogs,
   PlanetarySystem.UI.WindowPlacement,
+  PlanetarySystem.UI.TrajectorySettings,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
@@ -36,6 +37,7 @@ type
     FShowEventsButton: TButton;
     FSaveButton: TButton;
     FLoadButton: TButton;
+    FSettingsButton: TButton;
     FRunEndTimeDays: Double;
     FRunTimeStepDays: Double;
     FToolbar: TPanel;
@@ -83,6 +85,7 @@ type
     procedure ShowEventsWindowClick(Sender: TObject);
     procedure SaveButtonClick(Sender: TObject);
     procedure LoadButtonClick(Sender: TObject);
+    procedure SettingsButtonClick(Sender: TObject);
     procedure AuxiliaryWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure UpdateSpeedLabel;
@@ -273,6 +276,7 @@ end;
 procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
+  TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
@@ -332,7 +336,7 @@ begin
   FStatusLabel := TLabel.Create(Self);
   FStatusLabel.Parent := FToolbar;
   FStatusLabel.AutoSize := False;
-  FStatusLabel.SetBounds(770, 8, 300, 30);
+  FStatusLabel.SetBounds(862, 8, 300, 30);
   FStatusLabel.Anchors := [akTop, akRight];
   FStatusLabel.Layout := tlCenter;
   FStatusLabel.Alignment := taRightJustify;
@@ -350,6 +354,12 @@ begin
   FLoadButton.SetBounds(690, 8, 72, 30);
   FLoadButton.Caption := 'Load';
   FLoadButton.OnClick := LoadButtonClick;
+
+  FSettingsButton := TButton.Create(Self);
+  FSettingsButton.Parent := FToolbar;
+  FSettingsButton.SetBounds(770, 8, 84, 30);
+  FSettingsButton.Caption := 'Settings';
+  FSettingsButton.OnClick := SettingsButtonClick;
 
   FShowDiagnosticsButton := TButton.Create(Self);
   FShowDiagnosticsButton.Parent := FToolbar;
@@ -492,9 +502,12 @@ begin
 
   FRunEndTimeDays := 365.25 * 100000.0;
   FRunTimeStepDays := 0.01;
+  LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU);
   InitialState := CreateInitialSystem;
   try
     FEngine := TSimulationEngine.Create(InitialState);
+    FEngine.TrajectoryHistoryDays := TrajectoryHistoryDays;
+    FEngine.TrajectoryDistanceAU := TrajectoryDistanceAU;
     FEngine.PauseOnGravitationalEncounter :=
       FPauseOnEncounterCheckBox.Checked;
     FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
@@ -712,6 +725,21 @@ begin
     end;
   end;
   Dialog.Free;
+end;
+
+procedure TForm1.SettingsButtonClick(Sender: TObject);
+var
+  HistoryDays, DistanceAU: Double;
+begin
+  if not Assigned(FEngine) then
+    Exit;
+  HistoryDays := FEngine.TrajectoryHistoryDays;
+  DistanceAU := FEngine.TrajectoryDistanceAU;
+  if not ExecuteTrajectorySettings(HistoryDays, DistanceAU) then
+    Exit;
+  FEngine.TrajectoryHistoryDays := HistoryDays;
+  FEngine.TrajectoryDistanceAU := DistanceAU;
+  SaveTrajectorySettings(HistoryDays, DistanceAU);
 end;
 
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
