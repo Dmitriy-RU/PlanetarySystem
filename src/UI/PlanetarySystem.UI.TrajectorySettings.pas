@@ -6,13 +6,18 @@ type
   TTimeStepDisplayUnit = (tsduDays, tsduSeconds);
 
 function ExecuteTrajectorySettings(var AHistoryDays, ADistanceAU,
-  ATimeStepDays: Double; var ATimeStepUnit: TTimeStepDisplayUnit): Boolean;
+  ATimeStepDays, AInfluenceThreshold, APredictionHorizonDays: Double;
+  var ATimeStepUnit: TTimeStepDisplayUnit): Boolean;
 procedure LoadTrajectorySettings(out AHistoryDays, ADistanceAU: Double);
 procedure SaveTrajectorySettings(const AHistoryDays, ADistanceAU: Double);
 procedure LoadTimeStepSettings(out ATimeStepDays: Double;
   out ATimeStepUnit: TTimeStepDisplayUnit);
 procedure SaveTimeStepSettings(const ATimeStepDays: Double;
   const ATimeStepUnit: TTimeStepDisplayUnit);
+procedure LoadEncounterSettings(out AInfluenceThreshold,
+  APredictionHorizonDays: Double);
+procedure SaveEncounterSettings(const AInfluenceThreshold,
+  APredictionHorizonDays: Double);
 
 implementation
 
@@ -192,7 +197,7 @@ end;
 procedure SaveTimeStepSettings(const ATimeStepDays: Double;
   const ATimeStepUnit: TTimeStepDisplayUnit);
 var
-  RootValue: TJSONValue;
+  RootValue, SettingsValue: TJSONValue;
   Root, Settings: TJSONObject;
   Pair: TJSONPair;
   UnitText: string;
@@ -210,16 +215,112 @@ begin
   if not Assigned(Root) then
     Root := TJSONObject.Create;
   try
+    SettingsValue := Root.GetValue('SimulationSettings');
+    if SettingsValue is TJSONObject then
+      Settings := TJSONObject(SettingsValue)
+    else
+    begin
+      Settings := TJSONObject.Create;
+      Pair := Root.RemovePair('SimulationSettings');
+      Pair.Free;
+      Root.AddPair('SimulationSettings', Settings);
+    end;
+
     if ATimeStepUnit = tsduSeconds then
       UnitText := 'seconds'
     else
       UnitText := 'days';
-    Settings := TJSONObject.Create;
+    Pair := Settings.RemovePair('TimeStepDays');
+    Pair.Free;
+    Pair := Settings.RemovePair('TimeStepUnit');
+    Pair.Free;
     Settings.AddPair('TimeStepDays', TJSONNumber.Create(ATimeStepDays));
     Settings.AddPair('TimeStepUnit', UnitText);
-    Pair := Root.RemovePair('SimulationSettings');
+    TFile.WriteAllText(SettingsFileName, Root.Format(2), TEncoding.UTF8);
+  finally
+    Root.Free;
+  end;
+end;
+
+procedure LoadEncounterSettings(out AInfluenceThreshold,
+  APredictionHorizonDays: Double);
+var
+  RootValue, SettingsValue, Value: TJSONValue;
+  Root, Settings: TJSONObject;
+  FS: TFormatSettings;
+begin
+  AInfluenceThreshold := 0.01;
+  APredictionHorizonDays := 0.0;
+  if not TFile.Exists(SettingsFileName) then
+    Exit;
+  RootValue := TJSONObject.ParseJSONValue(
+    TFile.ReadAllText(SettingsFileName, TEncoding.UTF8));
+  try
+    if not (RootValue is TJSONObject) then
+      Exit;
+    Root := TJSONObject(RootValue);
+    SettingsValue := Root.GetValue('SimulationSettings');
+    if not (SettingsValue is TJSONObject) then
+      Exit;
+    Settings := TJSONObject(SettingsValue);
+    FS := TFormatSettings.Invariant;
+    Value := Settings.GetValue('EncounterInfluenceThreshold');
+    if Assigned(Value) and not TryStrToFloat(Value.Value,
+      AInfluenceThreshold, FS) then
+      AInfluenceThreshold := 0.01;
+    Value := Settings.GetValue('EncounterPredictionHorizonDays');
+    if Assigned(Value) and not TryStrToFloat(Value.Value,
+      APredictionHorizonDays, FS) then
+      APredictionHorizonDays := 0.0;
+    if IsNan(AInfluenceThreshold) or IsInfinite(AInfluenceThreshold) or
+       (AInfluenceThreshold <= 0.0) or (AInfluenceThreshold >= 1.0) then
+      AInfluenceThreshold := 0.01;
+    if IsNan(APredictionHorizonDays) or IsInfinite(APredictionHorizonDays) or
+       (APredictionHorizonDays < 0.0) then
+      APredictionHorizonDays := 0.0;
+  finally
+    RootValue.Free;
+  end;
+end;
+
+procedure SaveEncounterSettings(const AInfluenceThreshold,
+  APredictionHorizonDays: Double);
+var
+  RootValue, SettingsValue: TJSONValue;
+  Root, Settings: TJSONObject;
+  Pair: TJSONPair;
+begin
+  Root := nil;
+  if TFile.Exists(SettingsFileName) then
+  begin
+    RootValue := TJSONObject.ParseJSONValue(
+      TFile.ReadAllText(SettingsFileName, TEncoding.UTF8));
+    if RootValue is TJSONObject then
+      Root := TJSONObject(RootValue)
+    else
+      RootValue.Free;
+  end;
+  if not Assigned(Root) then
+    Root := TJSONObject.Create;
+  try
+    SettingsValue := Root.GetValue('SimulationSettings');
+    if SettingsValue is TJSONObject then
+      Settings := TJSONObject(SettingsValue)
+    else
+    begin
+      Settings := TJSONObject.Create;
+      Pair := Root.RemovePair('SimulationSettings');
+      Pair.Free;
+      Root.AddPair('SimulationSettings', Settings);
+    end;
+    Pair := Settings.RemovePair('EncounterInfluenceThreshold');
     Pair.Free;
-    Root.AddPair('SimulationSettings', Settings);
+    Pair := Settings.RemovePair('EncounterPredictionHorizonDays');
+    Pair.Free;
+    Settings.AddPair('EncounterInfluenceThreshold',
+      TJSONNumber.Create(AInfluenceThreshold));
+    Settings.AddPair('EncounterPredictionHorizonDays',
+      TJSONNumber.Create(APredictionHorizonDays));
     TFile.WriteAllText(SettingsFileName, Root.Format(2), TEncoding.UTF8);
   finally
     Root.Free;
@@ -227,16 +328,20 @@ begin
 end;
 
 function ExecuteTrajectorySettings(var AHistoryDays, ADistanceAU,
-  ATimeStepDays: Double; var ATimeStepUnit: TTimeStepDisplayUnit): Boolean;
+  ATimeStepDays, AInfluenceThreshold, APredictionHorizonDays: Double;
+  var ATimeStepUnit: TTimeStepDisplayUnit): Boolean;
 var
   Dialog: TForm;
-  TimeStepLabel, HistoryLabel, DistanceLabel: TLabel;
-  TimeStepEdit, HistoryEdit, DistanceEdit: TEdit;
+  TimeStepLabel, HistoryLabel, DistanceLabel, InfluenceLabel,
+    HorizonLabel: TLabel;
+  TimeStepEdit, HistoryEdit, DistanceEdit, InfluenceEdit,
+    HorizonEdit: TEdit;
   TimeStepUnitCombo: TComboBox;
   UnitChangeHandler: TTimeStepUnitChangeHandler;
   OKButton, CancelButton: TButton;
   FS: TFormatSettings;
-  NewTimeStepValue, NewTimeStepDays, NewHistoryDays, NewDistanceAU: Double;
+  NewTimeStepValue, NewTimeStepDays, NewHistoryDays, NewDistanceAU,
+    NewInfluenceThreshold: Double;
 begin
   Result := False;
   FS := TFormatSettings.Invariant;
@@ -245,8 +350,8 @@ begin
     Dialog.Caption := 'Simulation settings';
     Dialog.Position := poScreenCenter;
     Dialog.BorderStyle := bsDialog;
-    Dialog.ClientWidth := 450;
-    Dialog.ClientHeight := 198;
+    Dialog.ClientWidth := 470;
+    Dialog.ClientHeight := 278;
     Dialog.Font.Name := 'Segoe UI';
     Dialog.Font.Size := 9;
 
@@ -296,16 +401,37 @@ begin
     DistanceEdit.SetBounds(214, 90, 220, 26);
     DistanceEdit.Text := FloatToStr(ADistanceAU, FS);
 
+    InfluenceLabel := TLabel.Create(Dialog);
+    InfluenceLabel.Parent := Dialog;
+    InfluenceLabel.SetBounds(16, 130, 190, 22);
+    InfluenceLabel.Caption := 'Influence threshold (0..1):';
+
+    InfluenceEdit := TEdit.Create(Dialog);
+    InfluenceEdit.Parent := Dialog;
+    InfluenceEdit.SetBounds(214, 126, 220, 26);
+    InfluenceEdit.Text := FloatToStr(AInfluenceThreshold, FS);
+
+    HorizonLabel := TLabel.Create(Dialog);
+    HorizonLabel.Parent := Dialog;
+    HorizonLabel.SetBounds(16, 166, 190, 22);
+    HorizonLabel.Caption := 'Prediction horizon (days):';
+
+    HorizonEdit := TEdit.Create(Dialog);
+    HorizonEdit.Parent := Dialog;
+    HorizonEdit.SetBounds(214, 162, 220, 26);
+    HorizonEdit.Text := FloatToStr(APredictionHorizonDays, FS);
+    HorizonEdit.Enabled := False;
+
     OKButton := TButton.Create(Dialog);
     OKButton.Parent := Dialog;
-    OKButton.SetBounds(256, 150, 84, 30);
+    OKButton.SetBounds(276, 226, 72, 30);
     OKButton.Caption := 'OK';
     OKButton.ModalResult := mrOk;
     OKButton.Default := True;
 
     CancelButton := TButton.Create(Dialog);
     CancelButton.Parent := Dialog;
-    CancelButton.SetBounds(350, 150, 84, 30);
+    CancelButton.SetBounds(356, 226, 78, 30);
     CancelButton.Caption := 'Cancel';
     CancelButton.ModalResult := mrCancel;
     CancelButton.Cancel := True;
@@ -347,6 +473,19 @@ begin
         mtError, [mbOK], 0);
       Exit;
     end;
+
+    if not TryStrToFloat(Trim(InfluenceEdit.Text),
+      NewInfluenceThreshold, FS) or IsNan(NewInfluenceThreshold) or
+      IsInfinite(NewInfluenceThreshold) or (NewInfluenceThreshold <= 0.0) or
+      (NewInfluenceThreshold >= 1.0) then
+    begin
+      MessageDlg('Influence threshold must be greater than 0 and less than 1.',
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+    AInfluenceThreshold := NewInfluenceThreshold;
+    // The prediction horizon is intentionally disabled until prediction
+    // is implemented; retain the persisted value without editing it.
 
     ATimeStepDays := NewTimeStepDays;
     if TimeStepUnitCombo.ItemIndex = 1 then

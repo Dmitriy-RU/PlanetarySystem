@@ -42,6 +42,8 @@ type
     FRunEndTimeDays: Double;
     FRunTimeStepDays: Double;
     FTimeStepDisplayUnit: TTimeStepDisplayUnit;
+    FEncounterInfluenceThreshold: Double;
+    FEncounterPredictionHorizonDays: Double;
     FToolbar: TPanel;
     FStartButton: TButton;
     FPauseButton: TButton;
@@ -273,6 +275,7 @@ procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
   TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
+  EncounterInfluenceThreshold, EncounterPredictionHorizonDays: Double;
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
@@ -498,10 +501,17 @@ begin
 
   FRunEndTimeDays := 365.25 * 100000.0;
   LoadTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
+  LoadEncounterSettings(EncounterInfluenceThreshold,
+    EncounterPredictionHorizonDays);
+  FEncounterInfluenceThreshold := EncounterInfluenceThreshold;
+  FEncounterPredictionHorizonDays := EncounterPredictionHorizonDays;
   LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU);
   InitialState := CreateInitialSystem;
   try
     FEngine := TSimulationEngine.Create(InitialState);
+    FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+    FEngine.EncounterPredictionHorizonDays :=
+      FEncounterPredictionHorizonDays;
     FEngine.TrajectoryHistoryDays := TrajectoryHistoryDays;
     FEngine.TrajectoryDistanceAU := TrajectoryDistanceAU;
     FEngine.PauseOnGravitationalEncounter :=
@@ -655,6 +665,9 @@ begin
       NewEngine := TSimulationEngine.Create(Checkpoint.State);
       try
         NewEngine.RestoreCheckpoint(Checkpoint);
+        NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+        NewEngine.EncounterPredictionHorizonDays :=
+          FEncounterPredictionHorizonDays;
         NewEngine.PauseOnGravitationalEncounter :=
           FPauseOnEncounterCheckBox.Checked;
         NewEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
@@ -720,20 +733,29 @@ end;
 procedure TForm1.SettingsButtonClick(Sender: TObject);
 var
   HistoryDays, DistanceAU, TimeStepDays: Double;
+  InfluenceThreshold, PredictionHorizonDays: Double;
 begin
   if not Assigned(FEngine) then
     Exit;
   HistoryDays := FEngine.TrajectoryHistoryDays;
   DistanceAU := FEngine.TrajectoryDistanceAU;
   TimeStepDays := FRunTimeStepDays;
+  InfluenceThreshold := FEncounterInfluenceThreshold;
+  PredictionHorizonDays := FEncounterPredictionHorizonDays;
   if not ExecuteTrajectorySettings(HistoryDays, DistanceAU, TimeStepDays,
-    FTimeStepDisplayUnit) then
+    InfluenceThreshold, PredictionHorizonDays, FTimeStepDisplayUnit) then
     Exit;
   FRunTimeStepDays := TimeStepDays;
+  FEncounterInfluenceThreshold := InfluenceThreshold;
+  FEncounterPredictionHorizonDays := PredictionHorizonDays;
+  FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+  FEngine.EncounterPredictionHorizonDays := FEncounterPredictionHorizonDays;
   FEngine.TrajectoryHistoryDays := HistoryDays;
   FEngine.TrajectoryDistanceAU := DistanceAU;
   SaveTrajectorySettings(HistoryDays, DistanceAU);
   SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
+  SaveEncounterSettings(FEncounterInfluenceThreshold,
+    FEncounterPredictionHorizonDays);
 end;
 
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
