@@ -69,6 +69,8 @@ type
     function GetCompletedSteps: UInt64;
     function GetErrorMessage: string;
     function GetTargetSimulationDaysPerSecond: Double;
+    function GetTrajectoryHistoryDays: Double;
+    function GetTrajectoryDistanceAU: Double;
     procedure SetTargetSimulationDaysPerSecond(const AValue: Double);
     procedure WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double;
       var ANextDeadlineTicks: Int64; var APreviousRate: Double);
@@ -100,9 +102,9 @@ type
     property TargetSimulationDaysPerSecond: Double read GetTargetSimulationDaysPerSecond
       write SetTargetSimulationDaysPerSecond;
     property EventCount: Integer read GetEventCount;
-    property TrajectoryHistoryDays: Double read FTrajectoryHistoryDays
+    property TrajectoryHistoryDays: Double read GetTrajectoryHistoryDays
       write SetTrajectoryHistoryDays;
-    property TrajectoryDistanceAU: Double read FTrajectoryDistanceAU
+    property TrajectoryDistanceAU: Double read GetTrajectoryDistanceAU
       write SetTrajectoryDistanceAU;
     property PauseOnGravitationalEncounter: Boolean
       write SetPauseOnGravitationalEncounter;
@@ -346,6 +348,26 @@ begin
   FLock.Acquire;
   try
     Result := FTargetSimulationDaysPerSecond;
+  finally
+    FLock.Release;
+  end;
+end;
+
+function TSimulationEngine.GetTrajectoryHistoryDays: Double;
+begin
+  FLock.Acquire;
+  try
+    Result := FTrajectoryHistoryDays;
+  finally
+    FLock.Release;
+  end;
+end;
+
+function TSimulationEngine.GetTrajectoryDistanceAU: Double;
+begin
+  FLock.Acquire;
+  try
+    Result := FTrajectoryDistanceAU;
   finally
     FLock.Release;
   end;
