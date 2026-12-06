@@ -118,8 +118,7 @@ type
       Shift: TShiftState; X, Y: Integer);
     procedure ObjectTreePopupPopup(Sender: TObject);
     procedure ObjectTreeShowHideClick(Sender: TObject);
-    procedure ViewMouseDown(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Integer);
+    procedure ViewContextMenuRequested(Sender: TObject; X, Y: Integer);
     procedure WorkspacePopupPopup(Sender: TObject);
     procedure WorkspaceShowHideClick(Sender: TObject);
     procedure WorkspaceResetViewClick(Sender: TObject);
@@ -478,7 +477,7 @@ begin
   FView.Parent := FMainContentPanel;
   FView.Align := alClient;
   FView.OnBodySelected := ViewBodySelected;
-  FView.OnMouseDown := ViewMouseDown;
+  FView.OnWorkspaceContextMenu := ViewContextMenuRequested;
 
   FWorkspacePopup := TPopupMenu.Create(Self);
   FWorkspacePopup.OnPopup := WorkspacePopupPopup;
@@ -725,8 +724,7 @@ begin
     not FView.IsBodyVisible(FPopupBodyIndex));
 end;
 
-procedure TForm1.ViewMouseDown(Sender: TObject; Button: TMouseButton;
-  Shift: TShiftState; X, Y: Integer);
+procedure TForm1.ViewContextMenuRequested(Sender: TObject; X, Y: Integer);
 var
   BodyIndex: Integer;
   ScreenPoint: TPoint;
