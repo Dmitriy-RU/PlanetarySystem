@@ -13,6 +13,7 @@ uses
   System.Classes,
   System.IOUtils,
   System.JSON,
+  System.Math,
   Vcl.Forms,
   Vcl.StdCtrls,
   Vcl.Controls,
@@ -51,9 +52,11 @@ begin
     Value := Settings.GetValue('DistanceAU');
     if Assigned(Value) then
       TryStrToFloat(Value.Value, ADistanceAU, FS);
-    if (AHistoryDays < 1.0) or (AHistoryDays > 10000000.0) then
+    if IsNan(AHistoryDays) or IsInfinite(AHistoryDays) or
+       (AHistoryDays < 1.0) or (AHistoryDays > 10000000.0) then
       AHistoryDays := 1000.0;
-    if (ADistanceAU <= 0.0) or (ADistanceAU > 1000.0) then
+    if IsNan(ADistanceAU) or IsInfinite(ADistanceAU) or
+       (ADistanceAU <= 0.0) or (ADistanceAU > 1000.0) then
       ADistanceAU := 0.001;
   finally
     RootValue.Free;
