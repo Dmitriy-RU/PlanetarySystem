@@ -337,8 +337,8 @@ begin
   FStatusLabel := TLabel.Create(Self);
   FStatusLabel.Parent := FToolbar;
   FStatusLabel.AutoSize := False;
-  FStatusLabel.SetBounds(862, 8, 300, 30);
-  FStatusLabel.Anchors := [akTop, akRight];
+  FStatusLabel.SetBounds(620, 44, 540, 24);
+  FStatusLabel.Anchors := [akTop, akLeft];
   FStatusLabel.Layout := tlCenter;
   FStatusLabel.Alignment := taRightJustify;
   FStatusLabel.Margins.Right := 12;
