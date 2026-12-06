@@ -51,6 +51,12 @@ type
     FWorkspaceSplitter: TSplitter;
     FObjectTree: TTreeView;
     FObjectTreePopup: TPopupMenu;
+    FWorkspacePopup: TPopupMenu;
+    FWorkspacePropertiesMenuItem: TMenuItem;
+    FWorkspaceVisibilityMenuItem: TMenuItem;
+    FWorkspaceDeleteMenuItem: TMenuItem;
+    FWorkspaceResetViewMenuItem: TMenuItem;
+    FWorkspacePopupBodyIndex: Integer;
     FPropertiesMenuItem: TMenuItem;
     FVisibilityMenuItem: TMenuItem;
     FDeleteMenuItem: TMenuItem;
@@ -112,6 +118,11 @@ type
       Shift: TShiftState; X, Y: Integer);
     procedure ObjectTreePopupPopup(Sender: TObject);
     procedure ObjectTreeShowHideClick(Sender: TObject);
+    procedure ViewMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure WorkspacePopupPopup(Sender: TObject);
+    procedure WorkspaceShowHideClick(Sender: TObject);
+    procedure WorkspaceResetViewClick(Sender: TObject);
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -467,6 +478,28 @@ begin
   FView.Parent := FMainContentPanel;
   FView.Align := alClient;
   FView.OnBodySelected := ViewBodySelected;
+  FView.OnMouseDown := ViewMouseDown;
+
+  FWorkspacePopup := TPopupMenu.Create(Self);
+  FWorkspacePopup.OnPopup := WorkspacePopupPopup;
+  FWorkspacePropertiesMenuItem := TMenuItem.Create(FWorkspacePopup);
+  FWorkspacePropertiesMenuItem.Caption := 'Properties...';
+  FWorkspacePropertiesMenuItem.Enabled := False;
+  FWorkspacePopup.Items.Add(FWorkspacePropertiesMenuItem);
+  FWorkspaceVisibilityMenuItem := TMenuItem.Create(FWorkspacePopup);
+  FWorkspaceVisibilityMenuItem.Caption := 'Hide';
+  FWorkspaceVisibilityMenuItem.OnClick := WorkspaceShowHideClick;
+  FWorkspacePopup.Items.Add(FWorkspaceVisibilityMenuItem);
+  FWorkspaceDeleteMenuItem := TMenuItem.Create(FWorkspacePopup);
+  FWorkspaceDeleteMenuItem.Caption := 'Delete';
+  FWorkspaceDeleteMenuItem.Enabled := False;
+  FWorkspacePopup.Items.Add(FWorkspaceDeleteMenuItem);
+  FWorkspacePopup.Items.Add(NewLine);
+  FWorkspaceResetViewMenuItem := TMenuItem.Create(FWorkspacePopup);
+  FWorkspaceResetViewMenuItem.Caption := 'Reset view';
+  FWorkspaceResetViewMenuItem.OnClick := WorkspaceResetViewClick;
+  FWorkspacePopup.Items.Add(FWorkspaceResetViewMenuItem);
+  FWorkspacePopupBodyIndex := -1;
 
   FDiagnosticsLabel := TLabel.Create(Self);
   FDiagnosticsLabel.Parent := FDiagnosticsWindow;
@@ -690,6 +723,55 @@ begin
     Exit;
   FView.SetBodyVisible(FPopupBodyIndex,
     not FView.IsBodyVisible(FPopupBodyIndex));
+end;
+
+procedure TForm1.ViewMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  BodyIndex: Integer;
+  ScreenPoint: TPoint;
+begin
+  if Button <> mbRight then
+    Exit;
+
+  BodyIndex := FView.BodyIndexAt(X, Y);
+  FWorkspacePopupBodyIndex := BodyIndex;
+  if BodyIndex >= 0 then
+  begin
+    FView.SelectBodyByIndex(BodyIndex);
+    ViewBodySelected(FView, BodyIndex);
+  end;
+
+  ScreenPoint := FView.ClientToScreen(Point(X, Y));
+  FWorkspacePopup.Popup(ScreenPoint.X, ScreenPoint.Y);
+end;
+
+procedure TForm1.WorkspacePopupPopup(Sender: TObject);
+begin
+  FWorkspacePropertiesMenuItem.Enabled := False;
+  FWorkspaceDeleteMenuItem.Enabled := False;
+  FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
+  if FWorkspacePopupBodyIndex >= 0 then
+  begin
+    if FView.IsBodyVisible(FWorkspacePopupBodyIndex) then
+      FWorkspaceVisibilityMenuItem.Caption := 'Hide'
+    else
+      FWorkspaceVisibilityMenuItem.Caption := 'Show';
+  end;
+  FWorkspaceResetViewMenuItem.Enabled := True;
+end;
+
+procedure TForm1.WorkspaceShowHideClick(Sender: TObject);
+begin
+  if FWorkspacePopupBodyIndex < 0 then
+    Exit;
+  FView.SetBodyVisible(FWorkspacePopupBodyIndex,
+    not FView.IsBodyVisible(FWorkspacePopupBodyIndex));
+end;
+
+procedure TForm1.WorkspaceResetViewClick(Sender: TObject);
+begin
+  FView.ResetCamera;
 end;
 
 procedure TForm1.ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
