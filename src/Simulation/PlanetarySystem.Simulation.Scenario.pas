@@ -413,14 +413,17 @@ begin
     end;
 
     Orbit := Body.Orbit;
-    if not IsFiniteValue(Orbit.Eccentricity) or
+    if not (Orbit.Mode in [somKeplerianElements, somInitialVelocity]) or
+       not (Orbit.SizeMode in [osmSemiMajorAxis, osmPeriod, osmPeriapsis,
+         osmApoapsis, osmPeriapsisAndApoapsis]) or
+       not IsFiniteValue(Orbit.Eccentricity) or
        (Orbit.Eccentricity < 0.0) or
        not IsFiniteValue(Orbit.InclinationRad) or
        (Orbit.InclinationRad < 0.0) or (Orbit.InclinationRad > Pi) or
        not IsFiniteValue(Orbit.ArgumentPeriapsisRad) or
        not IsFiniteValue(Orbit.TrueAnomalyRad) then
     begin
-      AError := 'Orbital angles or eccentricity are invalid.';
+      AError := 'Orbital mode, angles, or eccentricity are invalid.';
       Exit;
     end;
 
@@ -429,9 +432,14 @@ begin
         case Orbit.SizeMode of
           osmSemiMajorAxis:
             if not IsFiniteValue(Orbit.SemiMajorAxisAU) or
-               (Abs(Orbit.SemiMajorAxisAU) <= 0.0) then
+               (Orbit.SemiMajorAxisAU = 0.0) or
+               ((Orbit.Eccentricity < 1.0) and
+                (Orbit.SemiMajorAxisAU <= 0.0)) or
+               ((Orbit.Eccentricity > 1.0) and
+                (Orbit.SemiMajorAxisAU >= 0.0)) or
+               (Orbit.Eccentricity = 1.0) then
             begin
-              AError := 'Semi-major axis must be finite and non-zero.';
+              AError := 'Semi-major axis sign must match an elliptic or hyperbolic orbit.';
               Exit;
             end;
           osmPeriod:
