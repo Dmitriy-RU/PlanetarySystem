@@ -747,6 +747,7 @@ begin
     Exit;
   FRunTimeStepDays := TimeStepDays;
   FEncounterInfluenceThreshold := InfluenceThreshold;
+  FEncounterPredictionHorizonDays := PredictionHorizonDays;
   FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
   FEngine.EncounterPredictionHorizonDays := FEncounterPredictionHorizonDays;
   FEngine.TrajectoryHistoryDays := HistoryDays;
