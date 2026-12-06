@@ -50,6 +50,9 @@ type
     FOrbitLabel: TLabel;
     FEventPanel: TPanel;
     FEventHeader: TPanel;
+    FEventOptionsPanel: TPanel;
+    FPauseOnEncounterCheckBox: TCheckBox;
+    FPauseOnEscapeCheckBox: TCheckBox;
     FEventList: TListView;
     FEventDetails: TMemo;
     FEventFilter: TComboBox;
@@ -86,6 +89,7 @@ type
     procedure UpdateAdaptivePlaybackRate(const AState: TSystemState);
     procedure RefreshTimerTick(Sender: TObject);
     procedure EventFilterChange(Sender: TObject);
+    procedure EventPauseOptionsChange(Sender: TObject);
     procedure EventListSelectItem(Sender: TObject; Item: TListItem;
       Selected: Boolean);
     procedure RefreshEventJournal;
@@ -409,6 +413,24 @@ begin
   FEventHeader.Height := 34;
   FEventHeader.BevelOuter := bvNone;
 
+  FEventOptionsPanel := TPanel.Create(Self);
+  FEventOptionsPanel.Parent := FEventPanel;
+  FEventOptionsPanel.Align := alTop;
+  FEventOptionsPanel.Height := 30;
+  FEventOptionsPanel.BevelOuter := bvNone;
+
+  FPauseOnEncounterCheckBox := TCheckBox.Create(Self);
+  FPauseOnEncounterCheckBox.Parent := FEventOptionsPanel;
+  FPauseOnEncounterCheckBox.SetBounds(8, 4, 250, 22);
+  FPauseOnEncounterCheckBox.Caption := 'Pause on gravitational encounter';
+  FPauseOnEncounterCheckBox.OnClick := EventPauseOptionsChange;
+
+  FPauseOnEscapeCheckBox := TCheckBox.Create(Self);
+  FPauseOnEscapeCheckBox.Parent := FEventOptionsPanel;
+  FPauseOnEscapeCheckBox.SetBounds(270, 4, 220, 22);
+  FPauseOnEscapeCheckBox.Caption := 'Pause on escape candidate';
+  FPauseOnEscapeCheckBox.OnClick := EventPauseOptionsChange;
+
   FEventCountLabel := TLabel.Create(Self);
   FEventCountLabel.Parent := FEventHeader;
   FEventCountLabel.Align := alLeft;
@@ -468,11 +490,14 @@ begin
   FView.Parent := Self;
   FView.Align := alClient;
 
-  FRunEndTimeDays := 365.25 * 1000.0;
-  FRunTimeStepDays := 0.5;
+  FRunEndTimeDays := 365.25 * 100000.0;
+  FRunTimeStepDays := 0.01;
   InitialState := CreateInitialSystem;
   try
     FEngine := TSimulationEngine.Create(InitialState);
+    FEngine.PauseOnGravitationalEncounter :=
+      FPauseOnEncounterCheckBox.Checked;
+    FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
     FView.UpdateState(InitialState);
     FDisplayedTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTimeDays := InitialState.TimeDays;
@@ -626,6 +651,9 @@ begin
       NewEngine := TSimulationEngine.Create(Checkpoint.State);
       try
         NewEngine.RestoreCheckpoint(Checkpoint);
+        NewEngine.PauseOnGravitationalEncounter :=
+          FPauseOnEncounterCheckBox.Checked;
+        NewEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
       except
         NewEngine.Free;
         raise;
@@ -972,6 +1000,15 @@ begin
 end;
 
 
+procedure TForm1.EventPauseOptionsChange(Sender: TObject);
+begin
+  if not Assigned(FEngine) then
+    Exit;
+  FEngine.PauseOnGravitationalEncounter :=
+    FPauseOnEncounterCheckBox.Checked;
+  FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
+end;
+
 procedure TForm1.EventFilterChange(Sender: TObject);
 begin
   FEventsDirty := True;
@@ -1170,6 +1207,10 @@ begin
 
   RefreshEventJournal;
   LStatus := FEngine.Status;
+  if LStatus = ssPaused then
+    FPauseButton.Caption := 'Resume'
+  else if LStatus = ssRunning then
+    FPauseButton.Caption := 'Pause';
   UpdateStatus;
 
   if LStatus in [ssCompleted, ssStopped, ssFailed] then

@@ -53,7 +53,12 @@ type
     FPreviousEncounters: TArray<TEncounter>;
     FEscapeReported: TArray<Boolean>;
     FTimePeriodRequested: Boolean;
-    procedure ProcessDynamicEvents(const AState: TSystemState);
+    FPauseOnGravitationalEncounter: Boolean;
+    FPauseOnEscapeCandidate: Boolean;
+    procedure ProcessDynamicEvents(const AState: TSystemState;
+      out AGravitationalEncounterAdded, AEscapeCandidateAdded: Boolean);
+    procedure SetPauseOnGravitationalEncounter(const AValue: Boolean);
+    procedure SetPauseOnEscapeCandidate(const AValue: Boolean);
     function GetEventCount: Integer;
     procedure ExecuteWorker;
     function GetStatus: TSimulationStatus;
@@ -87,6 +92,10 @@ type
     property TargetSimulationDaysPerSecond: Double read GetTargetSimulationDaysPerSecond
       write SetTargetSimulationDaysPerSecond;
     property EventCount: Integer read GetEventCount;
+    property PauseOnGravitationalEncounter: Boolean
+      write SetPauseOnGravitationalEncounter;
+    property PauseOnEscapeCandidate: Boolean
+      write SetPauseOnEscapeCandidate;
   end;
 
 implementation
@@ -312,6 +321,26 @@ begin
   end;
 end;
 
+procedure TSimulationEngine.SetPauseOnGravitationalEncounter(const AValue: Boolean);
+begin
+  FLock.Acquire;
+  try
+    FPauseOnGravitationalEncounter := AValue;
+  finally
+    FLock.Release;
+  end;
+end;
+
+procedure TSimulationEngine.SetPauseOnEscapeCandidate(const AValue: Boolean);
+begin
+  FLock.Acquire;
+  try
+    FPauseOnEscapeCandidate := AValue;
+  finally
+    FLock.Release;
+  end;
+end;
+
 procedure TSimulationEngine.SetTargetSimulationDaysPerSecond(const AValue: Double);
 begin
   if IsNan(AValue) or IsInfinite(AValue) or (AValue < 0.0) or
@@ -498,7 +527,8 @@ begin
   Result := FEventJournal.Count;
 end;
 
-procedure TSimulationEngine.ProcessDynamicEvents(const AState: TSystemState);
+procedure TSimulationEngine.ProcessDynamicEvents(const AState: TSystemState;
+  out AGravitationalEncounterAdded, AEscapeCandidateAdded: Boolean);
 var
   CentralIndex, I, J: Integer;
   Encounters: TArray<TEncounter>;
@@ -509,6 +539,8 @@ var
   SpecificEnergy, CentralMass, BodyMass: Double;
   IsNewEncounter: Boolean;
 begin
+  AGravitationalEncounterAdded := False;
+  AEscapeCandidateAdded := False;
   if AState.BodyCount < 2 then
   begin
     FPreviousEncounters := nil;
@@ -568,6 +600,7 @@ begin
       Event.RelativeSpeedAUPerDay := Sqrt(Sqr(VX) + Sqr(VY) + Sqr(VZ));
       Event.InfluenceFraction := CurrentEncounter.CurrentInfluenceFraction;
       FEventJournal.Add(Event);
+      AGravitationalEncounterAdded := True;
     end;
   end;
   FPreviousEncounters := Copy(Encounters, 0, Length(Encounters));
@@ -616,6 +649,7 @@ begin
       Event.RelativeSpeedAUPerDay := Sqrt(SpeedSquared);
       Event.SpecificOrbitalEnergyAU2PerDay2 := SpecificEnergy;
       FEventJournal.Add(Event);
+      AEscapeCandidateAdded := True;
       FEscapeReported[I] := True;
     end;
   end;
@@ -626,6 +660,7 @@ var
   WorkingState: TSystemState;
   StepDays, RemainingDays: Double;
   MustWait, MustStop: Boolean;
+  GravitationalEncounterAdded, EscapeCandidateAdded: Boolean;
   StepStartedAt: Int64;
   NextPacingDeadlineTicks: Int64;
   PreviousPacingRate: Double;
@@ -706,7 +741,14 @@ begin
         Break;
       end;
 
-      ProcessDynamicEvents(WorkingState);
+      ProcessDynamicEvents(WorkingState, GravitationalEncounterAdded,
+        EscapeCandidateAdded);
+      if (GravitationalEncounterAdded and FPauseOnGravitationalEncounter) or
+         (EscapeCandidateAdded and FPauseOnEscapeCandidate) then
+      begin
+        FPaused := True;
+        FStatus := ssPaused;
+      end;
       FState.Free;
       FState := WorkingState;
       WorkingState := nil;
