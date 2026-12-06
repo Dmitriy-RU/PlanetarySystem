@@ -54,6 +54,7 @@ type
     procedure SelectBodyByIndex(const ABodyIndex: Integer);
     procedure SetBodyVisible(const ABodyIndex: Integer; const AVisible: Boolean);
     function IsBodyVisible(const ABodyIndex: Integer): Boolean;
+    function BodyIndexAt(const X, Y: Integer): Integer;
     property OnBodySelected: TBodySelectedEvent read FOnBodySelected write FOnBodySelected;
   end;
 
@@ -125,6 +126,27 @@ function TSystemView.IsBodyVisible(const ABodyIndex: Integer): Boolean;
 begin
   Result := (ABodyIndex >= 0) and
     (ABodyIndex < Length(FBodyVisible)) and FBodyVisible[ABodyIndex];
+end;
+
+function TSystemView.BodyIndexAt(const X, Y: Integer): Integer;
+var
+  I, DistanceSquared, BestDistanceSquared: Integer;
+  BodyPoint: TPoint;
+begin
+  Result := -1;
+  BestDistanceSquared := Sqr(12);
+  for I := 0 to High(FBodyInfo) do
+  begin
+    if not IsBodyVisible(I) then
+      Continue;
+    BodyPoint := WorldToScreen(FPositionX[I], FPositionY[I]);
+    DistanceSquared := Sqr(BodyPoint.X - X) + Sqr(BodyPoint.Y - Y);
+    if DistanceSquared <= BestDistanceSquared then
+    begin
+      BestDistanceSquared := DistanceSquared;
+      Result := I;
+    end;
+  end;
 end;
 
 procedure TSystemView.UpdateState(const AState: TSystemState;
