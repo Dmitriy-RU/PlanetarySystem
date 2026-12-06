@@ -62,15 +62,16 @@ begin
 
     Engine := TSimulationEngine.Create(InitialState);
     try
+      Engine.TargetSimulationDaysPerSecond := 300.0;
       Engine.Start(3.0);
-      WaitForCompletedSteps(Engine, 100);
+      WaitForCompletedSteps(Engine, 101);
       Engine.Stop;
       WaitForTerminalStatus(Engine);
 
       Check(Engine.Status = ssStopped,
         'Simulation must continue until explicitly stopped.');
       Steps := Engine.CompletedSteps;
-      Check(Steps >= 100, 'Simulation did not perform enough integration steps.');
+      Check(Steps >= 101, 'Simulation did not perform enough integration steps.');
 
       Snapshot := Engine.GetSnapshot;
       try
