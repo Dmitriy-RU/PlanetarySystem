@@ -198,7 +198,13 @@ begin
       end;
 
     if not LFound or (Length(FTrajectories[I].Points) = 0) then
-      Initialize(AState);
+    begin
+      SetLength(FTrajectories[I].Points, 1);
+      FTrajectories[I].Points[0].TimeDays := AState.TimeDays;
+      FTrajectories[I].Points[0].XAU := AState.PositionXAU[I];
+      FTrajectories[I].Points[0].YAU := AState.PositionYAU[I];
+      FTrajectories[I].Points[0].ZAU := AState.PositionZAU[I];
+    end;
   end;
 end;
 
