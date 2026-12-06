@@ -5,6 +5,7 @@ uses
   MainForm in 'MainForm.pas' {Form1},
   PlanetarySystem.Core.Types in 'Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in 'Core\PlanetarySystem.Core.State.pas',
+  PlanetarySystem.UI.TrajectorySettings in 'UI\PlanetarySystem.UI.TrajectorySettings.pas',
   PlanetarySystem.Physics.Events.Encounters in 'Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas',
   PlanetarySystem.Physics.Gravity.Direct in 'Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
   PlanetarySystem.Physics.Integrators.Leapfrog in 'Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
@@ -14,7 +15,8 @@ uses
   PlanetarySystem.Simulation.Engine in 'Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.Events in 'Simulation\PlanetarySystem.Simulation.Events.pas',
   PlanetarySystem.Simulation.Checkpoint in 'Simulation\PlanetarySystem.Simulation.Checkpoint.pas',
-  PlanetarySystem.Simulation.Persistence in 'Simulation\PlanetarySystem.Simulation.Persistence.pas';
+  PlanetarySystem.Simulation.Persistence in 'Simulation\PlanetarySystem.Simulation.Persistence.pas',
+  PlanetarySystem.Simulation.Trajectories in 'Simulation\PlanetarySystem.Simulation.Trajectories.pas';
 
 {$R *.res}
 
