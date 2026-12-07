@@ -520,6 +520,62 @@ begin
     SemiMajorAxisAU, Eccentricity, 'Apoapsis');
 end;
 
+procedure TestInitialVelocityOrbitParameters;
+const
+  InitialRadiusAU = 0.03;
+  InitialSpeedAUPerDay = 0.002;
+  DirectionAngleDeg = 30.0;
+  InclinationRad = 0.4;
+var
+  Scenario: TScenario;
+  State: TSystemState;
+  PlanetId, SatelliteId: TBodyId;
+  PlanetIndex, SatelliteIndex: Integer;
+  Orbit: TScenarioOrbitDefinition;
+  DX, DY, DZ, VX, VY, VZ: Double;
+begin
+  Scenario := CreateSatelliteScenario(PlanetId, SatelliteId);
+  try
+    Orbit := Scenario.FindBody(SatelliteId).Orbit;
+    Orbit.Mode := somInitialVelocity;
+    Orbit.InitialRadiusAU := InitialRadiusAU;
+    Orbit.InitialSpeedAUPerDay := InitialSpeedAUPerDay;
+    Orbit.DirectionAngleDeg := DirectionAngleDeg;
+    Orbit.InclinationRad := InclinationRad;
+    Orbit.Prograde := False;
+    Scenario.FindBody(SatelliteId).Orbit := Orbit;
+
+    State := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      PlanetIndex := FindBodyIndex(State, PlanetId);
+      SatelliteIndex := FindBodyIndex(State, SatelliteId);
+      DX := State.PositionXAU[SatelliteIndex] -
+        State.PositionXAU[PlanetIndex];
+      DY := State.PositionYAU[SatelliteIndex] -
+        State.PositionYAU[PlanetIndex];
+      DZ := State.PositionZAU[SatelliteIndex] -
+        State.PositionZAU[PlanetIndex];
+      GetRelativeVelocity(State, PlanetIndex, SatelliteIndex, VX, VY, VZ);
+
+      CheckNear(Sqrt(Sqr(DX) + Sqr(DY) + Sqr(DZ)),
+        InitialRadiusAU, 1.0E-12,
+        'Initial-velocity mode produced an incorrect initial radius.');
+      CheckNear(VX, InitialSpeedAUPerDay * Cos(DegToRad(DirectionAngleDeg)),
+        1.0E-12, 'Initial-velocity radial component is incorrect.');
+      CheckNear(VY, -InitialSpeedAUPerDay *
+        Sin(DegToRad(DirectionAngleDeg)) * Cos(InclinationRad),
+        1.0E-12, 'Retrograde tangential Y component is incorrect.');
+      CheckNear(VZ, -InitialSpeedAUPerDay *
+        Sin(DegToRad(DirectionAngleDeg)) * Sin(InclinationRad),
+        1.0E-12, 'Retrograde tangential Z component is incorrect.');
+    finally
+      State.Free;
+    end;
+  finally
+    Scenario.Free;
+  end;
+end;
+
 procedure TestSatelliteParentMayAppearLaterInScenario;
 var
   Scenario, ReorderedScenario: TScenario;
@@ -642,6 +698,8 @@ begin
     TestArgumentPeriapsisAndInclinationTransform, Failures);
   RunInitialStateTest('Periapsis and apoapsis state',
     TestPeriapsisAndApoapsisState, Failures);
+  RunInitialStateTest('Initial-velocity orbit parameters',
+    TestInitialVelocityOrbitParameters, Failures);
   RunInitialStateTest('Satellite parent ordering',
     TestSatelliteParentMayAppearLaterInScenario, Failures);
   RunInitialStateTest('Generated state barycenter',
