@@ -193,7 +193,7 @@ begin
     Scenario.AddCentralStar('Validation star', 1.0, 0.01);
     Body := Scenario.AddBody('Validation asteroid', bkAsteroid,
       1.0E-12, 0.00000001);
-    Body.GroupId := High(UInt64);
+    Body.GroupId := TScenarioObjectId(High(UInt64));
     CheckInvalidScenario(Scenario, 'Unknown group reference');
   finally
     Scenario.Free;
