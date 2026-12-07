@@ -12,6 +12,12 @@ uses
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Scenario;
 
+type
+  TScenarioValidationTestProc = procedure;
+
+var
+  ScenarioValidationFailures: Integer;
+
 procedure TestScenarioJSONRoundTripPreservesAllData;
 var
   Scenario, Restored: TScenario;
@@ -248,12 +254,6 @@ begin
     Scenario.Free;
   end;
 end;
-
-type
-  TScenarioValidationTestProc = procedure;
-
-var
-  ScenarioValidationFailures: Integer;
 
 procedure RunValidationCase(const AName: string;
   ATest: TScenarioValidationTestProc);
