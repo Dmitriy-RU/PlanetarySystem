@@ -1020,26 +1020,6 @@ begin
     Exit;
   end;
 
-  // A two-body satellite orbit can still be unstable in the full
-  // star-planet-satellite system when it approaches the planet's Hill limit.
-  // Use the planet's osculating periapsis for a conservative Hill estimate.
-  if (ParentPeriapsisAU > 0.0) and
-     (ParentMassSolar > 0.0) and (CentralStarMassSolar > 0.0) then
-  begin
-    HillRadiusAU := ParentPeriapsisAU *
-      Power(ParentMassSolar / (3.0 * CentralStarMassSolar), 1.0 / 3.0);
-    SatelliteApoapsisAU := SemiMajorAxisAU * (1.0 + Eccentricity);
-    if not IsNan(HillRadiusAU) and not IsInfinite(HillRadiusAU) and
-       (HillRadiusAU > 0.0) and
-       (SatelliteApoapsisAU > 0.5 * HillRadiusAU) then
-      if MessageDlg(Format(
-        'The satellite apoapsis (%.6g AU) exceeds half the estimated Hill radius of the parent planet (%.6g AU). ' +
-        'The orbit may be unstable under the star''s perturbations. Create it anyway?',
-        [SatelliteApoapsisAU, HillRadiusAU]),
-        mtWarning, [mbYes, mbNo], 0) <> mrYes then
-        Exit;
-  end;
-
   Candidate := TScenario.FromJSON(FScenario.ToJSON);
   try
     Body := Candidate.AddBody(Trim(Values[0]), bkPlanet, MassSolar,
@@ -1212,6 +1192,26 @@ begin
     MessageDlg('The selected initial distance and eccentricity do not define a valid elliptic orbit.',
       mtError, [mbOK], 0);
     Exit;
+  end;
+
+  // A two-body satellite orbit can still be unstable in the full
+  // star-planet-satellite system when it approaches the planet's Hill limit.
+  // Use the planet's osculating periapsis for a conservative Hill estimate.
+  if (ParentPeriapsisAU > 0.0) and
+     (ParentMassSolar > 0.0) and (CentralStarMassSolar > 0.0) then
+  begin
+    HillRadiusAU := ParentPeriapsisAU *
+      Power(ParentMassSolar / (3.0 * CentralStarMassSolar), 1.0 / 3.0);
+    SatelliteApoapsisAU := SemiMajorAxisAU * (1.0 + Eccentricity);
+    if not IsNan(HillRadiusAU) and not IsInfinite(HillRadiusAU) and
+       (HillRadiusAU > 0.0) and
+       (SatelliteApoapsisAU > 0.5 * HillRadiusAU) then
+      if MessageDlg(Format(
+        'The satellite apoapsis (%.6g AU) exceeds half the estimated Hill radius of the parent planet (%.6g AU). ' +
+        'The orbit may be unstable under the star''s perturbations. Create it anyway?',
+        [SatelliteApoapsisAU, HillRadiusAU]),
+        mtWarning, [mbYes, mbNo], 0) <> mrYes then
+        Exit;
   end;
 
   Candidate := TScenario.FromJSON(FScenario.ToJSON);
