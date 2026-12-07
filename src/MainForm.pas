@@ -1029,7 +1029,8 @@ begin
     HillRadiusAU := ParentPeriapsisAU *
       Power(ParentMassSolar / (3.0 * CentralStarMassSolar), 1.0 / 3.0);
     SatelliteApoapsisAU := SemiMajorAxisAU * (1.0 + Eccentricity);
-    if IsFinite(HillRadiusAU) and (HillRadiusAU > 0.0) and
+    if not IsNan(HillRadiusAU) and not IsInfinite(HillRadiusAU) and
+       (HillRadiusAU > 0.0) and
        (SatelliteApoapsisAU > 0.5 * HillRadiusAU) then
       if MessageDlg(Format(
         'The satellite apoapsis (%.6g AU) exceeds half the estimated Hill radius of the parent planet (%.6g AU). ' +
