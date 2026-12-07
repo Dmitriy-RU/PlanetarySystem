@@ -18,6 +18,7 @@ uses
   PlanetarySystem.Physics.Orbits.ElementsTests in 'PlanetarySystem.Physics.Orbits.ElementsTests.pas',
   PlanetarySystem.Physics.ThreeBodyTests in 'PlanetarySystem.Physics.ThreeBodyTests.pas',
   PlanetarySystem.Simulation.EngineTests in 'PlanetarySystem.Simulation.EngineTests.pas',
+  PlanetarySystem.Simulation.InitialStateTests in 'PlanetarySystem.Simulation.InitialStateTests.pas',
   PlanetarySystem.Simulation.Checkpoint in '..\..\src\Simulation\PlanetarySystem.Simulation.Checkpoint.pas',
   PlanetarySystem.Simulation.Engine in '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.Events in '..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas',
@@ -245,6 +246,7 @@ begin
   RunTest('Orbital elements', RunOrbitalElementsTests);
   RunTest('Three-body dynamics', RunThreeBodyPerturbationTests);
   RunTest('Simulation engine', RunSimulationEngineTests);
+  RunTest('Scenario initial-state builder', RunInitialStateBuilderTests);
   RunTest('Encounter detection', RunEncounterDetectionTests);
 
   Writeln;
