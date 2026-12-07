@@ -59,6 +59,7 @@ type
     FWorkspaceVisibilityMenuItem: TMenuItem;
     FWorkspaceDeleteMenuItem: TMenuItem;
     FWorkspaceResetViewMenuItem: TMenuItem;
+    FWorkspaceCreateStarMenuItem: TMenuItem;
     FWorkspacePopupBodyIndex: Integer;
     FPropertiesMenuItem: TMenuItem;
     FVisibilityMenuItem: TMenuItem;
@@ -125,6 +126,8 @@ type
     procedure WorkspacePopupPopup(Sender: TObject);
     procedure WorkspaceShowHideClick(Sender: TObject);
     procedure WorkspaceResetViewClick(Sender: TObject);
+    procedure WorkspaceCreateCentralStarClick(Sender: TObject);
+    procedure RebuildEngineFromScenario;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -448,6 +451,10 @@ begin
   FWorkspaceDeleteMenuItem.Caption := 'Delete';
   FWorkspaceDeleteMenuItem.Enabled := False;
   FWorkspacePopup.Items.Add(FWorkspaceDeleteMenuItem);
+  FWorkspaceCreateStarMenuItem := TMenuItem.Create(FWorkspacePopup);
+  FWorkspaceCreateStarMenuItem.Caption := 'Create central star...';
+  FWorkspaceCreateStarMenuItem.OnClick := WorkspaceCreateCentralStarClick;
+  FWorkspacePopup.Items.Add(FWorkspaceCreateStarMenuItem);
   FWorkspacePopup.Items.Add(NewLine);
   FWorkspaceResetViewMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspaceResetViewMenuItem.Caption := 'Reset view';
@@ -685,7 +692,23 @@ begin
 end;
 
 procedure TForm1.WorkspacePopupPopup(Sender: TObject);
+var
+  Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
 begin
+  FWorkspaceCreateStarMenuItem.Enabled := False;
+  if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
+     Assigned(FEngine) and (FEngine.Status = ssIdle) and
+     (FScenario.CentralStarId = 0) then
+  begin
+    Snapshot := FEngine.GetSnapshot(Trajectories);
+    try
+      FWorkspaceCreateStarMenuItem.Enabled := Snapshot.BodyCount = 0;
+    finally
+      Snapshot.Free;
+    end;
+  end;
+
   FWorkspacePropertiesMenuItem.Enabled := False;
   FWorkspaceDeleteMenuItem.Enabled := False;
   FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
@@ -697,6 +720,102 @@ begin
       FWorkspaceVisibilityMenuItem.Caption := 'Show';
   end;
   FWorkspaceResetViewMenuItem.Enabled := True;
+end;
+
+procedure TForm1.RebuildEngineFromScenario;
+var
+  InitialState, Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
+  NewEngine: TSimulationEngine;
+begin
+  InitialState := TScenarioInitialStateBuilder.Build(FScenario);
+  try
+    NewEngine := TSimulationEngine.Create(InitialState);
+    try
+      NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+      NewEngine.EncounterPredictionHorizonDays :=
+        FEncounterPredictionHorizonDays;
+      NewEngine.TrajectoryHistoryDays := FEngine.TrajectoryHistoryDays;
+      NewEngine.TrajectoryDistanceAU := FEngine.TrajectoryDistanceAU;
+      NewEngine.AdaptiveTrajectoryRecording :=
+        FEngine.AdaptiveTrajectoryRecording;
+      NewEngine.PauseOnGravitationalEncounter :=
+        FPauseOnEncounterCheckBox.Checked;
+      NewEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
+      NewEngine.TargetSimulationDaysPerSecond :=
+        FTargetSimulationDaysPerSecond;
+    except
+      NewEngine.Free;
+      raise;
+    end;
+
+    FRefreshTimer.Enabled := False;
+    FreeAndNil(FEngine);
+    FEngine := NewEngine;
+
+    Snapshot := FEngine.GetSnapshot(Trajectories);
+    try
+      FView.UpdateState(Snapshot, Trajectories,
+        FEngine.TrajectoryHistoryDays);
+      FDisplayedTimeDays := Snapshot.TimeDays;
+      FLastSpeedSampleTimeDays := Snapshot.TimeDays;
+      FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
+      UpdateDiagnostics(Snapshot, True);
+      UpdateOrbitalElements(Snapshot);
+    finally
+      Snapshot.Free;
+    end;
+
+    PopulateObjectTree;
+    FStartButton.Enabled := FScenario.CentralStarId <> 0;
+    FPauseButton.Enabled := False;
+    FStopButton.Enabled := False;
+    FPauseButton.Caption := 'Pause';
+    FEventsDirty := True;
+    FLastEventSequence := 0;
+    RefreshEventJournal;
+    UpdateSpeedLabel;
+    UpdateStatus;
+  finally
+    InitialState.Free;
+  end;
+end;
+
+procedure TForm1.WorkspaceCreateCentralStarClick(Sender: TObject);
+var
+  Values: array[0..2] of string;
+  FormatSettings: TFormatSettings;
+  MassSolar, PhysicalRadiusAU: Double;
+begin
+  if not Assigned(FScenario) or not Assigned(FEngine) or
+     (FEngine.Status <> ssIdle) or (FScenario.CentralStarId <> 0) then
+    Exit;
+
+  Values[0] := 'Sun';
+  Values[1] := '1.0';
+  Values[2] := '0.00465047';
+  if not InputQuery('Create central star',
+    ['Name', 'Mass (solar masses)', 'Physical radius (AU)'], Values) then
+    Exit;
+
+  FormatSettings := TFormatSettings.Invariant;
+  if not TryStrToFloat(Trim(Values[1]), MassSolar, FormatSettings) or
+     not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FormatSettings) then
+  begin
+    MessageDlg('Mass and physical radius must be valid numbers. Use a dot as the decimal separator.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  try
+    FScenario.AddCentralStar(Trim(Values[0]), MassSolar, PhysicalRadiusAU);
+    RebuildEngineFromScenario;
+    SetStatusMessage('Central star created');
+  except
+    on E: Exception do
+      MessageDlg('The central star could not be created.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+  end;
 end;
 
 procedure TForm1.WorkspaceShowHideClick(Sender: TObject);
