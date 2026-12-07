@@ -15,6 +15,27 @@ uses
   PlanetarySystem.Physics.Diagnostics.System,
   PlanetarySystem.Physics.Orbits.Elements;
 
+type
+  TTestProc = procedure;
+
+procedure RunTest(const AName: string; ATest: TTestProc;
+  var APassed, AFailed: Integer);
+begin
+  Write('[RUN ] ', AName, ' ... ');
+  try
+    ATest;
+    Inc(APassed);
+    Writeln('PASS');
+  except
+    on E: Exception do
+    begin
+      Inc(AFailed);
+      Writeln('FAIL');
+      Writeln('       ', E.ClassName, ': ', E.Message);
+    end;
+  end;
+end;
+
 procedure CheckNear(const AActual, AExpected, ATolerance: Double;
   const AMessage: string);
 begin
@@ -155,7 +176,6 @@ begin
   end;
 end;
 
-
 function CreateStarPlanetSatelliteSystem(
   const ASatelliteDistanceAU: Double): TSystemState;
 const
@@ -280,10 +300,22 @@ begin
 end;
 
 procedure RunThreeBodyPerturbationTests;
+var
+  Passed, Failed: Integer;
 begin
-  TestMutualPerturbationsChangeOsculatingElements;
-  TestMoonLikeSatelliteRemainsBound;
-  TestSatelliteOutsideStableRegionEscapes;
+  Passed := 0;
+  Failed := 0;
+
+  RunTest('Mutual perturbations change orbital elements',
+    TestMutualPerturbationsChangeOsculatingElements, Passed, Failed);
+  RunTest('Moon-like satellite remains bound',
+    TestMoonLikeSatelliteRemainsBound, Passed, Failed);
+  RunTest('Satellite outside stable region escapes',
+    TestSatelliteOutsideStableRegionEscapes, Passed, Failed);
+
+  if Failed > 0 then
+    raise Exception.CreateFmt('%d of %d three-body tests failed.',
+      [Failed, Passed + Failed]);
 end;
 
 end.

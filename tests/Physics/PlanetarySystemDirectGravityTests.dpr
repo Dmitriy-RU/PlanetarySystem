@@ -25,6 +25,30 @@ uses
   PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas',
   PlanetarySystem.Simulation.Trajectories in '..\..\src\Simulation\PlanetarySystem.Simulation.Trajectories.pas';
 
+type
+  TTestProc = procedure;
+
+var
+  PassedCount: Integer = 0;
+  FailedCount: Integer = 0;
+
+procedure RunTest(const AName: string; ATest: TTestProc);
+begin
+  Write('[RUN ] ', AName, ' ... ');
+  try
+    ATest;
+    Inc(PassedCount);
+    Writeln('PASS');
+  except
+    on E: Exception do
+    begin
+      Inc(FailedCount);
+      Writeln('FAIL');
+      Writeln('       ', E.ClassName, ': ', E.Message);
+    end;
+  end;
+end;
+
 procedure CheckNear(const AActual, AExpected, ATolerance: Double;
   const AMessage: string);
 begin
@@ -206,46 +230,35 @@ begin
 end;
 
 begin
-  Writeln('=== Direct gravity ===');
-  TestTwoBodyAcceleration;
-  TestMomentumBalance;
-  TestSymmetricConfiguration;
-  TestSingleBodyAndReusableBuffer;
-  TestCoincidentBodiesRejected;
-  TestNegativeMassRejected;
-  Writeln('PASS: direct gravity');
+  Writeln('PlanetarySystem Direct Gravity Tests');
+  Writeln('====================================');
+  Writeln;
+
+  RunTest('Two-body acceleration', TestTwoBodyAcceleration);
+  RunTest('Momentum balance', TestMomentumBalance);
+  RunTest('Symmetric configuration', TestSymmetricConfiguration);
+  RunTest('Single body and reusable buffer', TestSingleBodyAndReusableBuffer);
+  RunTest('Coincident bodies rejected', TestCoincidentBodiesRejected);
+  RunTest('Negative mass rejected', TestNegativeMassRejected);
+  RunTest('Leapfrog integrator', RunLeapfrogTests);
+  RunTest('System diagnostics', RunSystemDiagnosticsTests);
+  RunTest('Orbital elements', RunOrbitalElementsTests);
+  RunTest('Three-body dynamics', RunThreeBodyPerturbationTests);
+  RunTest('Simulation engine', RunSimulationEngineTests);
+  RunTest('Encounter detection', RunEncounterDetectionTests);
 
   Writeln;
-  Writeln('=== Leapfrog integrator ===');
-  RunLeapfrogTests;
-  Writeln('PASS: Leapfrog integrator');
+  Writeln('====================================');
+  Writeln(Format('Results: %d passed, %d failed, %d total',
+    [PassedCount, FailedCount, PassedCount + FailedCount]));
 
-  Writeln;
-  Writeln('=== System diagnostics ===');
-  RunSystemDiagnosticsTests;
-  Writeln('PASS: system diagnostics');
+  if FailedCount = 0 then
+    Writeln('ALL TESTS PASSED')
+  else
+  begin
+    Writeln('TESTS FAILED');
+    ExitCode := 1;
+  end;
 
-  Writeln;
-  Writeln('=== Orbital elements ===');
-  RunOrbitalElementsTests;
-  Writeln('PASS: orbital elements');
-
-  Writeln;
-  Writeln('=== Three-body dynamics ===');
-  RunThreeBodyPerturbationTests;
-  Writeln('PASS: three-body dynamics');
-
-  Writeln;
-  Writeln('=== Simulation engine ===');
-  RunSimulationEngineTests;
-  Writeln('PASS: simulation engine');
-
-  Writeln;
-  Writeln('=== Encounter detection ===');
-  RunEncounterDetectionTests;
-  Writeln('PASS: encounter detection');
-
-  Writeln;
-  Writeln('PASS: all physics tests');
   Readln;
 end.
