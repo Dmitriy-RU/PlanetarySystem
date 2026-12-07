@@ -59,7 +59,7 @@ var
 begin
   Result := TScenario.Create;
   try
-    Star := Result.AddCentralStar('Test star', 1.0, 0.01);
+    Result.AddCentralStar('Test star', 1.0, 0.01);
     Planet := Result.AddBody('Test planet', bkPlanet, 1.0E-3, 1.0E-4);
     SetCircularOrbit(Planet, 1.0);
     Satellite := Result.AddSatellite(Planet.Id, 'Test satellite',
@@ -70,6 +70,125 @@ begin
   except
     Result.Free;
     raise;
+  end;
+end;
+
+function CreateMultiBodyScenario: TScenario;
+var
+  PlanetA, PlanetB, SatelliteA, SatelliteB: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
+begin
+  Result := TScenario.Create;
+  try
+    Result.AddCentralStar('Test star', 1.0, 0.01);
+
+    PlanetA := Result.AddBody('Planet A', bkPlanet, 1.0E-3, 1.0E-4);
+    SetCircularOrbit(PlanetA, 1.0);
+    Orbit := PlanetA.Orbit;
+    Orbit.InclinationRad := 0.2;
+    PlanetA.Orbit := Orbit;
+
+    SatelliteA := Result.AddSatellite(PlanetA.Id, 'Satellite A',
+      1.0E-6, 1.0E-5);
+    SetCircularOrbit(SatelliteA, 0.01);
+    Orbit := SatelliteA.Orbit;
+    Orbit.InclinationRad := 0.3;
+    SatelliteA.Orbit := Orbit;
+
+    PlanetB := Result.AddBody('Planet B', bkPlanet, 5.0E-4, 8.0E-5);
+    SetCircularOrbit(PlanetB, 1.7);
+    Orbit := PlanetB.Orbit;
+    Orbit.InclinationRad := 0.5;
+    Orbit.TrueAnomalyRad := 0.8;
+    PlanetB.Orbit := Orbit;
+
+    SatelliteB := Result.AddSatellite(PlanetB.Id, 'Satellite B',
+      2.0E-6, 8.0E-6);
+    SetCircularOrbit(SatelliteB, 0.02);
+    Orbit := SatelliteB.Orbit;
+    Orbit.InclinationRad := 0.7;
+    Orbit.ArgumentPeriapsisRad := 0.4;
+    SatelliteB.Orbit := Orbit;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TestGeneratedStateHasZeroBarycenter;
+var
+  Scenario: TScenario;
+  State: TSystemState;
+  TotalMass, CenterX, CenterY, CenterZ: Double;
+  I: Integer;
+begin
+  Scenario := CreateMultiBodyScenario;
+  try
+    State := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      TotalMass := 0.0;
+      CenterX := 0.0;
+      CenterY := 0.0;
+      CenterZ := 0.0;
+      for I := 0 to State.BodyCount - 1 do
+      begin
+        TotalMass := TotalMass + State.MassSolar[I];
+        CenterX := CenterX + State.MassSolar[I] * State.PositionXAU[I];
+        CenterY := CenterY + State.MassSolar[I] * State.PositionYAU[I];
+        CenterZ := CenterZ + State.MassSolar[I] * State.PositionZAU[I];
+      end;
+
+      CheckNear(CenterX / TotalMass, 0.0, 1.0E-14,
+        'Generated state X center of mass is not at the origin.');
+      CheckNear(CenterY / TotalMass, 0.0, 1.0E-14,
+        'Generated state Y center of mass is not at the origin.');
+      CheckNear(CenterZ / TotalMass, 0.0, 1.0E-14,
+        'Generated state Z center of mass is not at the origin.');
+    finally
+      State.Free;
+    end;
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestGeneratedStateHasZeroTotalMomentum;
+var
+  Scenario: TScenario;
+  State: TSystemState;
+  TotalMass, MomentumX, MomentumY, MomentumZ: Double;
+  I: Integer;
+begin
+  Scenario := CreateMultiBodyScenario;
+  try
+    State := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      TotalMass := 0.0;
+      MomentumX := 0.0;
+      MomentumY := 0.0;
+      MomentumZ := 0.0;
+      for I := 0 to State.BodyCount - 1 do
+      begin
+        TotalMass := TotalMass + State.MassSolar[I];
+        MomentumX := MomentumX +
+          State.MassSolar[I] * State.VelocityXAUPerDay[I];
+        MomentumY := MomentumY +
+          State.MassSolar[I] * State.VelocityYAUPerDay[I];
+        MomentumZ := MomentumZ +
+          State.MassSolar[I] * State.VelocityZAUPerDay[I];
+      end;
+
+      CheckNear(MomentumX / TotalMass, 0.0, 1.0E-14,
+        'Generated state X total momentum is not zero.');
+      CheckNear(MomentumY / TotalMass, 0.0, 1.0E-14,
+        'Generated state Y total momentum is not zero.');
+      CheckNear(MomentumZ / TotalMass, 0.0, 1.0E-14,
+        'Generated state Z total momentum is not zero.');
+    finally
+      State.Free;
+    end;
+  finally
+    Scenario.Free;
   end;
 end;
 
@@ -251,14 +370,13 @@ procedure TestSatelliteParentMayAppearLaterInScenario;
 var
   Scenario, ReorderedScenario: TScenario;
   OriginalState, ReorderedState: TSystemState;
-  PlanetId, SatelliteId: TBodyId;
   Root: TJSONObject;
   Bodies, ReorderedBodies: TJSONArray;
   Pair: TJSONPair;
   I, OriginalIndex, ReorderedIndex: Integer;
   BodyValue: TJSONValue;
 begin
-  Scenario := CreateSatelliteScenario(PlanetId, SatelliteId);
+  Scenario := CreateMultiBodyScenario;
   try
     OriginalState := TScenarioInitialStateBuilder.Build(Scenario);
     try
@@ -267,14 +385,13 @@ begin
         Bodies := Root.GetValue('Bodies') as TJSONArray;
         ReorderedBodies := TJSONArray.Create;
         try
-          // Put the satellite before its parent to exercise the builder's
-          // deferred-placement pass using a valid serialized scenario.
-          BodyValue := TJSONObject.ParseJSONValue(Bodies.Items[2].ToJSON);
-          ReorderedBodies.AddElement(BodyValue);
-          BodyValue := TJSONObject.ParseJSONValue(Bodies.Items[0].ToJSON);
-          ReorderedBodies.AddElement(BodyValue);
-          BodyValue := TJSONObject.ParseJSONValue(Bodies.Items[1].ToJSON);
-          ReorderedBodies.AddElement(BodyValue);
+          // Reverse the full body list: both satellites now precede their
+          // parent planets, and the central star is no longer the first item.
+          for I := Bodies.Count - 1 downto 0 do
+          begin
+            BodyValue := TJSONObject.ParseJSONValue(Bodies.Items[I].ToJSON);
+            ReorderedBodies.AddElement(BodyValue);
+          end;
 
           Pair := Root.RemovePair('Bodies');
           Pair.Free;
@@ -339,6 +456,8 @@ begin
   TestInclinedSatelliteVelocityComponents;
   TestSatelliteVelocityIsRelativeToMovingParent;
   TestSatelliteParentMayAppearLaterInScenario;
+  TestGeneratedStateHasZeroBarycenter;
+  TestGeneratedStateHasZeroTotalMomentum;
 end;
 
 end.
