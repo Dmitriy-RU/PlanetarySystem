@@ -141,6 +141,7 @@ type
     procedure CreatePlanetAt(const AWorldX, AWorldY: Double);
     procedure CreateSatelliteAt(const AWorldX, AWorldY: Double);
     procedure RebuildEngineFromScenario;
+    function ScenarioMatchesEngine: Boolean;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -693,9 +694,8 @@ begin
   FPopupBodyIndex := NativeInt(Node.Data) - 1;
   FCenterViewMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
-  FPropertiesMenuItem.Enabled := Assigned(FScenario) and
-    Assigned(FEngine) and (FEngine.Status = ssIdle) and
-    (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
+  FPropertiesMenuItem.Enabled := (FPopupBodyIndex >= 0) and
+    (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEngine;
   FDeleteMenuItem.Enabled := False;
   if Assigned(FScenario) and Assigned(FEngine) and
      (FEngine.Status = ssIdle) and
@@ -794,10 +794,10 @@ begin
     end;
   end;
 
-  FWorkspacePropertiesMenuItem.Enabled := Assigned(FScenario) and
-    Assigned(FEngine) and (FEngine.Status = ssIdle) and
+  FWorkspacePropertiesMenuItem.Enabled :=
     (FWorkspacePopupBodyIndex >= 0) and
-    (FWorkspacePopupBodyIndex < FScenario.BodyCount);
+    (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
+    ScenarioMatchesEngine;
   FWorkspaceDeleteMenuItem.Enabled := False;
   FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
   if FWorkspacePopupBodyIndex >= 0 then
@@ -808,6 +808,30 @@ begin
       FWorkspaceVisibilityMenuItem.Caption := 'Show';
   end;
   FWorkspaceResetViewMenuItem.Enabled := True;
+end;
+
+function TForm1.ScenarioMatchesEngine: Boolean;
+var
+  Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
+  I: Integer;
+begin
+  Result := False;
+  if not Assigned(FScenario) or not Assigned(FEngine) or
+     (FEngine.Status <> ssIdle) then
+    Exit;
+
+  Snapshot := FEngine.GetSnapshot(Trajectories);
+  try
+    if Snapshot.BodyCount <> FScenario.BodyCount then
+      Exit;
+    for I := 0 to FScenario.BodyCount - 1 do
+      if Snapshot.BodyInfo[I].Id <> FScenario.Bodies[I].Id then
+        Exit;
+    Result := True;
+  finally
+    Snapshot.Free;
+  end;
 end;
 
 procedure TForm1.RebuildEngineFromScenario;
@@ -1095,8 +1119,7 @@ var
   Body: TScenarioBody;
   ErrorText: string;
 begin
-  if not Assigned(FScenario) or not Assigned(FEngine) or
-     (FEngine.Status <> ssIdle) then
+  if not ScenarioMatchesEngine then
     Exit;
 
   if Sender = FPropertiesMenuItem then
