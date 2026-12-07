@@ -15,6 +15,7 @@ uses
 type
   TBodySelectedEvent = procedure(Sender: TObject; ABodyIndex: Integer) of object;
   TWorkspaceContextEvent = procedure(Sender: TObject; X, Y: Integer) of object;
+  TWorkspaceClickEvent = procedure(Sender: TObject; AWorldX, AWorldY: Double) of object;
 
   TSystemView = class(TCustomControl)
   private
@@ -34,6 +35,7 @@ type
     FBodyVisible: TArray<Boolean>;
     FOnBodySelected: TBodySelectedEvent;
     FOnWorkspaceContextMenu: TWorkspaceContextEvent;
+    FOnWorkspaceClick: TWorkspaceClickEvent;
     FLastMouse: TPoint;
     function WorldToScreen(const AX, AY: Double): TPoint;
     function BodyColor(const AKind: TBodyKind): TColor;
@@ -57,6 +59,8 @@ type
     procedure SetBodyVisible(const ABodyIndex: Integer; const AVisible: Boolean);
     function IsBodyVisible(const ABodyIndex: Integer): Boolean;
     function BodyIndexAt(const X, Y: Integer): Integer;
+    property OnWorkspaceClick: TWorkspaceClickEvent
+      read FOnWorkspaceClick write FOnWorkspaceClick;
     property OnBodySelected: TBodySelectedEvent read FOnBodySelected write FOnBodySelected;
     property OnWorkspaceContextMenu: TWorkspaceContextEvent
       read FOnWorkspaceContextMenu write FOnWorkspaceContextMenu;
@@ -415,6 +419,7 @@ var
   LBestIndex, LDistanceSquared, I: Integer;
   LBestDistanceSquared: Integer;
   LPoint: TPoint;
+  WorldX, WorldY: Double;
 begin
   inherited;
   if Button = mbLeft then
@@ -441,6 +446,12 @@ begin
         SelectBodyByIndex(LBestIndex);
         if Assigned(FOnBodySelected) then
           FOnBodySelected(Self, LBestIndex);
+      end
+      else if Assigned(FOnWorkspaceClick) then
+      begin
+        WorldX := FCameraX + (X - ClientWidth * 0.5) / FZoom;
+        WorldY := FCameraY - (Y - ClientHeight * 0.5) / FZoom;
+        FOnWorkspaceClick(Self, WorldX, WorldY);
       end;
     end;
   end;
