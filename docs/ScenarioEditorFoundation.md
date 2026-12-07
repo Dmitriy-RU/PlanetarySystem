@@ -42,3 +42,11 @@ The existing checkpoint Save/Load commands remain checkpoint operations. They ar
 - Semi-major axis is derived from the initial distance, eccentricity, and true anomaly using the conic radius equation, so changing eccentricity does not silently move the planet to a different initial distance. Inclination and argument of periapsis orient the resulting orbital plane; the placement tool remains an approximate 2D aid.
 - This first UI increment supports elliptic Keplerian orbits. Other orbital-size modes and initial-velocity input remain supported by the scenario model and will receive dedicated editor controls later.
 - A candidate scenario is validated and converted to a physical state before it replaces the current scenario. On success, the idle engine and object tree are rebuilt.
+
+## Creating natural satellites
+
+- Select a planet in the object tree and choose **Create natural satellite...** from its context menu. The command is available only for planets while the simulation is idle.
+- The editor enters placement mode. Left-click a point in the workspace to define the satellite's initial radial vector relative to the selected planet in the XY workspace plane; right-click cancels placement.
+- The dialog requests name, mass in solar masses, physical radius in AU, initial distance from the planet in AU, eccentricity, inclination, and argument of periapsis. The click supplies the initial distance and direction; true anomaly is derived from the clicked direction and argument of periapsis.
+- Semi-major axis is derived from the initial distance, eccentricity, and true anomaly, preserving the clicked initial radius. The scenario model assigns the satellite to its parent planet's group and the object tree nests it under that planet.
+- A candidate scenario is validated and converted to a physical state before it replaces the current scenario. On success, the idle engine and object tree are rebuilt.
