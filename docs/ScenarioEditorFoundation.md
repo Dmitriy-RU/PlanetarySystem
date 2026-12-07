@@ -58,7 +58,11 @@ The existing checkpoint Save/Load commands remain checkpoint operations. They ar
 ## Editing physical body properties
 
 - From the object tree or a body on the workspace, choose **Properties...** while the engine is idle.
-- The first editing increment changes the object's name, mass (solar masses), and physical radius (AU). Orbital elements remain unchanged.
+- For the central star, **Properties...** edits its name, mass (solar masses), and physical radius (AU).
+- For a planet, asteroid, or natural satellite, the same dialog edits its name and complete orbit definition.
+- Keplerian mode supports semi-major axis, period, periapsis, apoapsis, or both apsidal distances as the size input. Eccentricity, inclination, argument of periapsis, and true anomaly are editable. Semi-major axis may be negative for hyperbolic trajectories; parabolic trajectories are entered by periapsis and eccentricity 1. Period and apoapsis inputs are restricted to elliptic trajectories.
+- Initial-velocity mode edits the relative initial radius, speed, direction angle, inclination, and prograde/retrograde sense. The direction angle is measured from the outward radial direction: 0° outward, 90° tangential, 180° inward.
+- The dialog uses invariant decimal notation (dot separator). Scenario validation and initial-state generation reject invalid combinations, including undefined periods and incompatible conic parameters.
 - The candidate scenario is cloned, validated, and used to rebuild the idle engine. The existing scenario is retained if validation or rebuilding fails.
 - Editing is disabled when the engine state does not correspond to the logical scenario, including checkpoint-loaded states.
 - Editing resets the idle physical state to the scenario's generated initial conditions; it does not modify a running or paused simulation.
