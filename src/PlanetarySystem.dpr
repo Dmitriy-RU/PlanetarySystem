@@ -13,6 +13,7 @@ uses
   PlanetarySystem.Physics.Diagnostics.System in 'Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas',
   PlanetarySystem.Physics.Orbits.Elements in 'Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas',
   PlanetarySystem.Simulation.Scenario in 'Simulation\PlanetarySystem.Simulation.Scenario.pas',
+  PlanetarySystem.Simulation.InitialState in 'Simulation\PlanetarySystem.Simulation.InitialState.pas',
   PlanetarySystem.Simulation.Engine in 'Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.Events in 'Simulation\PlanetarySystem.Simulation.Events.pas',
   PlanetarySystem.Simulation.Checkpoint in 'Simulation\PlanetarySystem.Simulation.Checkpoint.pas',

@@ -5,9 +5,11 @@ program PlanetarySystemCoreStateTests;
 uses
   System.SysUtils,
   System.Classes,
+  System.Math,
   PlanetarySystem.Core.Types in '..\..\src\Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
-  PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas';
+  PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas',
+  PlanetarySystem.Simulation.InitialState in '..\..\src\Simulation\PlanetarySystem.Simulation.InitialState.pas';
 
 procedure TestSystemState;
 var
@@ -101,8 +103,90 @@ begin
   end;
 end;
 
+
+procedure TestScenarioInitialStateBuilder;
+var
+  Scenario: TScenario;
+  Star, Planet, Moon: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
+  State: TSystemState;
+  ErrorText: string;
+  I: Integer;
+  CenterX, CenterY, CenterZ, MomentumX, MomentumY, MomentumZ: Double;
+  MoonDX, MoonDY, MoonDZ: Double;
+begin
+  Scenario := TScenario.Create;
+  try
+    Star := Scenario.AddCentralStar('Sun', 1.0, 0.00465047);
+    Planet := Scenario.AddBody('Earth', bkPlanet, 3.003E-6, 4.2635E-5);
+    Moon := Scenario.AddSatellite(Planet.Id, 'Moon', 3.694E-8, 1.1614E-5);
+
+    Orbit := Planet.Orbit;
+    Orbit.SemiMajorAxisAU := 1.0;
+    Orbit.Eccentricity := 0.0;
+    Orbit.TrueAnomalyRad := 0.0;
+    Planet.Orbit := Orbit;
+
+    Orbit := Moon.Orbit;
+    Orbit.SemiMajorAxisAU := 0.01;
+    Orbit.Eccentricity := 0.0;
+    Orbit.InclinationRad := Pi / 6.0;
+    Orbit.TrueAnomalyRad := Pi / 2.0;
+    Moon.Orbit := Orbit;
+
+    State := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      if State.BodyCount <> 3 then
+        raise Exception.Create('Generated state has an incorrect body count.');
+      if not State.Validate(ErrorText) then
+        raise Exception.Create('Generated state is invalid: ' + ErrorText);
+      if (State.BodyInfo[0].Id <> Star.Id) or
+         (State.BodyInfo[1].Id <> Planet.Id) or
+         (State.BodyInfo[2].Id <> Moon.Id) then
+        raise Exception.Create('Generated body metadata was not preserved.');
+
+      MoonDX := State.PositionXAU[2] - State.PositionXAU[1];
+      MoonDY := State.PositionYAU[2] - State.PositionYAU[1];
+      MoonDZ := State.PositionZAU[2] - State.PositionZAU[1];
+      if Abs(Sqrt(Sqr(MoonDX) + Sqr(MoonDY) + Sqr(MoonDZ)) - 0.01) > 1.0E-10 then
+        raise Exception.Create('Satellite orbital radius was not generated correctly.');
+      if Abs(MoonDZ - 0.005) > 1.0E-10 then
+        raise Exception.Create('Satellite inclination was not applied correctly.');
+
+      CenterX := 0.0;
+      CenterY := 0.0;
+      CenterZ := 0.0;
+      MomentumX := 0.0;
+      MomentumY := 0.0;
+      MomentumZ := 0.0;
+      for I := 0 to State.BodyCount - 1 do
+      begin
+        CenterX := CenterX + State.MassSolar[I] * State.PositionXAU[I];
+        CenterY := CenterY + State.MassSolar[I] * State.PositionYAU[I];
+        CenterZ := CenterZ + State.MassSolar[I] * State.PositionZAU[I];
+        MomentumX := MomentumX + State.MassSolar[I] * State.VelocityXAUPerDay[I];
+        MomentumY := MomentumY + State.MassSolar[I] * State.VelocityYAUPerDay[I];
+        MomentumZ := MomentumZ + State.MassSolar[I] * State.VelocityZAUPerDay[I];
+      end;
+      if (Abs(CenterX) > 1.0E-12) or (Abs(CenterY) > 1.0E-12) or
+         (Abs(CenterZ) > 1.0E-12) then
+        raise Exception.Create('Generated state is not centered on its barycenter.');
+      if (Abs(MomentumX) > 1.0E-14) or (Abs(MomentumY) > 1.0E-14) or
+         (Abs(MomentumZ) > 1.0E-14) then
+        raise Exception.Create('Generated state has non-zero total momentum.');
+    finally
+      State.Free;
+    end;
+
+    Writeln('PASS: scenario-to-physical-initial-state generation');
+  finally
+    Scenario.Free;
+  end;
+end;
+
 begin
   TestSystemState;
   TestScenarioModel;
+  TestScenarioInitialStateBuilder;
   Readln;
 end.

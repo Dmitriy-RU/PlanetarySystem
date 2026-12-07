@@ -141,6 +141,7 @@
         <DCCReference Include="Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas"/>
         <DCCReference Include="Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Scenario.pas"/>
+        <DCCReference Include="Simulation\PlanetarySystem.Simulation.InitialState.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Engine.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Events.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Checkpoint.pas"/>
