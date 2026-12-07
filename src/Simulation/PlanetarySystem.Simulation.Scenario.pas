@@ -544,6 +544,7 @@ var
   Group, OtherGroup: TScenarioGroup;
   Orbit: TScenarioOrbitDefinition;
   StarCount: Integer;
+  MaxObjectId: UInt64;
 begin
   AError := '';
   Result := False;
@@ -555,6 +556,7 @@ begin
     Exit;
   end;
 
+  MaxObjectId := 0;
   for I := 0 to FGroups.Count - 1 do
   begin
     Group := FGroups[I];
@@ -563,6 +565,8 @@ begin
       AError := 'A scenario group has an invalid ID or name.';
       Exit;
     end;
+    if Group.Id > MaxObjectId then
+      MaxObjectId := Group.Id;
     for J := I + 1 to FGroups.Count - 1 do
     begin
       OtherGroup := FGroups[J];
@@ -588,6 +592,13 @@ begin
        (Body.PhysicalRadiusAU <= 0.0) then
     begin
       AError := 'Body mass and physical radius must be finite and positive.';
+      Exit;
+    end;
+    if UInt64(Body.Id) > MaxObjectId then
+      MaxObjectId := UInt64(Body.Id);
+    if FindGroup(TScenarioObjectId(Body.Id)) <> nil then
+    begin
+      AError := 'Scenario group and body IDs must share one unique namespace.';
       Exit;
     end;
     if (Body.GroupId <> 0) and (FindGroup(Body.GroupId) = nil) then
@@ -724,6 +735,12 @@ begin
   if (StarCount = 1) and (FindBody(FCentralStarId) = nil) then
   begin
     AError := 'The central star ID does not refer to a scenario body.';
+    Exit;
+  end;
+
+  if FNextObjectId <= MaxObjectId then
+  begin
+    AError := 'The next scenario object ID is not greater than existing IDs.';
     Exit;
   end;
 
