@@ -66,7 +66,10 @@ type
     FPropertiesMenuItem: TMenuItem;
     FVisibilityMenuItem: TMenuItem;
     FDeleteMenuItem: TMenuItem;
+    FCreateSatelliteMenuItem: TMenuItem;
     FPopupBodyIndex: Integer;
+    FCreateSatelliteMode: Boolean;
+    FSatelliteParentIndex: Integer;
     FStatusBar: TStatusBar;
     FUpdatingObjectSelection: Boolean;
     FStartButton: TButton;
@@ -130,8 +133,10 @@ type
     procedure WorkspaceResetViewClick(Sender: TObject);
     procedure WorkspaceCreateCentralStarClick(Sender: TObject);
     procedure WorkspaceCreatePlanetClick(Sender: TObject);
+    procedure WorkspaceCreateSatelliteClick(Sender: TObject);
     procedure WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
     procedure CreatePlanetAt(const AWorldX, AWorldY: Double);
+    procedure CreateSatelliteAt(const AWorldX, AWorldY: Double);
     procedure RebuildEngineFromScenario;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
@@ -426,8 +431,14 @@ begin
   FDeleteMenuItem.Caption := 'Delete';
   FDeleteMenuItem.Enabled := False;
   FObjectTreePopup.Items.Add(FDeleteMenuItem);
+  FCreateSatelliteMenuItem := TMenuItem.Create(FObjectTreePopup);
+  FCreateSatelliteMenuItem.Caption := 'Create natural satellite...';
+  FCreateSatelliteMenuItem.OnClick := WorkspaceCreateSatelliteClick;
+  FObjectTreePopup.Items.Add(FCreateSatelliteMenuItem);
   { The popup is shown explicitly from ObjectTreeMouseDown. }
   FPopupBodyIndex := -1;
+  FCreateSatelliteMode := False;
+  FSatelliteParentIndex := -1;
 
   FWorkspaceSplitter := TSplitter.Create(Self);
   FWorkspaceSplitter.Parent := FMainContentPanel;
@@ -669,6 +680,12 @@ begin
   FPopupBodyIndex := NativeInt(Node.Data) - 1;
   FPropertiesMenuItem.Enabled := False;
   FDeleteMenuItem.Enabled := False;
+  FCreateSatelliteMenuItem.Enabled := False;
+  if Assigned(FScenario) and Assigned(FEngine) and
+     (FEngine.Status = ssIdle) and
+     (FPopupBodyIndex < FScenario.BodyCount) and
+     (FScenario.Bodies[FPopupBodyIndex].Kind = bkPlanet) then
+    FCreateSatelliteMenuItem.Enabled := True;
   if FView.IsBodyVisible(FPopupBodyIndex) then
     FVisibilityMenuItem.Caption := 'Hide'
   else
@@ -689,10 +706,12 @@ var
   BodyIndex: Integer;
   ScreenPoint: TPoint;
 begin
-  if FCreatePlanetMode then
+  if FCreatePlanetMode or FCreateSatelliteMode then
   begin
     FCreatePlanetMode := False;
-    SetStatusMessage('Planet placement cancelled');
+    FCreateSatelliteMode := False;
+    FSatelliteParentIndex := -1;
+    SetStatusMessage('Object placement cancelled');
     Exit;
   end;
 
@@ -860,6 +879,12 @@ end;
 
 procedure TForm1.WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
 begin
+  if FCreateSatelliteMode then
+  begin
+    FCreateSatelliteMode := False;
+    CreateSatelliteAt(AWorldX, AWorldY);
+    Exit;
+  end;
   if not FCreatePlanetMode then
     Exit;
   FCreatePlanetMode := False;
@@ -997,6 +1022,158 @@ begin
     on E: Exception do
       MessageDlg('The planet could not be created.' + sLineBreak + E.Message,
         mtError, [mbOK], 0);
+  end;
+  Candidate.Free;
+end;
+
+procedure TForm1.WorkspaceCreateSatelliteClick(Sender: TObject);
+var
+  Node: TTreeNode;
+begin
+  if not Assigned(FScenario) or not Assigned(FEngine) or
+     (FEngine.Status <> ssIdle) then
+    Exit;
+  Node := FObjectTree.Selected;
+  if (Node = nil) or (Node.Data = nil) then
+    Exit;
+  FSatelliteParentIndex := NativeInt(Node.Data) - 1;
+  if (FSatelliteParentIndex < 0) or
+     (FSatelliteParentIndex >= FScenario.BodyCount) or
+     (FScenario.Bodies[FSatelliteParentIndex].Kind <> bkPlanet) then
+    Exit;
+  FCreateSatelliteMode := True;
+  SetStatusMessage('Click the workspace to set the satellite initial position; right-click to cancel');
+end;
+
+procedure TForm1.CreateSatelliteAt(const AWorldX, AWorldY: Double);
+var
+  Values: array[0..6] of string;
+  Prompts: array[0..6] of string;
+  FS: TFormatSettings;
+  MassSolar, PhysicalRadiusAU, InitialDistanceAU, SemiMajorAxisAU,
+    Eccentricity: Double;
+  InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyRad: Double;
+  ParentX, ParentY, ClickDistanceAU, DeltaX, DeltaY: Double;
+  Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
+  Candidate, PreviousScenario: TScenario;
+  Body: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
+  ErrorText: string;
+begin
+  if not Assigned(FScenario) or not Assigned(FEngine) or
+     (FEngine.Status <> ssIdle) or
+     (FSatelliteParentIndex < 0) or
+     (FSatelliteParentIndex >= FScenario.BodyCount) then
+    Exit;
+
+  Snapshot := FEngine.GetSnapshot(Trajectories);
+  try
+    if Snapshot.BodyCount <> FScenario.BodyCount then
+      Exit;
+    ParentX := Snapshot.PositionXAU[FSatelliteParentIndex];
+    ParentY := Snapshot.PositionYAU[FSatelliteParentIndex];
+  finally
+    Snapshot.Free;
+  end;
+
+  DeltaX := AWorldX - ParentX;
+  DeltaY := AWorldY - ParentY;
+  ClickDistanceAU := Sqrt(Sqr(DeltaX) + Sqr(DeltaY));
+  if (ClickDistanceAU <= 0.0) or IsNan(ClickDistanceAU) or
+     IsInfinite(ClickDistanceAU) then
+  begin
+    SetStatusMessage('Satellite placement cancelled: click farther from the planet');
+    Exit;
+  end;
+
+  FS := TFormatSettings.Invariant;
+  Values[0] := 'Moon';
+  Values[1] := '0.00000003694';
+  Values[2] := '0.000011614';
+  Values[3] := FloatToStr(ClickDistanceAU, FS);
+  Values[4] := '0.0549';
+  Values[5] := '5.145';
+  Values[6] := '0.0';
+  Prompts[0] := 'Name';
+  Prompts[1] := 'Mass (solar masses)';
+  Prompts[2] := 'Physical radius (AU)';
+  Prompts[3] := 'Initial distance from planet (AU)';
+  Prompts[4] := 'Eccentricity (0 to less than 1)';
+  Prompts[5] := 'Inclination (degrees)';
+  Prompts[6] := 'Argument of periapsis (degrees)';
+  if not InputQuery('Create natural satellite', Prompts, Values) then
+    Exit;
+
+  if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
+     not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FS) or
+     not TryStrToFloat(Trim(Values[3]), InitialDistanceAU, FS) or
+     not TryStrToFloat(Trim(Values[4]), Eccentricity, FS) or
+     not TryStrToFloat(Trim(Values[5]), InclinationDeg, FS) or
+     not TryStrToFloat(Trim(Values[6]), ArgumentPeriapsisDeg, FS) or
+     IsNan(MassSolar) or IsInfinite(MassSolar) or
+     IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
+     IsNan(InitialDistanceAU) or IsInfinite(InitialDistanceAU) or
+     IsNan(Eccentricity) or IsInfinite(Eccentricity) or
+     IsNan(InclinationDeg) or IsInfinite(InclinationDeg) or
+     IsNan(ArgumentPeriapsisDeg) or IsInfinite(ArgumentPeriapsisDeg) or
+     (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) or
+     (InitialDistanceAU <= 0.0) or (Eccentricity < 0.0) or
+     (Eccentricity >= 1.0) or (InclinationDeg < 0.0) or
+     (InclinationDeg > 180.0) then
+  begin
+    MessageDlg('Enter valid finite values. Mass, physical radius and initial distance must be positive; eccentricity must be in [0, 1); inclination must be in [0, 180]. Use a dot as the decimal separator.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
+    DegToRad(ArgumentPeriapsisDeg);
+  SemiMajorAxisAU := InitialDistanceAU *
+    (1.0 + Eccentricity * Cos(TrueAnomalyRad)) /
+    (1.0 - Sqr(Eccentricity));
+  if IsNan(SemiMajorAxisAU) or IsInfinite(SemiMajorAxisAU) or
+     (SemiMajorAxisAU <= 0.0) then
+  begin
+    MessageDlg('The selected initial distance and eccentricity do not define a valid elliptic orbit.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  Candidate := TScenario.FromJSON(FScenario.ToJSON);
+  try
+    Body := Candidate.AddSatellite(
+      FScenario.Bodies[FSatelliteParentIndex].Id, Trim(Values[0]),
+      MassSolar, PhysicalRadiusAU);
+    Orbit := Body.Orbit;
+    Orbit.Mode := somKeplerianElements;
+    Orbit.SizeMode := osmSemiMajorAxis;
+    Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
+    Orbit.Eccentricity := Eccentricity;
+    Orbit.InclinationRad := DegToRad(InclinationDeg);
+    Orbit.ArgumentPeriapsisRad := DegToRad(ArgumentPeriapsisDeg);
+    Orbit.TrueAnomalyRad := TrueAnomalyRad;
+    Body.Orbit := Orbit;
+
+    if not Candidate.Validate(ErrorText) then
+      raise EArgumentException.Create(ErrorText);
+
+    PreviousScenario := FScenario;
+    FScenario := Candidate;
+    try
+      RebuildEngineFromScenario;
+      Candidate := nil;
+      PreviousScenario.Free;
+      FSatelliteParentIndex := -1;
+      SetStatusMessage('Natural satellite created');
+    except
+      FScenario := PreviousScenario;
+      raise;
+    end;
+  except
+    on E: Exception do
+      MessageDlg('The natural satellite could not be created.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
   end;
   Candidate.Free;
 end;
