@@ -9,6 +9,7 @@ implementation
 uses
   System.SysUtils,
   System.Math,
+  System.JSON,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Scenario,
@@ -245,12 +246,98 @@ begin
   end;
 end;
 
+procedure TestSatelliteParentMayAppearLaterInScenario;
+var
+  Scenario, ReorderedScenario: TScenario;
+  OriginalState, ReorderedState: TSystemState;
+  PlanetId, SatelliteId: TBodyId;
+  Root: TJSONObject;
+  Bodies, ReorderedBodies: TJSONArray;
+  Pair: TJSONPair;
+  I, OriginalIndex, ReorderedIndex: Integer;
+  BodyValue: TJSONValue;
+begin
+  Scenario := CreateSatelliteScenario(PlanetId, SatelliteId);
+  try
+    OriginalState := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      Root := TJSONObject.ParseJSONValue(Scenario.ToJSON) as TJSONObject;
+      try
+        Bodies := Root.GetValue('Bodies') as TJSONArray;
+        ReorderedBodies := TJSONArray.Create;
+        try
+          // Put the satellite before its parent to exercise the builder's
+          // deferred-placement pass using a valid serialized scenario.
+          BodyValue := TJSONValue.ParseJSONValue(Bodies.Items[2].ToJSON);
+          ReorderedBodies.AddElement(BodyValue);
+          BodyValue := TJSONValue.ParseJSONValue(Bodies.Items[0].ToJSON);
+          ReorderedBodies.AddElement(BodyValue);
+          BodyValue := TJSONValue.ParseJSONValue(Bodies.Items[1].ToJSON);
+          ReorderedBodies.AddElement(BodyValue);
+
+          Pair := Root.RemovePair('Bodies');
+          Pair.Free;
+          Root.AddPair('Bodies', ReorderedBodies);
+          ReorderedBodies := nil;
+
+          ReorderedScenario := TScenario.FromJSON(Root.ToJSON);
+        finally
+          ReorderedBodies.Free;
+        end;
+      finally
+        Root.Free;
+      end;
+
+      try
+        ReorderedState := TScenarioInitialStateBuilder.Build(ReorderedScenario);
+        try
+          for I := 0 to OriginalState.BodyCount - 1 do
+          begin
+            OriginalIndex := FindBodyIndex(OriginalState,
+              OriginalState.BodyInfo[I].Id);
+            ReorderedIndex := FindBodyIndex(ReorderedState,
+              OriginalState.BodyInfo[I].Id);
+
+            CheckNear(ReorderedState.PositionXAU[ReorderedIndex],
+              OriginalState.PositionXAU[OriginalIndex], 1.0E-12,
+              'Body X position depends on scenario object ordering.');
+            CheckNear(ReorderedState.PositionYAU[ReorderedIndex],
+              OriginalState.PositionYAU[OriginalIndex], 1.0E-12,
+              'Body Y position depends on scenario object ordering.');
+            CheckNear(ReorderedState.PositionZAU[ReorderedIndex],
+              OriginalState.PositionZAU[OriginalIndex], 1.0E-12,
+              'Body Z position depends on scenario object ordering.');
+            CheckNear(ReorderedState.VelocityXAUPerDay[ReorderedIndex],
+              OriginalState.VelocityXAUPerDay[OriginalIndex], 1.0E-12,
+              'Body X velocity depends on scenario object ordering.');
+            CheckNear(ReorderedState.VelocityYAUPerDay[ReorderedIndex],
+              OriginalState.VelocityYAUPerDay[OriginalIndex], 1.0E-12,
+              'Body Y velocity depends on scenario object ordering.');
+            CheckNear(ReorderedState.VelocityZAUPerDay[ReorderedIndex],
+              OriginalState.VelocityZAUPerDay[OriginalIndex], 1.0E-12,
+              'Body Z velocity depends on scenario object ordering.');
+          end;
+        finally
+          ReorderedState.Free;
+        end;
+      finally
+        ReorderedScenario.Free;
+      end;
+    finally
+      OriginalState.Free;
+    end;
+  finally
+    Scenario.Free;
+  end;
+end;
+
 procedure RunInitialStateBuilderTests;
 begin
   TestCircularSatelliteSpeed;
   TestEllipticalSatelliteVisVivaSpeed;
   TestInclinedSatelliteVelocityComponents;
   TestSatelliteVelocityIsRelativeToMovingParent;
+  TestSatelliteParentMayAppearLaterInScenario;
 end;
 
 end.
