@@ -3,6 +3,7 @@ unit PlanetarySystem.Simulation.ScenarioTests;
 interface
 
 procedure RunScenarioSerializationTests;
+procedure RunScenarioValidationTests;
 
 implementation
 
@@ -10,6 +11,12 @@ uses
   System.SysUtils,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Scenario;
+
+type
+  TScenarioValidationTestProc = procedure;
+
+var
+  ScenarioValidationFailures: Integer;
 
 procedure TestScenarioJSONRoundTripPreservesAllData;
 var
@@ -106,9 +113,190 @@ begin
   end;
 end;
 
+procedure CheckInvalidScenario(const AScenario: TScenario;
+  const ATestName: string);
+var
+  ErrorText: string;
+begin
+  if AScenario.Validate(ErrorText) then
+    raise Exception.Create(ATestName + ': invalid scenario was accepted.');
+  if ErrorText = '' then
+    raise Exception.Create(ATestName + ': validation returned no error message.');
+end;
+
+procedure TestEmptyScenarioIsValid;
+var
+  Scenario: TScenario;
+  ErrorText: string;
+begin
+  Scenario := TScenario.Create;
+  try
+    if not Scenario.Validate(ErrorText) then
+      raise Exception.Create('An empty scenario must be valid: ' + ErrorText);
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestNonEmptyScenarioRequiresCentralStar;
+var
+  Scenario: TScenario;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddBody('Planet without star', bkPlanet, 0.001, 0.0001);
+    CheckInvalidScenario(Scenario, 'Missing central star');
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestNonPositiveMassIsRejected;
+var
+  Scenario: TScenario;
+  Body: TScenarioBody;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Validation star', 1.0, 0.01);
+    Body := Scenario.AddBody('Validation planet', bkPlanet, 0.001, 0.0001);
+    Body.MassSolar := 0.0;
+    CheckInvalidScenario(Scenario, 'Non-positive body mass');
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestNonPositivePhysicalRadiusIsRejected;
+var
+  Scenario: TScenario;
+  Body: TScenarioBody;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Validation star', 1.0, 0.01);
+    Body := Scenario.AddBody('Validation planet', bkPlanet, 0.001, 0.0001);
+    Body.PhysicalRadiusAU := -0.0001;
+    CheckInvalidScenario(Scenario, 'Non-positive physical radius');
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestUnknownGroupReferenceIsRejected;
+var
+  Scenario: TScenario;
+  Body: TScenarioBody;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Validation star', 1.0, 0.01);
+    Body := Scenario.AddBody('Validation asteroid', bkAsteroid,
+      1.0E-12, 0.00000001);
+    Body.GroupId := TScenarioObjectId(High(UInt64));
+    CheckInvalidScenario(Scenario, 'Unknown group reference');
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestInvalidKeplerianEccentricityIsRejected;
+var
+  Scenario: TScenario;
+  Body: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Validation star', 1.0, 0.01);
+    Body := Scenario.AddBody('Validation planet', bkPlanet, 0.001, 0.0001);
+    Orbit := Body.Orbit;
+    Orbit.Eccentricity := -0.1;
+    Body.Orbit := Orbit;
+    CheckInvalidScenario(Scenario, 'Negative orbital eccentricity');
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestInvalidInitialVelocityDirectionIsRejected;
+var
+  Scenario: TScenario;
+  Body: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Validation star', 1.0, 0.01);
+    Body := Scenario.AddBody('Validation planet', bkPlanet, 0.001, 0.0001);
+    Orbit := Body.Orbit;
+    Orbit.Mode := somInitialVelocity;
+    Orbit.InitialRadiusAU := 1.0;
+    Orbit.InitialSpeedAUPerDay := 0.02;
+    Orbit.DirectionAngleDeg := 181.0;
+    Body.Orbit := Orbit;
+    CheckInvalidScenario(Scenario, 'Initial velocity direction outside range');
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestDuplicateBodyNamesAreRejected;
+var
+  Scenario: TScenario;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Duplicate name', 1.0, 0.01);
+    Scenario.AddBody('Duplicate name', bkPlanet, 0.001, 0.0001);
+    CheckInvalidScenario(Scenario, 'Duplicate body names');
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure RunValidationCase(const AName: string;
+  ATest: TScenarioValidationTestProc);
+begin
+  Write('[RUN ] Scenario validation: ', AName, ' ... ');
+  try
+    ATest;
+    Writeln('PASS');
+  except
+    on E: Exception do
+    begin
+      Writeln('FAIL');
+      Writeln('       ', E.ClassName, ': ', E.Message);
+      Inc(ScenarioValidationFailures);
+    end;
+  end;
+end;
+
 procedure RunScenarioSerializationTests;
 begin
   TestScenarioJSONRoundTripPreservesAllData;
+end;
+
+procedure RunScenarioValidationTests;
+begin
+  ScenarioValidationFailures := 0;
+  RunValidationCase('Empty scenario accepted', TestEmptyScenarioIsValid);
+  RunValidationCase('Non-empty scenario requires central star',
+    TestNonEmptyScenarioRequiresCentralStar);
+  RunValidationCase('Non-positive mass rejected', TestNonPositiveMassIsRejected);
+  RunValidationCase('Non-positive physical radius rejected',
+    TestNonPositivePhysicalRadiusIsRejected);
+  RunValidationCase('Unknown group reference rejected',
+    TestUnknownGroupReferenceIsRejected);
+  RunValidationCase('Invalid Keplerian eccentricity rejected',
+    TestInvalidKeplerianEccentricityIsRejected);
+  RunValidationCase('Invalid initial-velocity direction rejected',
+    TestInvalidInitialVelocityDirectionIsRejected);
+  RunValidationCase('Duplicate body names rejected',
+    TestDuplicateBodyNamesAreRejected);
+  if ScenarioValidationFailures > 0 then
+    raise Exception.CreateFmt('%d scenario validation test(s) failed.',
+      [ScenarioValidationFailures]);
 end;
 
 end.

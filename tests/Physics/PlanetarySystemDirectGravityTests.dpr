@@ -250,6 +250,7 @@ begin
   RunTest('Simulation engine', RunSimulationEngineTests);
   RunTest('Scenario initial-state builder', RunInitialStateBuilderTests);
   RunTest('Scenario JSON serialization', RunScenarioSerializationTests);
+  RunTest('Scenario validation', RunScenarioValidationTests);
   RunTest('Encounter detection', RunEncounterDetectionTests);
 
   Writeln;
