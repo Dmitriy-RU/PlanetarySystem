@@ -348,7 +348,7 @@ end;
 
 procedure TSystemView.Paint;
 var
-  I, J, LBodyIndex, LCount, LSize, LStartIndex, LTargetIndex,
+  I, J, K, LBodyIndex, LCount, LSize, LStartIndex, LTargetIndex,
     LPointCount: Integer;
   LPoints: TArray<TPoint>;
   LCenter: TPoint;
@@ -446,7 +446,23 @@ begin
       Canvas.Pen.Color := BodyColor(FBodyInfo[LBodyIndex].Kind);
       Canvas.Pen.Width := 1;
     end;
-    Canvas.Polyline(LPoints);
+    if FZoom > 10000.0 then
+    begin
+      // At close-up zoom, distant trajectories can be undersampled in screen
+      // space. Connecting those samples creates long false chords across the
+      // local view. Draw only segments whose endpoints are inside the view.
+      for K := 1 to High(LPoints) do
+        if (LPoints[K - 1].X >= 0) and (LPoints[K - 1].X < ClientWidth) and
+           (LPoints[K - 1].Y >= 0) and (LPoints[K - 1].Y < ClientHeight) and
+           (LPoints[K].X >= 0) and (LPoints[K].X < ClientWidth) and
+           (LPoints[K].Y >= 0) and (LPoints[K].Y < ClientHeight) then
+        begin
+          Canvas.MoveTo(LPoints[K - 1].X, LPoints[K - 1].Y);
+          Canvas.LineTo(LPoints[K].X, LPoints[K].Y);
+        end;
+    end
+    else
+      Canvas.Polyline(LPoints);
   end;
 
   ReferencePositionAtTime(FCurrentTimeDays, LReferenceX, LReferenceY);
