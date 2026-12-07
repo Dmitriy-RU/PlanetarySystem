@@ -55,7 +55,7 @@ end;
 function CreateSatelliteScenario(out APlanetId,
   ASatelliteId: TBodyId): TScenario;
 var
-  Star, Planet, Satellite: TScenarioBody;
+  Planet, Satellite: TScenarioBody;
 begin
   Result := TScenario.Create;
   try
@@ -366,6 +366,160 @@ begin
   end;
 end;
 
+
+procedure TestArgumentPeriapsisAndInclinationTransform;
+const
+  SemiMajorAxisAU = 0.02;
+  Eccentricity = 0.25;
+  InclinationRad = 0.4;
+  ArgumentPeriapsisRad = 0.6;
+  TrueAnomalyRad = 0.7;
+var
+  Scenario: TScenario;
+  State: TSystemState;
+  PlanetId, SatelliteId: TBodyId;
+  PlanetIndex, SatelliteIndex: Integer;
+  Orbit: TScenarioOrbitDefinition;
+  R, P, SpeedScale, X0, Y0, VX0, VY0: Double;
+  ExpectedX, ExpectedY, ExpectedZ: Double;
+  ExpectedVX, ExpectedVY, ExpectedVZ: Double;
+  Cw, Sw, Ci, Si: Double;
+  VX, VY, VZ: Double;
+begin
+  Scenario := CreateSatelliteScenario(PlanetId, SatelliteId);
+  try
+    Orbit := Scenario.FindBody(SatelliteId).Orbit;
+    Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
+    Orbit.Eccentricity := Eccentricity;
+    Orbit.InclinationRad := InclinationRad;
+    Orbit.ArgumentPeriapsisRad := ArgumentPeriapsisRad;
+    Orbit.TrueAnomalyRad := TrueAnomalyRad;
+    Scenario.FindBody(SatelliteId).Orbit := Orbit;
+
+    State := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      PlanetIndex := FindBodyIndex(State, PlanetId);
+      SatelliteIndex := FindBodyIndex(State, SatelliteId);
+      R := SemiMajorAxisAU * (1.0 - Sqr(Eccentricity)) /
+        (1.0 + Eccentricity * Cos(TrueAnomalyRad));
+      P := SemiMajorAxisAU * (1.0 - Sqr(Eccentricity));
+      SpeedScale := Sqrt(
+        GravitationalConstantAU3PerSolarMassDay2 *
+        (Scenario.FindBody(PlanetId).MassSolar +
+         Scenario.FindBody(SatelliteId).MassSolar) / P);
+
+      X0 := R * Cos(TrueAnomalyRad);
+      Y0 := R * Sin(TrueAnomalyRad);
+      VX0 := -SpeedScale * Sin(TrueAnomalyRad);
+      VY0 := SpeedScale * (Eccentricity + Cos(TrueAnomalyRad));
+
+      Cw := Cos(ArgumentPeriapsisRad);
+      Sw := Sin(ArgumentPeriapsisRad);
+      Ci := Cos(InclinationRad);
+      Si := Sin(InclinationRad);
+
+      ExpectedX := X0 * Cw - Y0 * Sw;
+      ExpectedY := (X0 * Sw + Y0 * Cw) * Ci;
+      ExpectedZ := (X0 * Sw + Y0 * Cw) * Si;
+      ExpectedVX := VX0 * Cw - VY0 * Sw;
+      ExpectedVY := (VX0 * Sw + VY0 * Cw) * Ci;
+      ExpectedVZ := (VX0 * Sw + VY0 * Cw) * Si;
+
+      CheckNear(State.PositionXAU[SatelliteIndex] -
+        State.PositionXAU[PlanetIndex], ExpectedX, 1.0E-12,
+        'Argument of periapsis produced an incorrect relative X position.');
+      CheckNear(State.PositionYAU[SatelliteIndex] -
+        State.PositionYAU[PlanetIndex], ExpectedY, 1.0E-12,
+        'Inclination/argument of periapsis produced an incorrect relative Y position.');
+      CheckNear(State.PositionZAU[SatelliteIndex] -
+        State.PositionZAU[PlanetIndex], ExpectedZ, 1.0E-12,
+        'Inclination/argument of periapsis produced an incorrect relative Z position.');
+
+      GetRelativeVelocity(State, PlanetIndex, SatelliteIndex, VX, VY, VZ);
+      CheckNear(VX, ExpectedVX, 1.0E-12,
+        'Argument of periapsis produced an incorrect relative X velocity.');
+      CheckNear(VY, ExpectedVY, 1.0E-12,
+        'Inclination/argument of periapsis produced an incorrect relative Y velocity.');
+      CheckNear(VZ, ExpectedVZ, 1.0E-12,
+        'Inclination/argument of periapsis produced an incorrect relative Z velocity.');
+    finally
+      State.Free;
+    end;
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure CheckConicTurningPoint(const ATrueAnomalyRad, AExpectedRadiusAU: Double;
+  const ASemiMajorAxisAU, AEccentricity: Double;
+  const ADescription: string);
+var
+  Scenario: TScenario;
+  State: TSystemState;
+  PlanetId, SatelliteId: TBodyId;
+  PlanetIndex, SatelliteIndex: Integer;
+  Orbit: TScenarioOrbitDefinition;
+  DX, DY, DZ, VX, VY, VZ: Double;
+  ActualRadius, ActualSpeed, ExpectedSpeed, Mu, RadialVelocity: Double;
+begin
+  Scenario := CreateSatelliteScenario(PlanetId, SatelliteId);
+  try
+    Orbit := Scenario.FindBody(SatelliteId).Orbit;
+    Orbit.SemiMajorAxisAU := ASemiMajorAxisAU;
+    Orbit.Eccentricity := AEccentricity;
+    Orbit.InclinationRad := 0.0;
+    Orbit.ArgumentPeriapsisRad := 0.0;
+    Orbit.TrueAnomalyRad := ATrueAnomalyRad;
+    Scenario.FindBody(SatelliteId).Orbit := Orbit;
+
+    State := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      PlanetIndex := FindBodyIndex(State, PlanetId);
+      SatelliteIndex := FindBodyIndex(State, SatelliteId);
+      DX := State.PositionXAU[SatelliteIndex] -
+        State.PositionXAU[PlanetIndex];
+      DY := State.PositionYAU[SatelliteIndex] -
+        State.PositionYAU[PlanetIndex];
+      DZ := State.PositionZAU[SatelliteIndex] -
+        State.PositionZAU[PlanetIndex];
+      GetRelativeVelocity(State, PlanetIndex, SatelliteIndex, VX, VY, VZ);
+
+      ActualRadius := Sqrt(Sqr(DX) + Sqr(DY) + Sqr(DZ));
+      ActualSpeed := Sqrt(Sqr(VX) + Sqr(VY) + Sqr(VZ));
+      Mu := GravitationalConstantAU3PerSolarMassDay2 *
+        (Scenario.FindBody(PlanetId).MassSolar +
+         Scenario.FindBody(SatelliteId).MassSolar);
+      ExpectedSpeed := Sqrt(Mu *
+        (2.0 / AExpectedRadiusAU - 1.0 / ASemiMajorAxisAU));
+      RadialVelocity := (DX * VX + DY * VY + DZ * VZ) / ActualRadius;
+
+      CheckNear(ActualRadius, AExpectedRadiusAU, 1.0E-12,
+        ADescription + ' radius is incorrect.');
+      CheckNear(RadialVelocity, 0.0, 1.0E-12,
+        ADescription + ' radial velocity must be zero.');
+      CheckNear(ActualSpeed, ExpectedSpeed, 1.0E-12,
+        ADescription + ' speed does not match the vis-viva equation.');
+    finally
+      State.Free;
+    end;
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestPeriapsisAndApoapsisState;
+const
+  SemiMajorAxisAU = 0.02;
+  Eccentricity = 0.4;
+begin
+  CheckConicTurningPoint(0.0,
+    SemiMajorAxisAU * (1.0 - Eccentricity),
+    SemiMajorAxisAU, Eccentricity, 'Periapsis');
+  CheckConicTurningPoint(Pi,
+    SemiMajorAxisAU * (1.0 + Eccentricity),
+    SemiMajorAxisAU, Eccentricity, 'Apoapsis');
+end;
+
 procedure TestSatelliteParentMayAppearLaterInScenario;
 var
   Scenario, ReorderedScenario: TScenario;
@@ -455,6 +609,8 @@ begin
   TestEllipticalSatelliteVisVivaSpeed;
   TestInclinedSatelliteVelocityComponents;
   TestSatelliteVelocityIsRelativeToMovingParent;
+  TestArgumentPeriapsisAndInclinationTransform;
+  TestPeriapsisAndApoapsisState;
   TestSatelliteParentMayAppearLaterInScenario;
   TestGeneratedStateHasZeroBarycenter;
   TestGeneratedStateHasZeroTotalMomentum;
