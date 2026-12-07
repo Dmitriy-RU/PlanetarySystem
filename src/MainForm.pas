@@ -912,7 +912,6 @@ begin
     SetStatusMessage('Planet placement cancelled: click farther from the star');
     Exit;
   end;
-  TrueAnomalyDeg := RadToDeg(ArcTan2(DeltaY, DeltaX));
   FS := TFormatSettings.Invariant;
   Values[0] := 'Earth';
   Values[1] := '0.000003003';
