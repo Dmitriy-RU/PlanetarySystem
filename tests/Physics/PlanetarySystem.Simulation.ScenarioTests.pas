@@ -17,7 +17,7 @@ var
   Star, Planet, Satellite, Asteroid: TScenarioBody;
   Belt: TScenarioGroup;
   Orbit: TScenarioOrbitDefinition;
-  JSONBefore, JSONAfter: string;
+  JSONBefore: string;
 begin
   Scenario := TScenario.Create;
   try
