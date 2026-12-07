@@ -347,14 +347,14 @@ function JSONUInt64(const AObject: TJSONObject; const AName: string): UInt64;
 var V: TJSONValue;
 begin
   V := JSONRequiredValue(AObject, AName);
-  if not TryStrToUInt64(V.Value, Result) then raise EConvertError.CreateFmt('Invalid JSON unsigned integer: %s', [AName]);
+  if not (V is TJSONString) or not TryStrToUInt64(V.Value, Result) then raise EConvertError.CreateFmt('Invalid JSON unsigned integer: %s', [AName]);
 end;
 
 function JSONInteger(const AObject: TJSONObject; const AName: string): Integer;
 var V: TJSONValue;
 begin
   V := JSONRequiredValue(AObject, AName);
-  if not TryStrToInt(V.Value, Result) then raise EConvertError.CreateFmt('Invalid JSON integer: %s', [AName]);
+  if not (V is TJSONNumber) or not TryStrToInt(V.Value, Result) then raise EConvertError.CreateFmt('Invalid JSON integer: %s', [AName]);
 end;
 
 function JSONDouble(const AObject: TJSONObject; const AName: string): Double;
