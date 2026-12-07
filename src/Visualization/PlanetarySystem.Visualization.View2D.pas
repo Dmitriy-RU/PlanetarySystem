@@ -274,10 +274,33 @@ begin
     AY := Points[0].YAU;
     Exit;
   end;
+  // The adaptive recorder may omit the latest integration steps. Never
+  // freeze the reference frame at the last recorded point: interpolate the
+  // unrecorded tail up to the exact current state.
+  if ATimeDays >= FCurrentTimeDays then
+  begin
+    AX := FPositionX[FReferenceBodyIndex];
+    AY := FPositionY[FReferenceBodyIndex];
+    Exit;
+  end;
   if ATimeDays >= Points[High(Points)].TimeDays then
   begin
-    AX := Points[High(Points)].XAU;
-    AY := Points[High(Points)].YAU;
+    DeltaTime := FCurrentTimeDays - Points[High(Points)].TimeDays;
+    if DeltaTime > 0.0 then
+    begin
+      Ratio := (ATimeDays - Points[High(Points)].TimeDays) / DeltaTime;
+      AX := Points[High(Points)].XAU +
+        Ratio * (FPositionX[FReferenceBodyIndex] -
+          Points[High(Points)].XAU);
+      AY := Points[High(Points)].YAU +
+        Ratio * (FPositionY[FReferenceBodyIndex] -
+          Points[High(Points)].YAU);
+    end
+    else
+    begin
+      AX := FPositionX[FReferenceBodyIndex];
+      AY := FPositionY[FReferenceBodyIndex];
+    end;
     Exit;
   end;
 
