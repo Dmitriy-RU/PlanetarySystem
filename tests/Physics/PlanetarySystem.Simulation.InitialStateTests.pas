@@ -59,7 +59,7 @@ var
 begin
   Result := TScenario.Create;
   try
-    Star := Result.AddCentralStar('Test star', 1.0, 0.01);
+    Result.AddCentralStar('Test star', 1.0, 0.01);
     Planet := Result.AddBody('Test planet', bkPlanet, 1.0E-3, 1.0E-4);
     SetCircularOrbit(Planet, 1.0);
     Satellite := Result.AddSatellite(Planet.Id, 'Test satellite',
@@ -75,7 +75,7 @@ end;
 
 function CreateMultiBodyScenario: TScenario;
 var
-  Star, PlanetA, PlanetB, SatelliteA, SatelliteB: TScenarioBody;
+  PlanetA, PlanetB, SatelliteA, SatelliteB: TScenarioBody;
   Orbit: TScenarioOrbitDefinition;
 begin
   Result := TScenario.Create;
