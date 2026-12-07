@@ -23,3 +23,11 @@ The initial scene contains a two-body Sun–Earth system initialized in an appro
 ## Scope
 
 This is the initial 2D presentation layer. It does not yet include 3D rendering, orbit prediction, selectable bodies, object property panels, or loading arbitrary system files. The motion trail is sampled from published simulation snapshots, so it represents the displayed history rather than a mathematically reconstructed full orbit.
+
+
+## Reference body
+
+- Right-click a body in the object tree and choose **Center visualization here** to display the system in coordinates relative to that body.
+- The selected reference body is placed at the center of the workspace. Current body positions and historical trajectories are translated relative to the reference body's position at the corresponding time.
+- Selecting a star uses the system-scale default zoom; selecting another body switches to a close-up scale suitable for inspecting nearby satellites. The mouse wheel remains available for further zooming.
+- This setting affects visualization only. It does not modify physical positions, velocities, the simulation state, or gravitational calculations.
