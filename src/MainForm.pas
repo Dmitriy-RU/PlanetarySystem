@@ -136,10 +136,12 @@ type
     procedure WorkspaceCreateCentralStarClick(Sender: TObject);
     procedure WorkspaceCreatePlanetClick(Sender: TObject);
     procedure WorkspaceCreateSatelliteClick(Sender: TObject);
+    procedure EditBodyPropertiesClick(Sender: TObject);
     procedure WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
     procedure CreatePlanetAt(const AWorldX, AWorldY: Double);
     procedure CreateSatelliteAt(const AWorldX, AWorldY: Double);
     procedure RebuildEngineFromScenario;
+    function ScenarioMatchesEngine: Boolean;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -424,6 +426,7 @@ begin
   FPropertiesMenuItem := TMenuItem.Create(FObjectTreePopup);
   FPropertiesMenuItem.Caption := 'Properties...';
   FPropertiesMenuItem.Enabled := False;
+  FPropertiesMenuItem.OnClick := EditBodyPropertiesClick;
   FObjectTreePopup.Items.Add(FPropertiesMenuItem);
   FVisibilityMenuItem := TMenuItem.Create(FObjectTreePopup);
   FVisibilityMenuItem.Caption := 'Hide';
@@ -465,6 +468,7 @@ begin
   FWorkspacePropertiesMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspacePropertiesMenuItem.Caption := 'Properties...';
   FWorkspacePropertiesMenuItem.Enabled := False;
+  FWorkspacePropertiesMenuItem.OnClick := EditBodyPropertiesClick;
   FWorkspacePopup.Items.Add(FWorkspacePropertiesMenuItem);
   FWorkspaceVisibilityMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspaceVisibilityMenuItem.Caption := 'Hide';
@@ -690,7 +694,9 @@ begin
   FPopupBodyIndex := NativeInt(Node.Data) - 1;
   FCenterViewMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
-  FPropertiesMenuItem.Enabled := False;
+  FPropertiesMenuItem.Enabled := Assigned(FScenario) and
+    (FPopupBodyIndex >= 0) and
+    (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEngine;
   FDeleteMenuItem.Enabled := False;
   if Assigned(FScenario) and Assigned(FEngine) and
      (FEngine.Status = ssIdle) and
@@ -789,7 +795,10 @@ begin
     end;
   end;
 
-  FWorkspacePropertiesMenuItem.Enabled := False;
+  FWorkspacePropertiesMenuItem.Enabled := Assigned(FScenario) and
+    (FWorkspacePopupBodyIndex >= 0) and
+    (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
+    ScenarioMatchesEngine;
   FWorkspaceDeleteMenuItem.Enabled := False;
   FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
   if FWorkspacePopupBodyIndex >= 0 then
@@ -800,6 +809,30 @@ begin
       FWorkspaceVisibilityMenuItem.Caption := 'Show';
   end;
   FWorkspaceResetViewMenuItem.Enabled := True;
+end;
+
+function TForm1.ScenarioMatchesEngine: Boolean;
+var
+  Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
+  I: Integer;
+begin
+  Result := False;
+  if not Assigned(FScenario) or not Assigned(FEngine) or
+     (FEngine.Status <> ssIdle) then
+    Exit;
+
+  Snapshot := FEngine.GetSnapshot(Trajectories);
+  try
+    if Snapshot.BodyCount <> FScenario.BodyCount then
+      Exit;
+    for I := 0 to FScenario.BodyCount - 1 do
+      if Snapshot.BodyInfo[I].Id <> FScenario.Bodies[I].Id then
+        Exit;
+    Result := True;
+  finally
+    Snapshot.Free;
+  end;
 end;
 
 procedure TForm1.RebuildEngineFromScenario;
@@ -1074,6 +1107,86 @@ begin
   FCreateSatelliteMode := True;
   SetStatusMessage('Click the workspace to set the satellite initial position; right-click to cancel');
 end;
+
+procedure TForm1.EditBodyPropertiesClick(Sender: TObject);
+var
+  BodyIndex: Integer;
+  BodyId: TBodyId;
+  Values: array[0..2] of string;
+  Prompts: array[0..2] of string;
+  FS: TFormatSettings;
+  MassSolar, PhysicalRadiusAU: Double;
+  Candidate, PreviousScenario: TScenario;
+  Body: TScenarioBody;
+  ErrorText: string;
+begin
+  if not ScenarioMatchesEngine then
+    Exit;
+
+  if Sender = FPropertiesMenuItem then
+    BodyIndex := FPopupBodyIndex
+  else
+    BodyIndex := FWorkspacePopupBodyIndex;
+
+  if (BodyIndex < 0) or (BodyIndex >= FScenario.BodyCount) then
+    Exit;
+
+  BodyId := FScenario.Bodies[BodyIndex].Id;
+  Values[0] := FScenario.Bodies[BodyIndex].Name;
+  FS := TFormatSettings.Invariant;
+  Values[1] := FloatToStr(FScenario.Bodies[BodyIndex].MassSolar, FS);
+  Values[2] := FloatToStr(
+    FScenario.Bodies[BodyIndex].PhysicalRadiusAU, FS);
+  Prompts[0] := 'Name';
+  Prompts[1] := 'Mass (solar masses)';
+  Prompts[2] := 'Physical radius (AU)';
+
+  if not InputQuery('Object properties', Prompts, Values) then
+    Exit;
+
+  if (Trim(Values[0]) = '') or
+     not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
+     not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FS) or
+     IsNan(MassSolar) or IsInfinite(MassSolar) or
+     IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
+     (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) then
+  begin
+    MessageDlg('Enter a non-empty name and positive finite mass and physical radius. Use a dot as the decimal separator.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  Candidate := TScenario.FromJSON(FScenario.ToJSON);
+  try
+    Body := Candidate.FindBody(BodyId);
+    if Body = nil then
+      raise EInvalidOperation.Create('The selected object no longer exists.');
+    Body.Name := Trim(Values[0]);
+    Body.MassSolar := MassSolar;
+    Body.PhysicalRadiusAU := PhysicalRadiusAU;
+
+    if not Candidate.Validate(ErrorText) then
+      raise EArgumentException.Create(ErrorText);
+
+    PreviousScenario := FScenario;
+    FScenario := Candidate;
+    try
+      RebuildEngineFromScenario;
+      Candidate := nil;
+      PreviousScenario.Free;
+      SetStatusMessage('Object properties updated');
+    except
+      FScenario := PreviousScenario;
+      raise;
+    end;
+  except
+    on E: Exception do
+      MessageDlg('Object properties could not be updated.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+  end;
+  Candidate.Free;
+end;
+
 
 procedure TForm1.CreateSatelliteAt(const AWorldX, AWorldY: Double);
 var
