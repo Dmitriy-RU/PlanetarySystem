@@ -80,7 +80,7 @@ var
 begin
   Result := TScenario.Create;
   try
-    Star := Result.AddCentralStar('Test star', 1.0, 0.01);
+    Result.AddCentralStar('Test star', 1.0, 0.01);
 
     PlanetA := Result.AddBody('Planet A', bkPlanet, 1.0E-3, 1.0E-4);
     SetCircularOrbit(PlanetA, 1.0);
