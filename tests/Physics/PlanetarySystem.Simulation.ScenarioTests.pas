@@ -363,6 +363,46 @@ begin
   ExpectScenarioJSONRejected(JSON, 'Unsupported scenario version');
 end;
 
+procedure TestJSONRejectsInvalidSyntax;
+begin
+  ExpectScenarioJSONRejected('{"Format":',
+    'Invalid JSON syntax');
+end;
+
+procedure TestJSONRejectsNonObjectRoot;
+begin
+  ExpectScenarioJSONRejected('[]', 'Non-object JSON root');
+end;
+
+procedure TestJSONRejectsMissingRequiredField;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON, '  "Notes": "",' + sLineBreak, '');
+  ExpectScenarioJSONRejected(JSON, 'Missing required Notes field');
+end;
+
+procedure TestJSONRejectsWrongVersionType;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"Version": 1', '"Version": "1"');
+  ExpectScenarioJSONRejected(JSON, 'Version has string type');
+end;
+
+procedure TestJSONRejectsWrongNestedValueType;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"Prograde": true', '"Prograde": "true"');
+  ExpectScenarioJSONRejected(JSON, 'Orbital Boolean has string type');
+end;
+
 procedure RunJSONRejectionCase(const AName: string;
   ATest: TScenarioValidationTestProc);
 begin
@@ -395,6 +435,16 @@ begin
     TestJSONRejectsDuplicateBodyId);
   RunJSONRejectionCase('Unsupported version rejected',
     TestJSONRejectsUnsupportedVersion);
+  RunJSONRejectionCase('Invalid JSON syntax rejected',
+    TestJSONRejectsInvalidSyntax);
+  RunJSONRejectionCase('Non-object JSON root rejected',
+    TestJSONRejectsNonObjectRoot);
+  RunJSONRejectionCase('Missing required field rejected',
+    TestJSONRejectsMissingRequiredField);
+  RunJSONRejectionCase('Wrong version value type rejected',
+    TestJSONRejectsWrongVersionType);
+  RunJSONRejectionCase('Wrong nested value type rejected',
+    TestJSONRejectsWrongNestedValueType);
   if ScenarioValidationFailures > 0 then
     raise Exception.CreateFmt('%d scenario JSON rejection test(s) failed.',
       [ScenarioValidationFailures]);
