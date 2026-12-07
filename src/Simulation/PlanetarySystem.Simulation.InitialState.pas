@@ -206,6 +206,9 @@ begin
   CenterZ := CenterZ / TotalMass;
   CenterVX := CenterVX / TotalMass;
   CenterVY := CenterVY / TotalMass;
+  RequireFinite(TotalMass, 'The total system mass is not finite.');
+  if TotalMass <= 0.0 then
+    raise EArgumentException.Create('The total system mass must be positive.');
   CenterVZ := CenterVZ / TotalMass;
 
   for I := 0 to AState.BodyCount - 1 do
@@ -226,7 +229,7 @@ class function TScenarioInitialStateBuilder.Build(
   const AScenario: TScenario): TSystemState;
 var
   ErrorText: string;
-  I, BodyIndex, PrimaryIndex, Pass, PendingCount: Integer;
+  I, PrimaryIndex, Pass, PendingCount: Integer;
   Body, Primary: TScenarioBody;
   RelativePosition, RelativeVelocity: TVector3D;
   BodyIndexById: TDictionary<UInt64, Integer>;
@@ -328,6 +331,15 @@ begin
       end;
 
       ShiftToBarycentricFrame(Result);
+      for I := 0 to Result.BodyCount - 1 do
+      begin
+        RequireFinite(Result.PositionXAU[I], 'Generated position X is not finite.');
+        RequireFinite(Result.PositionYAU[I], 'Generated position Y is not finite.');
+        RequireFinite(Result.PositionZAU[I], 'Generated position Z is not finite.');
+        RequireFinite(Result.VelocityXAUPerDay[I], 'Generated velocity X is not finite.');
+        RequireFinite(Result.VelocityYAUPerDay[I], 'Generated velocity Y is not finite.');
+        RequireFinite(Result.VelocityZAUPerDay[I], 'Generated velocity Z is not finite.');
+      end;
     finally
       BodyIndexById.Free;
     end;
