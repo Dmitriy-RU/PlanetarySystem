@@ -252,6 +252,9 @@ end;
 type
   TScenarioValidationTestProc = procedure;
 
+var
+  ScenarioValidationFailures: Integer;
+
 procedure RunValidationCase(const AName: string;
   ATest: TScenarioValidationTestProc);
 begin
@@ -264,7 +267,7 @@ begin
     begin
       Writeln('FAIL');
       Writeln('       ', E.ClassName, ': ', E.Message);
-      raise;
+      Inc(ScenarioValidationFailures);
     end;
   end;
 end;
@@ -276,6 +279,7 @@ end;
 
 procedure RunScenarioValidationTests;
 begin
+  ScenarioValidationFailures := 0;
   RunValidationCase('Empty scenario accepted', TestEmptyScenarioIsValid);
   RunValidationCase('Non-empty scenario requires central star',
     TestNonEmptyScenarioRequiresCentralStar);
@@ -290,6 +294,9 @@ begin
     TestInvalidInitialVelocityDirectionIsRejected);
   RunValidationCase('Duplicate body names rejected',
     TestDuplicateBodyNamesAreRejected);
+  if ScenarioValidationFailures > 0 then
+    raise Exception.CreateFmt('%d scenario validation test(s) failed.',
+      [ScenarioValidationFailures]);
 end;
 
 end.
