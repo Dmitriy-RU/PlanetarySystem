@@ -290,14 +290,17 @@ var
 begin
   Scenario := nil;
   try
-    Scenario := TScenario.FromJSON(AJSON);
-    raise Exception.Create(ATestName +
-      ': malformed scenario JSON was accepted.');
-  except
-    on E: EConvertError do
-      ;
+    try
+      Scenario := TScenario.FromJSON(AJSON);
+    except
+      on E: EConvertError do
+        Exit;
+    end;
+  finally
+    Scenario.Free;
   end;
-  Scenario.Free;
+  raise Exception.Create(ATestName +
+    ': malformed scenario JSON was accepted.');
 end;
 
 procedure TestJSONRejectsMissingSatelliteParent;
@@ -418,9 +421,6 @@ procedure RunScenarioSerializationTests;
 begin
   TestScenarioJSONRoundTripPreservesAllData;
 end;
-
-procedure RunScenarioJSONRejectionTests;
-forward;
 
 procedure RunScenarioValidationTests;
 begin
