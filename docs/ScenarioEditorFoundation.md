@@ -32,3 +32,12 @@ The existing checkpoint Save/Load commands remain checkpoint operations. They ar
 - The dialog requests the star name, mass in solar masses, and physical radius in AU. Numeric values use a dot as the decimal separator.
 - The star is created at the scenario's logical origin; the initial-state builder then produces the physical state and barycentric frame.
 - Creating the star rebuilds the idle simulation engine from the scenario while preserving its current integration and visualization settings. Checkpoint-loaded systems cannot be modified through this command.
+
+
+## Creating planets
+
+- On a free workspace area, choose **Create planet...** from the context menu. This command is available only when a central star exists, the simulation is idle, and the physical state still corresponds to the logical scenario.
+- The editor enters placement mode. Left-click a free point in the workspace to set the preliminary orbital phase; right-click cancels placement.
+- The planet dialog requests name, mass in solar masses, physical radius in AU, semi-major axis in AU, eccentricity, inclination, argument of periapsis, and true anomaly. The clicked direction pre-fills true anomaly; all values remain editable.
+- This first UI increment supports elliptic Keplerian orbits specified by semi-major axis. Other orbital-size modes and initial-velocity input remain supported by the scenario model and will receive dedicated editor controls later.
+- A candidate scenario is validated and converted to a physical state before it replaces the current scenario. On success, the idle engine and object tree are rebuilt.
