@@ -268,11 +268,11 @@ begin
         try
           // Put the satellite before its parent to exercise the builder's
           // deferred-placement pass using a valid serialized scenario.
-          BodyValue := TJSONValue.ParseJSONValue(Bodies.Items[2].ToJSON);
+          BodyValue := TJSONObject.ParseJSONValue(Bodies.Items[2].ToJSON);
           ReorderedBodies.AddElement(BodyValue);
-          BodyValue := TJSONValue.ParseJSONValue(Bodies.Items[0].ToJSON);
+          BodyValue := TJSONObject.ParseJSONValue(Bodies.Items[0].ToJSON);
           ReorderedBodies.AddElement(BodyValue);
-          BodyValue := TJSONValue.ParseJSONValue(Bodies.Items[1].ToJSON);
+          BodyValue := TJSONObject.ParseJSONValue(Bodies.Items[1].ToJSON);
           ReorderedBodies.AddElement(BodyValue);
 
           Pair := Root.RemovePair('Bodies');
