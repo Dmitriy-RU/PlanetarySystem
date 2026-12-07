@@ -60,6 +60,8 @@ type
     FWorkspaceDeleteMenuItem: TMenuItem;
     FWorkspaceResetViewMenuItem: TMenuItem;
     FWorkspaceCreateStarMenuItem: TMenuItem;
+    FWorkspaceCreatePlanetMenuItem: TMenuItem;
+    FCreatePlanetMode: Boolean;
     FWorkspacePopupBodyIndex: Integer;
     FPropertiesMenuItem: TMenuItem;
     FVisibilityMenuItem: TMenuItem;
@@ -127,6 +129,9 @@ type
     procedure WorkspaceShowHideClick(Sender: TObject);
     procedure WorkspaceResetViewClick(Sender: TObject);
     procedure WorkspaceCreateCentralStarClick(Sender: TObject);
+    procedure WorkspaceCreatePlanetClick(Sender: TObject);
+    procedure WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
+    procedure CreatePlanetAt(const AWorldX, AWorldY: Double);
     procedure RebuildEngineFromScenario;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
@@ -436,6 +441,7 @@ begin
   FView.Align := alClient;
   FView.OnBodySelected := ViewBodySelected;
   FView.OnWorkspaceContextMenu := ViewContextMenuRequested;
+  FView.OnWorkspaceClick := WorkspaceClicked;
 
   FWorkspacePopup := TPopupMenu.Create(Self);
   FWorkspacePopup.OnPopup := WorkspacePopupPopup;
@@ -455,6 +461,10 @@ begin
   FWorkspaceCreateStarMenuItem.Caption := 'Create central star...';
   FWorkspaceCreateStarMenuItem.OnClick := WorkspaceCreateCentralStarClick;
   FWorkspacePopup.Items.Add(FWorkspaceCreateStarMenuItem);
+  FWorkspaceCreatePlanetMenuItem := TMenuItem.Create(FWorkspacePopup);
+  FWorkspaceCreatePlanetMenuItem.Caption := 'Create planet...';
+  FWorkspaceCreatePlanetMenuItem.OnClick := WorkspaceCreatePlanetClick;
+  FWorkspacePopup.Items.Add(FWorkspaceCreatePlanetMenuItem);
   FWorkspacePopup.Items.Add(NewLine);
   FWorkspaceResetViewMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspaceResetViewMenuItem.Caption := 'Reset view';
@@ -679,6 +689,13 @@ var
   BodyIndex: Integer;
   ScreenPoint: TPoint;
 begin
+  if FCreatePlanetMode then
+  begin
+    FCreatePlanetMode := False;
+    SetStatusMessage('Planet placement cancelled');
+    Exit;
+  end;
+
   BodyIndex := FView.BodyIndexAt(X, Y);
   FWorkspacePopupBodyIndex := BodyIndex;
   if BodyIndex >= 0 then
@@ -697,6 +714,7 @@ var
   Trajectories: TTrajectorySnapshot;
 begin
   FWorkspaceCreateStarMenuItem.Enabled := False;
+  FWorkspaceCreatePlanetMenuItem.Enabled := False;
   if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
      Assigned(FEngine) and (FEngine.Status = ssIdle) and
      (FScenario.CentralStarId = 0) then
@@ -704,6 +722,19 @@ begin
     Snapshot := FEngine.GetSnapshot(Trajectories);
     try
       FWorkspaceCreateStarMenuItem.Enabled := Snapshot.BodyCount = 0;
+    finally
+      Snapshot.Free;
+    end;
+  end;
+
+  if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
+     Assigned(FEngine) and (FEngine.Status = ssIdle) and
+     (FScenario.CentralStarId <> 0) then
+  begin
+    Snapshot := FEngine.GetSnapshot(Trajectories);
+    try
+      FWorkspaceCreatePlanetMenuItem.Enabled :=
+        Snapshot.BodyCount = FScenario.BodyCount;
     finally
       Snapshot.Free;
     end;
@@ -816,6 +847,140 @@ begin
       MessageDlg('The central star could not be created.' + sLineBreak +
         E.Message, mtError, [mbOK], 0);
   end;
+end;
+
+procedure TForm1.WorkspaceCreatePlanetClick(Sender: TObject);
+begin
+  if not Assigned(FScenario) or not Assigned(FEngine) or
+     (FEngine.Status <> ssIdle) or (FScenario.CentralStarId = 0) then
+    Exit;
+  FCreatePlanetMode := True;
+  SetStatusMessage('Click the workspace to set the initial orbital phase; right-click to cancel');
+end;
+
+procedure TForm1.WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
+begin
+  if not FCreatePlanetMode then
+    Exit;
+  FCreatePlanetMode := False;
+  CreatePlanetAt(AWorldX, AWorldY);
+end;
+
+procedure TForm1.CreatePlanetAt(const AWorldX, AWorldY: Double);
+var
+  Values: array[0..7] of string;
+  Prompts: array[0..7] of string;
+  FS: TFormatSettings;
+  MassSolar, PhysicalRadiusAU, SemiMajorAxisAU, Eccentricity: Double;
+  InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyDeg: Double;
+  StarX, StarY: Double;
+  Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
+  I: Integer;
+  Candidate, PreviousScenario: TScenario;
+  Body: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
+  ErrorText: string;
+begin
+  if not Assigned(FScenario) or not Assigned(FEngine) or
+     (FEngine.Status <> ssIdle) or (FScenario.CentralStarId = 0) then
+    Exit;
+
+  Snapshot := FEngine.GetSnapshot(Trajectories);
+  try
+    if Snapshot.BodyCount <> FScenario.BodyCount then
+      Exit;
+    I := -1;
+    for I := 0 to Snapshot.BodyCount - 1 do
+      if Snapshot.BodyInfo[I].Id = FScenario.CentralStarId then
+        Break;
+    if (I < 0) or (I >= Snapshot.BodyCount) then
+      Exit;
+    StarX := Snapshot.PositionXAU[I];
+    StarY := Snapshot.PositionYAU[I];
+  finally
+    Snapshot.Free;
+  end;
+
+  TrueAnomalyDeg := RadToDeg(ArcTan2(AWorldY - StarY, AWorldX - StarX));
+  FS := TFormatSettings.Invariant;
+  Values[0] := 'Earth';
+  Values[1] := '0.000003003';
+  Values[2] := '0.0000426';
+  Values[3] := '1.0';
+  Values[4] := '0.0167';
+  Values[5] := '0.0';
+  Values[6] := '0.0';
+  Values[7] := FloatToStr(TrueAnomalyDeg, FS);
+  Prompts[0] := 'Name';
+  Prompts[1] := 'Mass (solar masses)';
+  Prompts[2] := 'Physical radius (AU)';
+  Prompts[3] := 'Semi-major axis (AU)';
+  Prompts[4] := 'Eccentricity (0 to less than 1)';
+  Prompts[5] := 'Inclination (degrees)';
+  Prompts[6] := 'Argument of periapsis (degrees)';
+  Prompts[7] := 'True anomaly (degrees)';
+  if not InputQuery('Create planet', Prompts, Values) then
+    Exit;
+
+  if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
+     not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FS) or
+     not TryStrToFloat(Trim(Values[3]), SemiMajorAxisAU, FS) or
+     not TryStrToFloat(Trim(Values[4]), Eccentricity, FS) or
+     not TryStrToFloat(Trim(Values[5]), InclinationDeg, FS) or
+     not TryStrToFloat(Trim(Values[6]), ArgumentPeriapsisDeg, FS) or
+     not TryStrToFloat(Trim(Values[7]), TrueAnomalyDeg, FS) or
+     IsNan(MassSolar) or IsInfinite(MassSolar) or
+     IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
+     IsNan(SemiMajorAxisAU) or IsInfinite(SemiMajorAxisAU) or
+     IsNan(Eccentricity) or IsInfinite(Eccentricity) or
+     IsNan(InclinationDeg) or IsInfinite(InclinationDeg) or
+     IsNan(ArgumentPeriapsisDeg) or IsInfinite(ArgumentPeriapsisDeg) or
+     IsNan(TrueAnomalyDeg) or IsInfinite(TrueAnomalyDeg) or
+     (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) or
+     (SemiMajorAxisAU <= 0.0) or (Eccentricity < 0.0) or
+     (Eccentricity >= 1.0) or (InclinationDeg < 0.0) or
+     (InclinationDeg > 180.0) then
+  begin
+    MessageDlg('Enter valid finite values. Mass, radius and semi-major axis must be positive; eccentricity must be in [0, 1); inclination must be in [0, 180]. Use a dot as the decimal separator.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  Candidate := TScenario.FromJSON(FScenario.ToJSON);
+  try
+    Body := Candidate.AddBody(Trim(Values[0]), bkPlanet, MassSolar,
+      PhysicalRadiusAU);
+    Orbit := Body.Orbit;
+    Orbit.Mode := somKeplerianElements;
+    Orbit.SizeMode := osmSemiMajorAxis;
+    Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
+    Orbit.Eccentricity := Eccentricity;
+    Orbit.InclinationRad := DegToRad(InclinationDeg);
+    Orbit.ArgumentPeriapsisRad := DegToRad(ArgumentPeriapsisDeg);
+    Orbit.TrueAnomalyRad := DegToRad(TrueAnomalyDeg);
+    Body.Orbit := Orbit;
+
+    if not Candidate.Validate(ErrorText) then
+      raise EArgumentException.Create(ErrorText);
+
+    PreviousScenario := FScenario;
+    FScenario := Candidate;
+    try
+      RebuildEngineFromScenario;
+      Candidate := nil;
+      PreviousScenario.Free;
+      SetStatusMessage('Planet created');
+    except
+      FScenario := PreviousScenario;
+      raise;
+    end;
+  except
+    on E: Exception do
+      MessageDlg('The planet could not be created.' + sLineBreak + E.Message,
+        mtError, [mbOK], 0);
+  end;
+  Candidate.Free;
 end;
 
 procedure TForm1.WorkspaceShowHideClick(Sender: TObject);
