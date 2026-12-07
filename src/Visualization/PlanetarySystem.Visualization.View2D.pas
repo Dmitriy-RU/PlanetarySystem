@@ -33,6 +33,7 @@ type
     FMouseDownPoint: TPoint;
     FSelectedBodyIndex: Integer;
     FReferenceBodyIndex: Integer;
+    FReferenceBodyId: TBodyId;
     FReferenceTrajectoryIndex: Integer;
     FBodyVisible: TArray<Boolean>;
     function ReferencePositionAtTime(const ATimeDays: Double;
@@ -88,6 +89,7 @@ begin
   FZoom := 180.0;
   FSelectedBodyIndex := -1;
   FReferenceBodyIndex := -1;
+  FReferenceBodyId := 0;
   FReferenceTrajectoryIndex := -1;
   FCameraX := 0.0;
   FCameraY := 0.0;
@@ -137,18 +139,20 @@ begin
 end;
 
 procedure TSystemView.SetReferenceBodyIndex(const ABodyIndex: Integer);
+var
+  I: Integer;
 begin
   if (ABodyIndex < 0) or (ABodyIndex >= Length(FBodyInfo)) then
     Exit;
   FReferenceBodyIndex := ABodyIndex;
+  FReferenceBodyId := FBodyInfo[ABodyIndex].Id;
   FReferenceTrajectoryIndex := -1;
-  if Length(FTrajectories) > 0 then
-    for var I := 0 to High(FTrajectories) do
-      if FTrajectories[I].BodyId = FBodyInfo[ABodyIndex].Id then
-      begin
-        FReferenceTrajectoryIndex := I;
-        Break;
-      end;
+  for I := 0 to High(FTrajectories) do
+    if FTrajectories[I].BodyId = FReferenceBodyId then
+    begin
+      FReferenceTrajectoryIndex := I;
+      Break;
+    end;
   ResetCamera;
 end;
 
@@ -208,17 +212,25 @@ begin
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
   FTrajectories := Copy(ATrajectories, 0, Length(ATrajectories));
-  if (FReferenceBodyIndex < 0) or
-     (FReferenceBodyIndex >= AState.BodyCount) then
-  begin
-    FReferenceBodyIndex := -1;
+  FReferenceBodyIndex := -1;
+  if FReferenceBodyId <> 0 then
+    for I := 0 to AState.BodyCount - 1 do
+      if AState.BodyInfo[I].Id = FReferenceBodyId then
+      begin
+        FReferenceBodyIndex := I;
+        Break;
+      end;
+  if FReferenceBodyIndex < 0 then
     for I := 0 to AState.BodyCount - 1 do
       if AState.BodyInfo[I].Kind = bkStar then
       begin
         FReferenceBodyIndex := I;
         Break;
       end;
-  end;
+  if FReferenceBodyIndex >= 0 then
+    FReferenceBodyId := AState.BodyInfo[FReferenceBodyIndex].Id
+  else
+    FReferenceBodyId := 0;
   FReferenceTrajectoryIndex := -1;
   if FReferenceBodyIndex >= 0 then
     for I := 0 to High(FTrajectories) do
@@ -437,6 +449,7 @@ begin
     Canvas.Polyline(LPoints);
   end;
 
+  ReferencePositionAtTime(FCurrentTimeDays, LReferenceX, LReferenceY);
   for I := 0 to Length(FBodyInfo) - 1 do
   begin
     if not IsBodyVisible(I) then
@@ -538,7 +551,7 @@ var
   LBestIndex, LDistanceSquared, I: Integer;
   LBestDistanceSquared: Integer;
   LPoint: TPoint;
-  WorldX, WorldY: Double;
+  WorldX, WorldY, ReferenceX, ReferenceY: Double;
 begin
   inherited;
   if Button = mbLeft then
@@ -550,6 +563,7 @@ begin
     begin
       LBestIndex := -1;
       LBestDistanceSquared := 12 * 12;
+      ReferencePositionAtTime(FCurrentTimeDays, ReferenceX, ReferenceY);
       for I := 0 to High(FBodyInfo) do
       begin
         LPoint := WorldToScreen(FPositionX[I] - ReferenceX,
