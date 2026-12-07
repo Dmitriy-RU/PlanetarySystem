@@ -694,7 +694,8 @@ begin
   FPopupBodyIndex := NativeInt(Node.Data) - 1;
   FCenterViewMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
-  FPropertiesMenuItem.Enabled := (FPopupBodyIndex >= 0) and
+  FPropertiesMenuItem.Enabled := Assigned(FScenario) and
+    (FPopupBodyIndex >= 0) and
     (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEngine;
   FDeleteMenuItem.Enabled := False;
   if Assigned(FScenario) and Assigned(FEngine) and
@@ -794,7 +795,7 @@ begin
     end;
   end;
 
-  FWorkspacePropertiesMenuItem.Enabled :=
+  FWorkspacePropertiesMenuItem.Enabled := Assigned(FScenario) and
     (FWorkspacePopupBodyIndex >= 0) and
     (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
     ScenarioMatchesEngine;
