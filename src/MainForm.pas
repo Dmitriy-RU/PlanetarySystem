@@ -67,6 +67,7 @@ type
     FVisibilityMenuItem: TMenuItem;
     FDeleteMenuItem: TMenuItem;
     FCreateSatelliteMenuItem: TMenuItem;
+    FCenterViewMenuItem: TMenuItem;
     FPopupBodyIndex: Integer;
     FCreateSatelliteMode: Boolean;
     FSatelliteParentIndex: Integer;
@@ -127,6 +128,7 @@ type
       Shift: TShiftState; X, Y: Integer);
     procedure ObjectTreePopupPopup(Sender: TObject);
     procedure ObjectTreeShowHideClick(Sender: TObject);
+    procedure ObjectTreeCenterViewClick(Sender: TObject);
     procedure ViewContextMenuRequested(Sender: TObject; X, Y: Integer);
     procedure WorkspacePopupPopup(Sender: TObject);
     procedure WorkspaceShowHideClick(Sender: TObject);
@@ -431,6 +433,10 @@ begin
   FDeleteMenuItem.Caption := 'Delete';
   FDeleteMenuItem.Enabled := False;
   FObjectTreePopup.Items.Add(FDeleteMenuItem);
+  FCenterViewMenuItem := TMenuItem.Create(FObjectTreePopup);
+  FCenterViewMenuItem.Caption := 'Center visualization here';
+  FCenterViewMenuItem.OnClick := ObjectTreeCenterViewClick;
+  FObjectTreePopup.Items.Add(FCenterViewMenuItem);
   FCreateSatelliteMenuItem := TMenuItem.Create(FObjectTreePopup);
   FCreateSatelliteMenuItem.Caption := 'Create natural satellite...';
   FCreateSatelliteMenuItem.OnClick := WorkspaceCreateSatelliteClick;
@@ -671,6 +677,7 @@ var
 begin
   FPopupBodyIndex := -1;
   FCreateSatelliteMenuItem.Enabled := False;
+  FCenterViewMenuItem.Enabled := False;
   Node := FObjectTree.Selected;
   if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
   begin
@@ -681,6 +688,8 @@ begin
   end;
 
   FPopupBodyIndex := NativeInt(Node.Data) - 1;
+  FCenterViewMenuItem.Enabled :=
+    (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
   FPropertiesMenuItem.Enabled := False;
   FDeleteMenuItem.Enabled := False;
   if Assigned(FScenario) and Assigned(FEngine) and
@@ -709,6 +718,16 @@ begin
     Exit;
   FView.SetBodyVisible(FPopupBodyIndex,
     not FView.IsBodyVisible(FPopupBodyIndex));
+end;
+
+procedure TForm1.ObjectTreeCenterViewClick(Sender: TObject);
+begin
+  if (FPopupBodyIndex < 0) or
+     (FPopupBodyIndex >= FScenario.BodyCount) then
+    Exit;
+  FView.SetReferenceBodyIndex(FPopupBodyIndex);
+  SetStatusMessage('Visualization centered on ' +
+    FScenario.Bodies[FPopupBodyIndex].Name);
 end;
 
 procedure TForm1.ViewContextMenuRequested(Sender: TObject; X, Y: Integer);
