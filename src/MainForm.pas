@@ -722,7 +722,8 @@ end;
 
 procedure TForm1.ObjectTreeCenterViewClick(Sender: TObject);
 begin
-  if (FPopupBodyIndex < 0) or
+  if not Assigned(FScenario) or
+     (FPopupBodyIndex < 0) or
      (FPopupBodyIndex >= FScenario.BodyCount) then
     Exit;
   FView.SetReferenceBodyIndex(FPopupBodyIndex);
