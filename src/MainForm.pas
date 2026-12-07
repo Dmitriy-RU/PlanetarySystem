@@ -19,6 +19,8 @@ uses
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
+  PlanetarySystem.Simulation.Scenario,
+  PlanetarySystem.Simulation.InitialState,
   PlanetarySystem.Simulation.Events,
   PlanetarySystem.Simulation.Checkpoint,
   PlanetarySystem.Simulation.Persistence,
@@ -32,6 +34,7 @@ type
   TForm1 = class(TForm)
   private
     FEngine: TSimulationEngine;
+    FScenario: TScenario;
     FMainPlacementRestored: Boolean;
     FView: TSystemView;
     FDiagnosticsWindow: TForm;
@@ -127,7 +130,7 @@ type
     procedure UpdateDiagnostics(const AState: TSystemState;
       const ASetReference: Boolean = False);
     procedure UpdateOrbitalElements(const AState: TSystemState);
-    function CreateInitialSystem: TSystemState;
+    procedure PopulateObjectTree;
   published
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
@@ -151,39 +154,6 @@ begin
   Result := Sqrt(Sqr(AVector.X) + Sqr(AVector.Y) + Sqr(AVector.Z));
 end;
 
-procedure SetKeplerianBodyState(const AState: TSystemState;
-  const ABodyIndex: Integer; const AMassSolar, ASemiMajorAxisAU,
-  AEccentricity, AArgumentPeriapsisRad, ATrueAnomalyRad: Double);
-var
-  P, Radius, Mu, VelocityScale: Double;
-  XPerifocal, YPerifocal, VXPerifocal, VYPerifocal: Double;
-  CosOmega, SinOmega: Double;
-begin
-  P := ASemiMajorAxisAU * (1.0 - Sqr(AEccentricity));
-  Radius := P / (1.0 + AEccentricity * Cos(ATrueAnomalyRad));
-  Mu := GravitationalConstantAU3PerSolarMassDay2 *
-    (1.0 + AMassSolar);
-  VelocityScale := Sqrt(Mu / P);
-
-  XPerifocal := Radius * Cos(ATrueAnomalyRad);
-  YPerifocal := Radius * Sin(ATrueAnomalyRad);
-  VXPerifocal := -VelocityScale * Sin(ATrueAnomalyRad);
-  VYPerifocal := VelocityScale *
-    (AEccentricity + Cos(ATrueAnomalyRad));
-
-  CosOmega := Cos(AArgumentPeriapsisRad);
-  SinOmega := Sin(AArgumentPeriapsisRad);
-
-  AState.PositionXAU[ABodyIndex] :=
-    XPerifocal * CosOmega - YPerifocal * SinOmega;
-  AState.PositionYAU[ABodyIndex] :=
-    XPerifocal * SinOmega + YPerifocal * CosOmega;
-  AState.VelocityXAUPerDay[ABodyIndex] :=
-    VXPerifocal * CosOmega - VYPerifocal * SinOmega;
-  AState.VelocityYAUPerDay[ABodyIndex] :=
-    VXPerifocal * SinOmega + VYPerifocal * CosOmega;
-end;
-
 destructor TForm1.Destroy;
 begin
   SaveWindowPlacement(Self, 'Main');
@@ -199,112 +169,97 @@ begin
     FEngine.Free;
     FEngine := nil;
   end;
+  FreeAndNil(FScenario);
   inherited;
 end;
 
-function TForm1.CreateInitialSystem: TSystemState;
+procedure TForm1.PopulateObjectTree;
 var
-  InnerMass, OuterMass, AsteroidMass, TotalMass: Double;
-  InnerVelocity, OuterVelocity: Double;
-  CenterX, CenterY, CenterVelocityX, CenterVelocityY: Double;
-  I: Integer;
+  RootNode, ParentNode: TTreeNode;
+  BodyNodes: TArray<TTreeNode>;
+  Body, ParentBody: TScenarioBody;
+  I, J, ParentIndex: Integer;
+  BodyName: string;
 begin
-  Result := TSystemState.Create;
+  if not Assigned(FScenario) or not Assigned(FObjectTree) then
+    Exit;
+
+  SetLength(BodyNodes, FScenario.BodyCount);
+  FObjectTree.Items.BeginUpdate;
   try
-    Result.SetBodyCount(5);
+    FObjectTree.Items.Clear;
+    RootNode := FObjectTree.Items.Add(nil, 'System');
 
-    InnerMass := 0.001;
-    OuterMass := 0.0005;
-    AsteroidMass := 1.0E-10;
-
-    InnerVelocity := Sqrt(
-      GravitationalConstantAU3PerSolarMassDay2 * (1.0 + InnerMass));
-    OuterVelocity := Sqrt(
-      GravitationalConstantAU3PerSolarMassDay2 * (1.0 + OuterMass) / 1.6);
-
-    Result.BodyInfo[0].Id := 1;
-    Result.BodyInfo[0].Name := 'Star';
-    Result.BodyInfo[0].Kind := bkStar;
-    Result.MassSolar[0] := 1.0;
-    Result.RadiusAU[0] := 0.00465047;
-
-    Result.BodyInfo[1].Id := 2;
-    Result.BodyInfo[1].Name := 'Inner planet';
-    Result.BodyInfo[1].Kind := bkPlanet;
-    Result.MassSolar[1] := InnerMass;
-    Result.RadiusAU[1] := 4.0E-5;
-    Result.PositionXAU[1] := 1.0;
-    Result.VelocityYAUPerDay[1] := InnerVelocity;
-
-    Result.BodyInfo[2].Id := 3;
-    Result.BodyInfo[2].Name := 'Outer planet';
-    Result.BodyInfo[2].Kind := bkPlanet;
-    Result.MassSolar[2] := OuterMass;
-    Result.RadiusAU[2] := 3.0E-5;
-    Result.PositionXAU[2] := -1.6;
-    Result.VelocityYAUPerDay[2] := -OuterVelocity;
-
-    // Both eccentric asteroid orbits cross the nominal orbital radii of
-    // both planets (1.0 AU and 1.6 AU). Their different apsidal directions
-    // and phases produce distinct trajectories in the 2D demonstration.
-    Result.BodyInfo[3].Id := 4;
-    Result.BodyInfo[3].Name := 'Crossing asteroid A';
-    Result.BodyInfo[3].Kind := bkAsteroid;
-    Result.MassSolar[3] := AsteroidMass;
-    Result.RadiusAU[3] := 2.0E-6;
-    SetKeplerianBodyState(Result, 3, AsteroidMass,
-      1.3, 0.5, 0.0, Pi / 3.0);
-
-    Result.BodyInfo[4].Id := 5;
-    Result.BodyInfo[4].Name := 'Crossing asteroid B';
-    Result.BodyInfo[4].Kind := bkAsteroid;
-    Result.MassSolar[4] := AsteroidMass;
-    Result.RadiusAU[4] := 2.0E-6;
-    SetKeplerianBodyState(Result, 4, AsteroidMass,
-      1.3, 0.5, Pi / 3.0, 4.0 * Pi / 3.0);
-
-    // Shift all five bodies to the barycentric frame.
-    TotalMass := 0.0;
-    CenterX := 0.0;
-    CenterY := 0.0;
-    CenterVelocityX := 0.0;
-    CenterVelocityY := 0.0;
-    for I := 0 to Result.BodyCount - 1 do
+    for I := 0 to FScenario.GroupCount - 1 do
     begin
-      TotalMass := TotalMass + Result.MassSolar[I];
-      CenterX := CenterX + Result.MassSolar[I] * Result.PositionXAU[I];
-      CenterY := CenterY + Result.MassSolar[I] * Result.PositionYAU[I];
-      CenterVelocityX := CenterVelocityX +
-        Result.MassSolar[I] * Result.VelocityXAUPerDay[I];
-      CenterVelocityY := CenterVelocityY +
-        Result.MassSolar[I] * Result.VelocityYAUPerDay[I];
+      ParentNode := FObjectTree.Items.AddChild(
+        RootNode, FScenario.Groups[I].Name);
+      ParentNode.Expand(False);
     end;
-    CenterX := CenterX / TotalMass;
-    CenterY := CenterY / TotalMass;
-    CenterVelocityX := CenterVelocityX / TotalMass;
-    CenterVelocityY := CenterVelocityY / TotalMass;
 
-    for I := 0 to Result.BodyCount - 1 do
+    for I := 0 to FScenario.BodyCount - 1 do
     begin
-      Result.PositionXAU[I] := Result.PositionXAU[I] - CenterX;
-      Result.PositionYAU[I] := Result.PositionYAU[I] - CenterY;
-      Result.VelocityXAUPerDay[I] :=
-        Result.VelocityXAUPerDay[I] - CenterVelocityX;
-      Result.VelocityYAUPerDay[I] :=
-        Result.VelocityYAUPerDay[I] - CenterVelocityY;
+      Body := FScenario.Bodies[I];
+      if Body.Kind = bkNaturalSatellite then
+        Continue;
+
+      BodyName := Body.Name;
+      if BodyName = '' then
+        BodyName := Format('Body %d', [I + 1]);
+
+      ParentNode := RootNode;
+      if Body.Kind <> bkStar then
+        for J := 0 to FScenario.GroupCount - 1 do
+          if FScenario.Groups[J].Id = Body.GroupId then
+          begin
+            ParentNode := RootNode.GetFirstChild;
+            while (ParentNode <> nil) and
+              (ParentNode.Text <> FScenario.Groups[J].Name) do
+              ParentNode := ParentNode.GetNextSibling;
+            Break;
+          end;
+
+      BodyNodes[I] := FObjectTree.Items.AddChild(ParentNode, BodyName);
+      BodyNodes[I].Data := Pointer(NativeInt(I + 1));
     end;
-  except
-    Result.Free;
-    raise;
+
+    for I := 0 to FScenario.BodyCount - 1 do
+    begin
+      Body := FScenario.Bodies[I];
+      if Body.Kind <> bkNaturalSatellite then
+        Continue;
+
+      ParentIndex := -1;
+      ParentBody := FScenario.FindBody(Body.ParentBodyId);
+      if ParentBody <> nil then
+        for J := 0 to FScenario.BodyCount - 1 do
+          if FScenario.Bodies[J].Id = ParentBody.Id then
+          begin
+            ParentIndex := J;
+            Break;
+          end;
+
+      ParentNode := RootNode;
+      if (ParentIndex >= 0) and (BodyNodes[ParentIndex] <> nil) then
+        ParentNode := BodyNodes[ParentIndex];
+
+      BodyName := Body.Name;
+      if BodyName = '' then
+        BodyName := Format('Body %d', [I + 1]);
+
+      BodyNodes[I] := FObjectTree.Items.AddChild(ParentNode, BodyName);
+      BodyNodes[I].Data := Pointer(NativeInt(I + 1));
+    end;
+
+    RootNode.Expand(False);
+  finally
+    FObjectTree.Items.EndUpdate;
   end;
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
 var
   InitialState: TSystemState;
-  RootNode: TTreeNode;
-  BodyName: string;
-  I: Integer;
   TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
   AdaptiveTrajectoryRecording: Boolean;
   EncounterInfluenceThreshold, EncounterPredictionHorizonDays: Double;
@@ -612,7 +567,8 @@ begin
   FEncounterPredictionHorizonDays := EncounterPredictionHorizonDays;
   LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU,
     AdaptiveTrajectoryRecording);
-  InitialState := CreateInitialSystem;
+  FScenario := TScenario.Create;
+  InitialState := TScenarioInitialStateBuilder.Build(FScenario);
   try
     FEngine := TSimulationEngine.Create(InitialState);
     FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
@@ -626,26 +582,13 @@ begin
     FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
     FView.UpdateState(InitialState, FEngine.GetTrajectoriesSnapshot,
       FEngine.TrajectoryHistoryDays);
-    FObjectTree.Items.BeginUpdate;
-    try
-      RootNode := FObjectTree.Items.Add(nil, 'System');
-      for I := 0 to InitialState.BodyCount - 1 do
-      begin
-        BodyName := InitialState.BodyInfo[I].Name;
-        if BodyName = '' then
-          BodyName := Format('Body %d', [I + 1]);
-        FObjectTree.Items.AddChild(RootNode, BodyName).Data :=
-          Pointer(NativeInt(I + 1));
-      end;
-      RootNode.Expand(False);
-    finally
-      FObjectTree.Items.EndUpdate;
-    end;
+    PopulateObjectTree;
     FDisplayedTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTimeDays := InitialState.TimeDays;
     FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
     UpdateDiagnostics(InitialState, True);
     UpdateOrbitalElements(InitialState);
+    FStartButton.Enabled := FScenario.CentralStarId <> 0;
   finally
     InitialState.Free;
   end;
@@ -779,8 +722,6 @@ begin
   FUpdatingObjectSelection := True;
   try
     Node := FObjectTree.Items.GetFirstNode;
-    if Node <> nil then
-      Node := Node.GetFirstChild;
     while Node <> nil do
     begin
       if (Node.Data <> nil) and
@@ -789,7 +730,7 @@ begin
         FObjectTree.Selected := Node;
         Exit;
       end;
-      Node := Node.GetNextSibling;
+      Node := Node.GetNext;
     end;
   finally
     FUpdatingObjectSelection := False;
@@ -955,7 +896,7 @@ begin
       FLastSpeedSampleTimeDays := FDisplayedTimeDays;
       FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
 //      FAdaptivePlaybackRate := Max(0.001, FTargetSimulationDaysPerSecond);
-      FStartButton.Enabled := True;
+      FStartButton.Enabled := Checkpoint.State.BodyCount > 0;
       FPauseButton.Enabled := False;
       FStopButton.Enabled := False;
       FPauseButton.Caption := 'Pause';

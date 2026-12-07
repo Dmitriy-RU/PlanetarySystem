@@ -119,6 +119,16 @@ var
 begin
   Scenario := TScenario.Create;
   try
+    State := TScenarioInitialStateBuilder.Build(Scenario);
+    try
+      if State.BodyCount <> 0 then
+        raise Exception.Create('An empty scenario must generate an empty physical state.');
+      if not State.Validate(ErrorText) then
+        raise Exception.Create('Empty generated state is invalid: ' + ErrorText);
+    finally
+      State.Free;
+    end;
+
     Star := Scenario.AddCentralStar('Sun', 1.0, 0.00465047);
     Planet := Scenario.AddBody('Earth', bkPlanet, 3.003E-6, 4.2635E-5);
     Moon := Scenario.AddSatellite(Planet.Id, 'Moon', 3.694E-8, 1.1614E-5);
