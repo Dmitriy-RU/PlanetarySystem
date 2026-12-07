@@ -19,6 +19,7 @@ uses
   PlanetarySystem.Physics.ThreeBodyTests in 'PlanetarySystem.Physics.ThreeBodyTests.pas',
   PlanetarySystem.Simulation.EngineTests in 'PlanetarySystem.Simulation.EngineTests.pas',
   PlanetarySystem.Simulation.InitialStateTests in 'PlanetarySystem.Simulation.InitialStateTests.pas',
+  PlanetarySystem.Simulation.ScenarioTests in 'PlanetarySystem.Simulation.ScenarioTests.pas',
   PlanetarySystem.Simulation.Checkpoint in '..\..\src\Simulation\PlanetarySystem.Simulation.Checkpoint.pas',
   PlanetarySystem.Simulation.Engine in '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.Events in '..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas',
@@ -248,6 +249,7 @@ begin
   RunTest('Three-body dynamics', RunThreeBodyPerturbationTests);
   RunTest('Simulation engine', RunSimulationEngineTests);
   RunTest('Scenario initial-state builder', RunInitialStateBuilderTests);
+  RunTest('Scenario JSON serialization', RunScenarioSerializationTests);
   RunTest('Encounter detection', RunEncounterDetectionTests);
 
   Writeln;
