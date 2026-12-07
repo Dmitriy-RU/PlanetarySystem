@@ -32,7 +32,11 @@ type
     FDragMoved: Boolean;
     FMouseDownPoint: TPoint;
     FSelectedBodyIndex: Integer;
+    FReferenceBodyIndex: Integer;
+    FReferenceTrajectoryIndex: Integer;
     FBodyVisible: TArray<Boolean>;
+    function ReferencePositionAtTime(const ATimeDays: Double;
+      out AX, AY: Double): Boolean;
     FOnBodySelected: TBodySelectedEvent;
     FOnWorkspaceContextMenu: TWorkspaceContextEvent;
     FOnWorkspaceClick: TWorkspaceClickEvent;
@@ -55,6 +59,7 @@ type
       const ATrajectories: TTrajectorySnapshot;
       const AHistoryDays: Double);
     procedure ResetCamera;
+    procedure SetReferenceBodyIndex(const ABodyIndex: Integer);
     procedure SelectBodyByIndex(const ABodyIndex: Integer);
     procedure SetBodyVisible(const ABodyIndex: Integer; const AVisible: Boolean);
     function IsBodyVisible(const ABodyIndex: Integer): Boolean;
@@ -82,6 +87,8 @@ begin
   TabStop := True;
   FZoom := 180.0;
   FSelectedBodyIndex := -1;
+  FReferenceBodyIndex := -1;
+  FReferenceTrajectoryIndex := -1;
   FCameraX := 0.0;
   FCameraY := 0.0;
   Cursor := crCross;
@@ -91,12 +98,15 @@ procedure TSystemView.SelectBodyByIndex(const ABodyIndex: Integer);
 var
   P: TPoint;
   TargetX, TargetY: Integer;
+  TargetXValue, TargetYValue: Double;
 begin
   if (ABodyIndex < 0) or (ABodyIndex >= Length(FBodyInfo)) then
     Exit;
 
   FSelectedBodyIndex := ABodyIndex;
-  P := WorldToScreen(FPositionX[ABodyIndex], FPositionY[ABodyIndex]);
+  ReferencePositionAtTime(FCurrentTimeDays, TargetXValue, TargetYValue);
+  P := WorldToScreen(FPositionX[ABodyIndex] - TargetXValue,
+    FPositionY[ABodyIndex] - TargetYValue);
   TargetX := P.X;
   TargetY := P.Y;
 
@@ -117,8 +127,29 @@ procedure TSystemView.ResetCamera;
 begin
   FCameraX := 0.0;
   FCameraY := 0.0;
-  FZoom := 180.0;
+  if (FReferenceBodyIndex >= 0) and
+     (FReferenceBodyIndex < Length(FBodyInfo)) and
+     (FBodyInfo[FReferenceBodyIndex].Kind <> bkStar) then
+    FZoom := 200000.0
+  else
+    FZoom := 180.0;
   Invalidate;
+end;
+
+procedure TSystemView.SetReferenceBodyIndex(const ABodyIndex: Integer);
+begin
+  if (ABodyIndex < 0) or (ABodyIndex >= Length(FBodyInfo)) then
+    Exit;
+  FReferenceBodyIndex := ABodyIndex;
+  FReferenceTrajectoryIndex := -1;
+  if Length(FTrajectories) > 0 then
+    for var I := 0 to High(FTrajectories) do
+      if FTrajectories[I].BodyId = FBodyInfo[ABodyIndex].Id then
+      begin
+        FReferenceTrajectoryIndex := I;
+        Break;
+      end;
+  ResetCamera;
 end;
 
 procedure TSystemView.SetBodyVisible(const ABodyIndex: Integer;
@@ -140,14 +171,17 @@ function TSystemView.BodyIndexAt(const X, Y: Integer): Integer;
 var
   I, DistanceSquared, BestDistanceSquared: Integer;
   BodyPoint: TPoint;
+  ReferenceX, ReferenceY: Double;
 begin
   Result := -1;
+  ReferencePositionAtTime(FCurrentTimeDays, ReferenceX, ReferenceY);
   BestDistanceSquared := Sqr(12);
   for I := 0 to High(FBodyInfo) do
   begin
     if not IsBodyVisible(I) then
       Continue;
-    BodyPoint := WorldToScreen(FPositionX[I], FPositionY[I]);
+    BodyPoint := WorldToScreen(FPositionX[I] - ReferenceX,
+      FPositionY[I] - ReferenceY);
     DistanceSquared := Sqr(BodyPoint.X - X) + Sqr(BodyPoint.Y - Y);
     if DistanceSquared <= BestDistanceSquared then
     begin
@@ -174,9 +208,86 @@ begin
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
   FTrajectories := Copy(ATrajectories, 0, Length(ATrajectories));
+  if (FReferenceBodyIndex < 0) or
+     (FReferenceBodyIndex >= AState.BodyCount) then
+  begin
+    FReferenceBodyIndex := -1;
+    for I := 0 to AState.BodyCount - 1 do
+      if AState.BodyInfo[I].Kind = bkStar then
+      begin
+        FReferenceBodyIndex := I;
+        Break;
+      end;
+  end;
+  FReferenceTrajectoryIndex := -1;
+  if FReferenceBodyIndex >= 0 then
+    for I := 0 to High(FTrajectories) do
+      if FTrajectories[I].BodyId = FBodyInfo[FReferenceBodyIndex].Id then
+      begin
+        FReferenceTrajectoryIndex := I;
+        Break;
+      end;
   FCurrentTimeDays := AState.TimeDays;
   FHistoryDays := AHistoryDays;
   Invalidate;
+end;
+
+function TSystemView.ReferencePositionAtTime(const ATimeDays: Double;
+  out AX, AY: Double): Boolean;
+var
+  Points: TArray<TTrajectoryPoint>;
+  LowIndex, HighIndex, MidIndex: Integer;
+  Ratio, DeltaTime: Double;
+begin
+  Result := False;
+  AX := 0.0;
+  AY := 0.0;
+  if (FReferenceBodyIndex < 0) or
+     (FReferenceBodyIndex >= Length(FPositionX)) then
+    Exit;
+
+  AX := FPositionX[FReferenceBodyIndex];
+  AY := FPositionY[FReferenceBodyIndex];
+  Result := True;
+
+  if (FReferenceTrajectoryIndex < 0) or
+     (FReferenceTrajectoryIndex >= Length(FTrajectories)) then
+    Exit;
+  Points := FTrajectories[FReferenceTrajectoryIndex].Points;
+  if Length(Points) = 0 then
+    Exit;
+  if ATimeDays <= Points[0].TimeDays then
+  begin
+    AX := Points[0].XAU;
+    AY := Points[0].YAU;
+    Exit;
+  end;
+  if ATimeDays >= Points[High(Points)].TimeDays then
+  begin
+    AX := Points[High(Points)].XAU;
+    AY := Points[High(Points)].YAU;
+    Exit;
+  end;
+
+  LowIndex := 0;
+  HighIndex := High(Points);
+  while HighIndex - LowIndex > 1 do
+  begin
+    MidIndex := (LowIndex + HighIndex) div 2;
+    if Points[MidIndex].TimeDays <= ATimeDays then
+      LowIndex := MidIndex
+    else
+      HighIndex := MidIndex;
+  end;
+
+  DeltaTime := Points[HighIndex].TimeDays - Points[LowIndex].TimeDays;
+  if DeltaTime <= 0.0 then
+    Exit;
+  Ratio := (ATimeDays - Points[LowIndex].TimeDays) / DeltaTime;
+  AX := Points[LowIndex].XAU +
+    Ratio * (Points[HighIndex].XAU - Points[LowIndex].XAU);
+  AY := Points[LowIndex].YAU +
+    Ratio * (Points[HighIndex].YAU - Points[LowIndex].YAU);
 end;
 
 function TSystemView.WorldToScreen(const AX, AY: Double): TPoint;
@@ -234,8 +345,10 @@ var
   LBoundaryPoint: TTrajectoryPoint;
   LScalePixels: Integer;
   LScaleLabel: string;
+  LReferenceX, LReferenceY: Double;
 begin
   Canvas.Brush.Color := clBlack;
+  ReferencePositionAtTime(FCurrentTimeDays, LReferenceX, LReferenceY);
   Canvas.FillRect(ClientRect);
 
   Canvas.Pen.Style := psSolid;
@@ -291,18 +404,23 @@ begin
       LRatio := (LCutoffTime - LBoundaryPoint.TimeDays) /
         (FTrajectories[I].Points[LStartIndex].TimeDays -
          LBoundaryPoint.TimeDays);
+      ReferencePositionAtTime(LCutoffTime, LReferenceX, LReferenceY);
       LPoints[0] := WorldToScreen(
         LBoundaryPoint.XAU + LRatio *
-          (FTrajectories[I].Points[LStartIndex].XAU - LBoundaryPoint.XAU),
+          (FTrajectories[I].Points[LStartIndex].XAU - LBoundaryPoint.XAU) -
+          LReferenceX,
         LBoundaryPoint.YAU + LRatio *
-          (FTrajectories[I].Points[LStartIndex].YAU - LBoundaryPoint.YAU));
+          (FTrajectories[I].Points[LStartIndex].YAU - LBoundaryPoint.YAU) -
+          LReferenceY);
       LTargetIndex := 1;
     end;
     for J := LStartIndex to LCount - 1 do
     begin
+      ReferencePositionAtTime(FTrajectories[I].Points[J].TimeDays,
+        LReferenceX, LReferenceY);
       LPoints[LTargetIndex] := WorldToScreen(
-        FTrajectories[I].Points[J].XAU,
-        FTrajectories[I].Points[J].YAU);
+        FTrajectories[I].Points[J].XAU - LReferenceX,
+        FTrajectories[I].Points[J].YAU - LReferenceY);
       Inc(LTargetIndex);
     end;
 
@@ -323,7 +441,8 @@ begin
   begin
     if not IsBodyVisible(I) then
       Continue;
-    LCenter := WorldToScreen(FPositionX[I], FPositionY[I]);
+    LCenter := WorldToScreen(FPositionX[I] - LReferenceX,
+      FPositionY[I] - LReferenceY);
     LSize := BodySize(FBodyInfo[I].Kind);
     LColor := BodyColor(FBodyInfo[I].Kind);
     if (LCenter.X < -LSize) or (LCenter.X > ClientWidth + LSize) or
@@ -433,7 +552,8 @@ begin
       LBestDistanceSquared := 12 * 12;
       for I := 0 to High(FBodyInfo) do
       begin
-        LPoint := WorldToScreen(FPositionX[I], FPositionY[I]);
+        LPoint := WorldToScreen(FPositionX[I] - ReferenceX,
+          FPositionY[I] - ReferenceY);
         LDistanceSquared := Sqr(LPoint.X - X) + Sqr(LPoint.Y - Y);
         if LDistanceSquared <= LBestDistanceSquared then
         begin
@@ -449,8 +569,11 @@ begin
       end
       else if Assigned(FOnWorkspaceClick) then
       begin
-        WorldX := FCameraX + (X - ClientWidth * 0.5) / FZoom;
-        WorldY := FCameraY - (Y - ClientHeight * 0.5) / FZoom;
+        ReferencePositionAtTime(FCurrentTimeDays, WorldX, WorldY);
+        WorldX := WorldX + FCameraX +
+          (X - ClientWidth * 0.5) / FZoom;
+        WorldY := WorldY + FCameraY -
+          (Y - ClientHeight * 0.5) / FZoom;
         FOnWorkspaceClick(Self, WorldX, WorldY);
       end;
     end;
