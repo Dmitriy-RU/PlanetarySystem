@@ -855,7 +855,7 @@ begin
      (FEngine.Status <> ssIdle) or (FScenario.CentralStarId = 0) then
     Exit;
   FCreatePlanetMode := True;
-  SetStatusMessage('Click the workspace to set the initial orbital phase; right-click to cancel');
+  SetStatusMessage('Click the workspace to set the initial position; right-click to cancel');
 end;
 
 procedure TForm1.WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
@@ -868,12 +868,13 @@ end;
 
 procedure TForm1.CreatePlanetAt(const AWorldX, AWorldY: Double);
 var
-  Values: array[0..7] of string;
-  Prompts: array[0..7] of string;
+  Values: array[0..6] of string;
+  Prompts: array[0..6] of string;
   FS: TFormatSettings;
-  MassSolar, PhysicalRadiusAU, SemiMajorAxisAU, Eccentricity: Double;
-  InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyDeg: Double;
-  StarX, StarY: Double;
+  MassSolar, PhysicalRadiusAU, InitialDistanceAU, SemiMajorAxisAU,
+    Eccentricity: Double;
+  InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyRad: Double;
+  StarX, StarY, ClickDistanceAU, DeltaX, DeltaY: Double;
   Snapshot: TSystemState;
   Trajectories: TTrajectorySnapshot;
   I: Integer;
@@ -902,47 +903,64 @@ begin
     Snapshot.Free;
   end;
 
-  TrueAnomalyDeg := RadToDeg(ArcTan2(AWorldY - StarY, AWorldX - StarX));
+  DeltaX := AWorldX - StarX;
+  DeltaY := AWorldY - StarY;
+  ClickDistanceAU := Sqrt(Sqr(DeltaX) + Sqr(DeltaY));
+  if (ClickDistanceAU <= 0.0) or IsNan(ClickDistanceAU) or
+     IsInfinite(ClickDistanceAU) then
+  begin
+    SetStatusMessage('Planet placement cancelled: click farther from the star');
+    Exit;
+  end;
   FS := TFormatSettings.Invariant;
   Values[0] := 'Earth';
   Values[1] := '0.000003003';
   Values[2] := '0.0000426';
-  Values[3] := '1.0';
+  Values[3] := FloatToStr(ClickDistanceAU, FS);
   Values[4] := '0.0167';
   Values[5] := '0.0';
   Values[6] := '0.0';
-  Values[7] := FloatToStr(TrueAnomalyDeg, FS);
   Prompts[0] := 'Name';
   Prompts[1] := 'Mass (solar masses)';
   Prompts[2] := 'Physical radius (AU)';
-  Prompts[3] := 'Semi-major axis (AU)';
+  Prompts[3] := 'Initial distance from star (AU)';
   Prompts[4] := 'Eccentricity (0 to less than 1)';
   Prompts[5] := 'Inclination (degrees)';
   Prompts[6] := 'Argument of periapsis (degrees)';
-  Prompts[7] := 'True anomaly (degrees)';
   if not InputQuery('Create planet', Prompts, Values) then
     Exit;
 
   if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
      not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FS) or
-     not TryStrToFloat(Trim(Values[3]), SemiMajorAxisAU, FS) or
+     not TryStrToFloat(Trim(Values[3]), InitialDistanceAU, FS) or
      not TryStrToFloat(Trim(Values[4]), Eccentricity, FS) or
      not TryStrToFloat(Trim(Values[5]), InclinationDeg, FS) or
      not TryStrToFloat(Trim(Values[6]), ArgumentPeriapsisDeg, FS) or
-     not TryStrToFloat(Trim(Values[7]), TrueAnomalyDeg, FS) or
      IsNan(MassSolar) or IsInfinite(MassSolar) or
      IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
-     IsNan(SemiMajorAxisAU) or IsInfinite(SemiMajorAxisAU) or
+     IsNan(InitialDistanceAU) or IsInfinite(InitialDistanceAU) or
      IsNan(Eccentricity) or IsInfinite(Eccentricity) or
      IsNan(InclinationDeg) or IsInfinite(InclinationDeg) or
      IsNan(ArgumentPeriapsisDeg) or IsInfinite(ArgumentPeriapsisDeg) or
-     IsNan(TrueAnomalyDeg) or IsInfinite(TrueAnomalyDeg) or
      (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) or
-     (SemiMajorAxisAU <= 0.0) or (Eccentricity < 0.0) or
+     (InitialDistanceAU <= 0.0) or (Eccentricity < 0.0) or
      (Eccentricity >= 1.0) or (InclinationDeg < 0.0) or
      (InclinationDeg > 180.0) then
   begin
-    MessageDlg('Enter valid finite values. Mass, radius and semi-major axis must be positive; eccentricity must be in [0, 1); inclination must be in [0, 180]. Use a dot as the decimal separator.',
+    MessageDlg('Enter valid finite values. Mass, physical radius and initial distance must be positive; eccentricity must be in [0, 1); inclination must be in [0, 180]. Use a dot as the decimal separator.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
+    DegToRad(ArgumentPeriapsisDeg);
+  SemiMajorAxisAU := InitialDistanceAU *
+    (1.0 + Eccentricity * Cos(TrueAnomalyRad)) /
+    (1.0 - Sqr(Eccentricity));
+  if IsNan(SemiMajorAxisAU) or IsInfinite(SemiMajorAxisAU) or
+     (SemiMajorAxisAU <= 0.0) then
+  begin
+    MessageDlg('The selected initial distance and eccentricity do not define a valid elliptic orbit.',
       mtError, [mbOK], 0);
     Exit;
   end;
@@ -958,7 +976,7 @@ begin
     Orbit.Eccentricity := Eccentricity;
     Orbit.InclinationRad := DegToRad(InclinationDeg);
     Orbit.ArgumentPeriapsisRad := DegToRad(ArgumentPeriapsisDeg);
-    Orbit.TrueAnomalyRad := DegToRad(TrueAnomalyDeg);
+    Orbit.TrueAnomalyRad := TrueAnomalyRad;
     Body.Orbit := Orbit;
 
     if not Candidate.Validate(ErrorText) then

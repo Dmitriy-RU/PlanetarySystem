@@ -37,7 +37,8 @@ The existing checkpoint Save/Load commands remain checkpoint operations. They ar
 ## Creating planets
 
 - On a free workspace area, choose **Create planet...** from the context menu. This command is available only when a central star exists, the simulation is idle, and the physical state still corresponds to the logical scenario.
-- The editor enters placement mode. Left-click a free point in the workspace to set the preliminary orbital phase; right-click cancels placement.
-- The planet dialog requests name, mass in solar masses, physical radius in AU, semi-major axis in AU, eccentricity, inclination, argument of periapsis, and true anomaly. The clicked direction pre-fills true anomaly; all values remain editable.
-- This first UI increment supports elliptic Keplerian orbits specified by semi-major axis. Other orbital-size modes and initial-velocity input remain supported by the scenario model and will receive dedicated editor controls later.
+- The editor enters placement mode. Left-click a free point in the workspace to define the initial radial vector relative to the central star in the XY workspace plane; right-click cancels placement.
+- The click determines the initial distance from the star and direction in the workspace plane. The planet dialog requests name, mass in solar masses, physical radius in AU, initial distance in AU, eccentricity, inclination, and argument of periapsis. The initial distance is prefilled and editable; true anomaly is derived from the clicked direction and argument of periapsis.
+- Semi-major axis is derived from the initial distance, eccentricity, and true anomaly using the conic radius equation, so changing eccentricity does not silently move the planet to a different initial distance. Inclination and argument of periapsis orient the resulting orbital plane; the placement tool remains an approximate 2D aid.
+- This first UI increment supports elliptic Keplerian orbits. Other orbital-size modes and initial-velocity input remain supported by the scenario model and will receive dedicated editor controls later.
 - A candidate scenario is validated and converted to a physical state before it replaces the current scenario. On success, the idle engine and object tree are rebuilt.
