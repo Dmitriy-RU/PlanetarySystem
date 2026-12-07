@@ -7,7 +7,8 @@ uses
   System.Classes,
   PlanetarySystem.Core.Types in '..\..\src\Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
-  PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas';
+  PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas',
+  PlanetarySystem.Simulation.InitialState in '..\..\src\Simulation\PlanetarySystem.Simulation.InitialState.pas';
 
 procedure TestSystemState;
 var
