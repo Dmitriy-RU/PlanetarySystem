@@ -855,7 +855,7 @@ begin
      (FEngine.Status <> ssIdle) or (FScenario.CentralStarId = 0) then
     Exit;
   FCreatePlanetMode := True;
-  SetStatusMessage('Click the workspace to set the initial orbital phase; right-click to cancel');
+  SetStatusMessage('Click the workspace to set the initial position; right-click to cancel');
 end;
 
 procedure TForm1.WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
