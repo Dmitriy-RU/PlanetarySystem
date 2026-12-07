@@ -54,3 +54,11 @@ The existing checkpoint Save/Load commands remain checkpoint operations. They ar
 
 - Before creating a natural satellite, the editor estimates the parent planet's Hill radius from its osculating periapsis around the central star and the planet/star mass ratio.
 - If the satellite apoapsis exceeds half this estimated Hill radius, the editor displays a warning and lets the user cancel or continue. This is a conservative rule-of-thumb warning, not a proof of long-term orbital stability; the initial two-body Keplerian velocity calculation is unchanged.
+
+## Editing physical body properties
+
+- From the object tree or a body on the workspace, choose **Properties...** while the engine is idle.
+- The first editing increment changes the object's name, mass (solar masses), and physical radius (AU). Orbital elements remain unchanged.
+- The candidate scenario is cloned, validated, and used to rebuild the idle engine. The existing scenario is retained if validation or rebuilding fails.
+- Editing is disabled when the engine state does not correspond to the logical scenario, including checkpoint-loaded states.
+- Editing resets the idle physical state to the scenario's generated initial conditions; it does not modify a running or paused simulation.
