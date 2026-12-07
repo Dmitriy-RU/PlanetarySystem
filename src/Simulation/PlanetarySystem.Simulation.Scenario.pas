@@ -400,7 +400,10 @@ end;
 function TScenario.ToJSON: string;
 var Root, Item, OrbitObject: TJSONObject; GroupsArray, BodiesArray: TJSONArray;
   Body: TScenarioBody; Group: TScenarioGroup; Orbit: TScenarioOrbitDefinition;
+  ErrorText: string;
 begin
+  if not Validate(ErrorText) then
+    raise EArgumentException.Create('Invalid scenario: ' + ErrorText);
   Root := TJSONObject.Create;
   try
     Root.AddPair('Format', 'PlanetarySystemScenario');
