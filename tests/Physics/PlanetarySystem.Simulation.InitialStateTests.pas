@@ -603,17 +603,55 @@ begin
   end;
 end;
 
-procedure RunInitialStateBuilderTests;
+type
+  TInitialStateTestProc = procedure;
+
+procedure RunInitialStateTest(const AName: string;
+  ATest: TInitialStateTestProc; var AFailures: string);
 begin
-  TestCircularSatelliteSpeed;
-  TestEllipticalSatelliteVisVivaSpeed;
-  TestInclinedSatelliteVelocityComponents;
-  TestSatelliteVelocityIsRelativeToMovingParent;
-  TestArgumentPeriapsisAndInclinationTransform;
-  TestPeriapsisAndApoapsisState;
-  TestSatelliteParentMayAppearLaterInScenario;
-  TestGeneratedStateHasZeroBarycenter;
-  TestGeneratedStateHasZeroTotalMomentum;
+  Write('[RUN ] Initial state: ', AName, ' ... ');
+  try
+    ATest;
+    Writeln('PASS');
+  except
+    on E: Exception do
+    begin
+      Writeln('FAIL');
+      Writeln('       ', E.ClassName, ': ', E.Message);
+      if AFailures <> '' then
+        AFailures := AFailures + sLineBreak;
+      AFailures := AFailures + AName + ': ' + E.ClassName + ': ' + E.Message;
+    end;
+  end;
+end;
+
+procedure RunInitialStateBuilderTests;
+var
+  Failures: string;
+begin
+  Failures := '';
+  RunInitialStateTest('Circular satellite speed',
+    TestCircularSatelliteSpeed, Failures);
+  RunInitialStateTest('Elliptical satellite vis-viva speed',
+    TestEllipticalSatelliteVisVivaSpeed, Failures);
+  RunInitialStateTest('Inclined satellite velocity components',
+    TestInclinedSatelliteVelocityComponents, Failures);
+  RunInitialStateTest('Satellite velocity relative to moving parent',
+    TestSatelliteVelocityIsRelativeToMovingParent, Failures);
+  RunInitialStateTest('Argument of periapsis and inclination transform',
+    TestArgumentPeriapsisAndInclinationTransform, Failures);
+  RunInitialStateTest('Periapsis and apoapsis state',
+    TestPeriapsisAndApoapsisState, Failures);
+  RunInitialStateTest('Satellite parent ordering',
+    TestSatelliteParentMayAppearLaterInScenario, Failures);
+  RunInitialStateTest('Generated state barycenter',
+    TestGeneratedStateHasZeroBarycenter, Failures);
+  RunInitialStateTest('Generated state total momentum',
+    TestGeneratedStateHasZeroTotalMomentum, Failures);
+
+  if Failures <> '' then
+    raise Exception.Create('Initial-state test failures:' + sLineBreak +
+      Failures);
 end;
 
 end.
