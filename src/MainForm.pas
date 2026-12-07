@@ -688,7 +688,7 @@ begin
   end;
 
   FPopupBodyIndex := NativeInt(Node.Data) - 1;
-  FCenterViewMenuItem.Enabled :=
+  FCenterViewMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
   FPropertiesMenuItem.Enabled := False;
   FDeleteMenuItem.Enabled := False;
