@@ -251,6 +251,7 @@ begin
   RunTest('Scenario initial-state builder', RunInitialStateBuilderTests);
   RunTest('Scenario JSON serialization', RunScenarioSerializationTests);
   RunTest('Scenario validation', RunScenarioValidationTests);
+  RunTest('Scenario JSON rejection', RunScenarioJSONRejectionTests);
   RunTest('Encounter detection', RunEncounterDetectionTests);
 
   Writeln;
