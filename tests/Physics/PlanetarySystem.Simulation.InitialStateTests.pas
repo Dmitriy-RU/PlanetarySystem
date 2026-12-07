@@ -236,8 +236,9 @@ begin
         'Satellite velocity does not include the parent body velocity correctly.');
       CheckNear(VZ, 0.0, 1.0E-12,
         'Circular satellite velocity has an unexpected Z component.');
-      CheckNear(State.VelocityYAUPerDay[PlanetIndex], 0.0, 1.0E-12,
-        'The parent velocity should be non-zero in the barycentric frame.');
+      if Abs(State.VelocityYAUPerDay[PlanetIndex]) <= 1.0E-12 then
+        raise Exception.Create(
+          'The parent velocity should be non-zero in the barycentric frame.');
     finally
       State.Free;
     end;
