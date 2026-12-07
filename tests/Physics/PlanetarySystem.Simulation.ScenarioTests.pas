@@ -4,6 +4,7 @@ interface
 
 procedure RunScenarioSerializationTests;
 procedure RunScenarioValidationTests;
+procedure RunScenarioJSONRejectionTests;
 
 implementation
 
@@ -253,6 +254,150 @@ begin
   finally
     Scenario.Free;
   end;
+end;
+
+
+function CreateValidSatelliteScenarioJSON: string;
+var
+  Scenario: TScenario;
+  Planet: TScenarioBody;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('JSON test star', 1.0, 0.01);
+    Planet := Scenario.AddBody('JSON test planet', bkPlanet,
+      0.001, 0.0001);
+    Scenario.AddSatellite(Planet.Id, 'JSON test satellite',
+      0.000001, 0.00001);
+    Result := Scenario.ToJSON;
+  finally
+    Scenario.Free;
+  end;
+end;
+
+function ReplaceJSONText(const AJSON, AOldText,
+  ANewText: string): string;
+begin
+  if Pos(AOldText, AJSON) = 0 then
+    raise Exception.CreateFmt('JSON test fixture does not contain "%s".',
+      [AOldText]);
+  Result := StringReplace(AJSON, AOldText, ANewText, [rfReplaceAll]);
+end;
+
+procedure ExpectScenarioJSONRejected(const AJSON, ATestName: string);
+var
+  Scenario: TScenario;
+begin
+  Scenario := nil;
+  try
+    try
+      Scenario := TScenario.FromJSON(AJSON);
+    except
+      on E: EConvertError do
+        Exit;
+    end;
+  finally
+    Scenario.Free;
+  end;
+  raise Exception.Create(ATestName +
+    ': malformed scenario JSON was accepted.');
+end;
+
+procedure TestJSONRejectsMissingSatelliteParent;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"ParentBodyId": "3"', '"ParentBodyId": "999"');
+  ExpectScenarioJSONRejected(JSON, 'Missing satellite parent');
+end;
+
+procedure TestJSONRejectsNonPlanetSatelliteParent;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"ParentBodyId": "3"', '"ParentBodyId": "2"');
+  ExpectScenarioJSONRejected(JSON, 'Satellite parent is a star');
+end;
+
+procedure TestJSONRejectsUnknownCentralStar;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"CentralStarId": "2"', '"CentralStarId": "999"');
+  ExpectScenarioJSONRejected(JSON, 'Unknown central star');
+end;
+
+procedure TestJSONRejectsInvalidNextObjectId;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"NextObjectId": "5"', '"NextObjectId": "4"');
+  ExpectScenarioJSONRejected(JSON, 'Next object ID is not greater than used IDs');
+end;
+
+procedure TestJSONRejectsDuplicateBodyId;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"Id": "4"', '"Id": "3"');
+  ExpectScenarioJSONRejected(JSON, 'Duplicate body ID');
+end;
+
+procedure TestJSONRejectsUnsupportedVersion;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"Version": 1', '"Version": 2');
+  ExpectScenarioJSONRejected(JSON, 'Unsupported scenario version');
+end;
+
+procedure RunJSONRejectionCase(const AName: string;
+  ATest: TScenarioValidationTestProc);
+begin
+  Write('[RUN ] Scenario JSON rejection: ', AName, ' ... ');
+  try
+    ATest;
+    Writeln('PASS');
+  except
+    on E: Exception do
+    begin
+      Writeln('FAIL');
+      Writeln('       ', E.ClassName, ': ', E.Message);
+      Inc(ScenarioValidationFailures);
+    end;
+  end;
+end;
+
+procedure RunScenarioJSONRejectionTests;
+begin
+  ScenarioValidationFailures := 0;
+  RunJSONRejectionCase('Missing satellite parent rejected',
+    TestJSONRejectsMissingSatelliteParent);
+  RunJSONRejectionCase('Satellite with star parent rejected',
+    TestJSONRejectsNonPlanetSatelliteParent);
+  RunJSONRejectionCase('Unknown central star rejected',
+    TestJSONRejectsUnknownCentralStar);
+  RunJSONRejectionCase('Invalid next object ID rejected',
+    TestJSONRejectsInvalidNextObjectId);
+  RunJSONRejectionCase('Duplicate body ID rejected',
+    TestJSONRejectsDuplicateBodyId);
+  RunJSONRejectionCase('Unsupported version rejected',
+    TestJSONRejectsUnsupportedVersion);
+  if ScenarioValidationFailures > 0 then
+    raise Exception.CreateFmt('%d scenario JSON rejection test(s) failed.',
+      [ScenarioValidationFailures]);
 end;
 
 procedure RunValidationCase(const AName: string;
