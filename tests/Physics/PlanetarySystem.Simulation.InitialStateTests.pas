@@ -370,14 +370,13 @@ procedure TestSatelliteParentMayAppearLaterInScenario;
 var
   Scenario, ReorderedScenario: TScenario;
   OriginalState, ReorderedState: TSystemState;
-  PlanetId, SatelliteId: TBodyId;
   Root: TJSONObject;
   Bodies, ReorderedBodies: TJSONArray;
   Pair: TJSONPair;
   I, OriginalIndex, ReorderedIndex: Integer;
   BodyValue: TJSONValue;
 begin
-  Scenario := CreateSatelliteScenario(PlanetId, SatelliteId);
+  Scenario := CreateMultiBodyScenario;
   try
     OriginalState := TScenarioInitialStateBuilder.Build(Scenario);
     try
