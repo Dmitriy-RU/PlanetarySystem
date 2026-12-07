@@ -110,6 +110,8 @@ type
     function FindBody(const AId: TBodyId): TScenarioBody;
     function FindGroup(const AId: TScenarioObjectId): TScenarioGroup;
     function Validate(out AError: string): Boolean;
+    function ToJSON: string;
+    class function FromJSON(const AJSON: string): TScenario; static;
 
     property Version: Integer read FVersion;
     property Notes: string read FNotes write FNotes;
@@ -124,7 +126,8 @@ implementation
 
 uses
   System.SysUtils,
-  System.Math;
+  System.Math,
+  System.JSON;
 
 function DefaultOrbitDefinition: TScenarioOrbitDefinition;
 begin
@@ -325,6 +328,218 @@ begin
   FGroups.Add(Result);
 end;
 
+
+function JSONRequiredValue(const AObject: TJSONObject; const AName: string): TJSONValue;
+begin
+  Result := AObject.GetValue(AName);
+  if not Assigned(Result) then raise EConvertError.CreateFmt('Missing JSON field: %s', [AName]);
+end;
+
+function JSONString(const AObject: TJSONObject; const AName: string): string;
+var V: TJSONValue;
+begin
+  V := JSONRequiredValue(AObject, AName);
+  if not (V is TJSONString) then raise EConvertError.CreateFmt('Invalid JSON string: %s', [AName]);
+  Result := V.Value;
+end;
+
+function JSONUInt64(const AObject: TJSONObject; const AName: string): UInt64;
+var V: TJSONValue;
+begin
+  V := JSONRequiredValue(AObject, AName);
+  if not (V is TJSONString) or not TryStrToUInt64(V.Value, Result) then raise EConvertError.CreateFmt('Invalid JSON unsigned integer: %s', [AName]);
+end;
+
+function JSONInteger(const AObject: TJSONObject; const AName: string): Integer;
+var V: TJSONValue;
+begin
+  V := JSONRequiredValue(AObject, AName);
+  if not (V is TJSONNumber) or not TryStrToInt(V.Value, Result) then raise EConvertError.CreateFmt('Invalid JSON integer: %s', [AName]);
+end;
+
+function JSONDouble(const AObject: TJSONObject; const AName: string): Double;
+var V: TJSONValue; FS: TFormatSettings;
+begin
+  V := JSONRequiredValue(AObject, AName);
+  if not (V is TJSONNumber) then raise EConvertError.CreateFmt('Invalid JSON number: %s', [AName]);
+  FS := TFormatSettings.Invariant;
+  if not TryStrToFloat(V.Value, Result, FS) or IsNan(Result) or IsInfinite(Result) then
+    raise EConvertError.CreateFmt('Invalid JSON number: %s', [AName]);
+end;
+
+function JSONBoolean(const AObject: TJSONObject; const AName: string): Boolean;
+var V: TJSONValue;
+begin
+  V := JSONRequiredValue(AObject, AName);
+  if not (V is TJSONBool) then raise EConvertError.CreateFmt('Invalid JSON Boolean: %s', [AName]);
+  Result := TJSONBool(V).AsBoolean;
+end;
+
+function JSONObject(const AValue: TJSONValue; const AName: string): TJSONObject;
+begin
+  if not (AValue is TJSONObject) then raise EConvertError.CreateFmt('Expected JSON object: %s', [AName]);
+  Result := TJSONObject(AValue);
+end;
+
+function JSONArray(const AValue: TJSONValue; const AName: string): TJSONArray;
+begin
+  if not (AValue is TJSONArray) then raise EConvertError.CreateFmt('Expected JSON array: %s', [AName]);
+  Result := TJSONArray(AValue);
+end;
+
+procedure AddJSONUInt64(const AObject: TJSONObject; const AName: string; const AValue: UInt64);
+begin
+  AObject.AddPair(AName, UIntToStr(AValue));
+end;
+
+procedure AddJSONDouble(const AObject: TJSONObject; const AName: string; const AValue: Double);
+begin
+  AObject.AddPair(AName, TJSONNumber.Create(AValue));
+end;
+
+function TScenario.ToJSON: string;
+var Root, Item, OrbitObject: TJSONObject; GroupsArray, BodiesArray: TJSONArray;
+  Body: TScenarioBody; Group: TScenarioGroup; Orbit: TScenarioOrbitDefinition;
+  ErrorText: string;
+begin
+  if not Validate(ErrorText) then
+    raise EArgumentException.Create('Invalid scenario: ' + ErrorText);
+  Root := TJSONObject.Create;
+  try
+    Root.AddPair('Format', 'PlanetarySystemScenario');
+    Root.AddPair('Version', TJSONNumber.Create(FVersion));
+    AddJSONUInt64(Root, 'NextObjectId', FNextObjectId);
+    AddJSONUInt64(Root, 'CentralStarId', UInt64(FCentralStarId));
+    Root.AddPair('Notes', FNotes);
+    GroupsArray := TJSONArray.Create;
+    Root.AddPair('Groups', GroupsArray);
+    for Group in FGroups do
+    begin
+      Item := TJSONObject.Create; GroupsArray.AddElement(Item);
+      AddJSONUInt64(Item, 'Id', Group.Id);
+      Item.AddPair('Name', Group.Name);
+      Item.AddPair('Kind', TJSONNumber.Create(Ord(Group.Kind)));
+    end;
+    BodiesArray := TJSONArray.Create;
+    Root.AddPair('Bodies', BodiesArray);
+    for Body in FBodies do
+    begin
+      Item := TJSONObject.Create; BodiesArray.AddElement(Item);
+      AddJSONUInt64(Item, 'Id', UInt64(Body.Id));
+      Item.AddPair('Name', Body.Name);
+      Item.AddPair('Kind', TJSONNumber.Create(Ord(Body.Kind)));
+      AddJSONDouble(Item, 'MassSolar', Body.MassSolar);
+      AddJSONDouble(Item, 'PhysicalRadiusAU', Body.PhysicalRadiusAU);
+      AddJSONUInt64(Item, 'GroupId', Body.GroupId);
+      AddJSONUInt64(Item, 'ParentBodyId', UInt64(Body.ParentBodyId));
+      Orbit := Body.Orbit;
+      OrbitObject := TJSONObject.Create; Item.AddPair('Orbit', OrbitObject);
+      OrbitObject.AddPair('Mode', TJSONNumber.Create(Ord(Orbit.Mode)));
+      OrbitObject.AddPair('SizeMode', TJSONNumber.Create(Ord(Orbit.SizeMode)));
+      AddJSONDouble(OrbitObject, 'SemiMajorAxisAU', Orbit.SemiMajorAxisAU);
+      AddJSONDouble(OrbitObject, 'PeriodDays', Orbit.PeriodDays);
+      AddJSONDouble(OrbitObject, 'PeriapsisAU', Orbit.PeriapsisAU);
+      AddJSONDouble(OrbitObject, 'ApoapsisAU', Orbit.ApoapsisAU);
+      AddJSONDouble(OrbitObject, 'Eccentricity', Orbit.Eccentricity);
+      AddJSONDouble(OrbitObject, 'InclinationRad', Orbit.InclinationRad);
+      AddJSONDouble(OrbitObject, 'ArgumentPeriapsisRad', Orbit.ArgumentPeriapsisRad);
+      AddJSONDouble(OrbitObject, 'TrueAnomalyRad', Orbit.TrueAnomalyRad);
+      AddJSONDouble(OrbitObject, 'InitialRadiusAU', Orbit.InitialRadiusAU);
+      AddJSONDouble(OrbitObject, 'InitialSpeedAUPerDay', Orbit.InitialSpeedAUPerDay);
+      AddJSONDouble(OrbitObject, 'DirectionAngleDeg', Orbit.DirectionAngleDeg);
+      OrbitObject.AddPair('Prograde', TJSONBool.Create(Orbit.Prograde));
+    end;
+    Result := Root.Format(2);
+  finally Root.Free; end;
+end;
+
+class function TScenario.FromJSON(const AJSON: string): TScenario;
+var RootValue, V: TJSONValue; Root, Item, OrbitObject: TJSONObject;
+  GroupsArray, BodiesArray: TJSONArray; I, K: Integer; MaxId: UInt64;
+  Group: TScenarioGroup; Body: TScenarioBody; Orbit: TScenarioOrbitDefinition;
+  ErrorText: string;
+begin
+  RootValue := TJSONObject.ParseJSONValue(AJSON);
+  if not Assigned(RootValue) then raise EConvertError.Create('Scenario file contains invalid JSON.');
+  try
+    Root := JSONObject(RootValue, 'root');
+    if JSONString(Root, 'Format') <> 'PlanetarySystemScenario' then
+      raise EConvertError.Create('Unrecognized scenario file format.');
+    if JSONInteger(Root, 'Version') <> 1 then
+      raise EConvertError.Create('Unsupported scenario format version.');
+    Result := TScenario.Create;
+    try
+      Result.FGroups.Clear; Result.FBodies.Clear;
+      Result.FNotes := JSONString(Root, 'Notes');
+      Result.FCentralStarId := TBodyId(JSONUInt64(Root, 'CentralStarId'));
+      Result.FNextObjectId := JSONUInt64(Root, 'NextObjectId');
+      MaxId := 0;
+      GroupsArray := JSONArray(JSONRequiredValue(Root, 'Groups'), 'Groups');
+      for I := 0 to GroupsArray.Count - 1 do
+      begin
+        Item := JSONObject(GroupsArray.Items[I], 'Group');
+        Group := TScenarioGroup.Create;
+        try
+          Group.FId := JSONUInt64(Item, 'Id');
+          Group.FName := JSONString(Item, 'Name');
+          K := JSONInteger(Item, 'Kind');
+          if (K < Ord(Low(TScenarioGroupKind))) or (K > Ord(High(TScenarioGroupKind))) then
+            raise EConvertError.Create('Invalid scenario group kind.');
+          Group.FKind := TScenarioGroupKind(K);
+          Result.FGroups.Add(Group); Group := nil;
+        finally Group.Free; end;
+        if Result.Groups[I].Id > MaxId then MaxId := Result.Groups[I].Id;
+      end;
+      BodiesArray := JSONArray(JSONRequiredValue(Root, 'Bodies'), 'Bodies');
+      for I := 0 to BodiesArray.Count - 1 do
+      begin
+        Item := JSONObject(BodiesArray.Items[I], 'Body');
+        Body := TScenarioBody.Create;
+        try
+          Body.FId := TBodyId(JSONUInt64(Item, 'Id'));
+          Body.FName := JSONString(Item, 'Name');
+          K := JSONInteger(Item, 'Kind');
+          if (K < Ord(Low(TBodyKind))) or (K > Ord(High(TBodyKind))) then
+            raise EConvertError.Create('Invalid scenario body kind.');
+          Body.FKind := TBodyKind(K);
+          Body.FMassSolar := JSONDouble(Item, 'MassSolar');
+          Body.FPhysicalRadiusAU := JSONDouble(Item, 'PhysicalRadiusAU');
+          Body.FGroupId := JSONUInt64(Item, 'GroupId');
+          Body.FParentBodyId := TBodyId(JSONUInt64(Item, 'ParentBodyId'));
+          OrbitObject := JSONObject(JSONRequiredValue(Item, 'Orbit'), 'Orbit');
+          K := JSONInteger(OrbitObject, 'Mode');
+          if (K < Ord(Low(TScenarioOrbitMode))) or (K > Ord(High(TScenarioOrbitMode))) then
+            raise EConvertError.Create('Invalid orbital mode.');
+          Orbit.Mode := TScenarioOrbitMode(K);
+          K := JSONInteger(OrbitObject, 'SizeMode');
+          if (K < Ord(Low(TScenarioOrbitSizeMode))) or (K > Ord(High(TScenarioOrbitSizeMode))) then
+            raise EConvertError.Create('Invalid orbital size mode.');
+          Orbit.SizeMode := TScenarioOrbitSizeMode(K);
+          Orbit.SemiMajorAxisAU := JSONDouble(OrbitObject, 'SemiMajorAxisAU');
+          Orbit.PeriodDays := JSONDouble(OrbitObject, 'PeriodDays');
+          Orbit.PeriapsisAU := JSONDouble(OrbitObject, 'PeriapsisAU');
+          Orbit.ApoapsisAU := JSONDouble(OrbitObject, 'ApoapsisAU');
+          Orbit.Eccentricity := JSONDouble(OrbitObject, 'Eccentricity');
+          Orbit.InclinationRad := JSONDouble(OrbitObject, 'InclinationRad');
+          Orbit.ArgumentPeriapsisRad := JSONDouble(OrbitObject, 'ArgumentPeriapsisRad');
+          Orbit.TrueAnomalyRad := JSONDouble(OrbitObject, 'TrueAnomalyRad');
+          Orbit.InitialRadiusAU := JSONDouble(OrbitObject, 'InitialRadiusAU');
+          Orbit.InitialSpeedAUPerDay := JSONDouble(OrbitObject, 'InitialSpeedAUPerDay');
+          Orbit.DirectionAngleDeg := JSONDouble(OrbitObject, 'DirectionAngleDeg');
+          Orbit.Prograde := JSONBoolean(OrbitObject, 'Prograde');
+          Body.FOrbit := Orbit;
+          Result.FBodies.Add(Body); Body := nil;
+        finally Body.Free; end;
+        if UInt64(Result.Bodies[I].Id) > MaxId then MaxId := UInt64(Result.Bodies[I].Id);
+      end;
+      if Result.FNextObjectId <= MaxId then
+        raise EConvertError.Create('Next scenario object ID is not greater than existing IDs.');
+      if not Result.Validate(ErrorText) then
+        raise EConvertError.Create('Invalid scenario: ' + ErrorText);
+    except Result.Free; raise; end;
+  finally RootValue.Free; end;
+end;
+
 function TScenario.Validate(out AError: string): Boolean;
 var
   I, J: Integer;
@@ -332,6 +547,7 @@ var
   Group, OtherGroup: TScenarioGroup;
   Orbit: TScenarioOrbitDefinition;
   StarCount: Integer;
+  MaxObjectId: UInt64;
 begin
   AError := '';
   Result := False;
@@ -343,6 +559,7 @@ begin
     Exit;
   end;
 
+  MaxObjectId := 0;
   for I := 0 to FGroups.Count - 1 do
   begin
     Group := FGroups[I];
@@ -351,6 +568,8 @@ begin
       AError := 'A scenario group has an invalid ID or name.';
       Exit;
     end;
+    if Group.Id > MaxObjectId then
+      MaxObjectId := Group.Id;
     for J := I + 1 to FGroups.Count - 1 do
     begin
       OtherGroup := FGroups[J];
@@ -376,6 +595,13 @@ begin
        (Body.PhysicalRadiusAU <= 0.0) then
     begin
       AError := 'Body mass and physical radius must be finite and positive.';
+      Exit;
+    end;
+    if UInt64(Body.Id) > MaxObjectId then
+      MaxObjectId := UInt64(Body.Id);
+    if FindGroup(TScenarioObjectId(Body.Id)) <> nil then
+    begin
+      AError := 'Scenario group and body IDs must share one unique namespace.';
       Exit;
     end;
     if (Body.GroupId <> 0) and (FindGroup(Body.GroupId) = nil) then
@@ -512,6 +738,12 @@ begin
   if (StarCount = 1) and (FindBody(FCentralStarId) = nil) then
   begin
     AError := 'The central star ID does not refer to a scenario body.';
+    Exit;
+  end;
+
+  if FNextObjectId <= MaxObjectId then
+  begin
+    AError := 'The next scenario object ID is not greater than existing IDs.';
     Exit;
   end;
 

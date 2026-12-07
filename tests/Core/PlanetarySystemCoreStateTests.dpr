@@ -6,9 +6,11 @@ uses
   System.SysUtils,
   System.Classes,
   System.Math,
+  System.IOUtils,
   PlanetarySystem.Core.Types in '..\..\src\Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas',
+  PlanetarySystem.Simulation.ScenarioPersistence in '..\..\src\Simulation\PlanetarySystem.Simulation.ScenarioPersistence.pas',
   PlanetarySystem.Simulation.InitialState in '..\..\src\Simulation\PlanetarySystem.Simulation.InitialState.pas';
 
 procedure TestSystemState;
@@ -184,9 +186,98 @@ begin
   end;
 end;
 
+
+procedure TestScenarioPersistence;
+var
+  Scenario, Loaded: TScenario;
+  Star, Planet, Moon, Asteroid: TScenarioBody;
+  Group, NewGroup: TScenarioGroup;
+  Orbit: TScenarioOrbitDefinition;
+  FileName, ErrorText: string;
+begin
+  Scenario := TScenario.Create;
+  Loaded := nil;
+  FileName := TPath.GetTempFileName;
+  try
+    Scenario.Notes := 'Scenario persistence round-trip';
+    Star := Scenario.AddCentralStar('Sun', 1.0, 0.00465047);
+    Planet := Scenario.AddBody('Earth', bkPlanet, 3.003E-6, 4.2635E-5);
+    Moon := Scenario.AddSatellite(Planet.Id, 'Moon', 3.694E-8, 1.1614E-5);
+    Group := Scenario.AddGroup('Small bodies', sgManual);
+    Asteroid := Scenario.AddBody('Ceres', bkDwarfPlanet, 4.72E-10,
+      6.32E-6, Group.Id);
+
+    Orbit := Planet.Orbit;
+    Orbit.SizeMode := osmPeriapsisAndApoapsis;
+    Orbit.PeriapsisAU := 0.95;
+    Orbit.ApoapsisAU := 1.05;
+    Orbit.Eccentricity := 0.0476190476190476;
+    Orbit.InclinationRad := 0.1;
+    Orbit.ArgumentPeriapsisRad := 0.2;
+    Orbit.TrueAnomalyRad := 0.3;
+    Planet.Orbit := Orbit;
+
+    Orbit := Moon.Orbit;
+    Orbit.Mode := somInitialVelocity;
+    Orbit.InitialRadiusAU := 0.00257;
+    Orbit.InitialSpeedAUPerDay := 0.0006;
+    Orbit.DirectionAngleDeg := 87.0;
+    Orbit.Prograde := False;
+    Moon.Orbit := Orbit;
+
+    SaveScenarioToFile(Scenario, FileName);
+    Loaded := LoadScenarioFromFile(FileName);
+
+    if Loaded.Notes <> Scenario.Notes then
+      raise Exception.Create('Scenario notes were not preserved.');
+    if (Loaded.BodyCount <> Scenario.BodyCount) or
+       (Loaded.GroupCount <> Scenario.GroupCount) then
+      raise Exception.Create('Scenario collection sizes were not preserved.');
+    if Loaded.CentralStarId <> Scenario.CentralStarId then
+      raise Exception.Create('Central star ID was not preserved.');
+    if (Loaded.Bodies[0].Id <> Star.Id) or
+       (Loaded.Bodies[1].Id <> Planet.Id) or
+       (Loaded.Bodies[2].Id <> Moon.Id) or
+       (Loaded.Bodies[3].Id <> Asteroid.Id) then
+      raise Exception.Create('Scenario body IDs or order were not preserved.');
+    if (Loaded.Bodies[2].ParentBodyId <> Planet.Id) or
+       (Loaded.Bodies[2].GroupId <> Planet.GroupId) then
+      raise Exception.Create('Satellite relationships were not preserved.');
+    if (Loaded.Groups[1].Id <> Group.Id) or
+       (Loaded.Groups[1].Kind <> sgManual) then
+      raise Exception.Create('Scenario group data was not preserved.');
+
+    Orbit := Loaded.Bodies[1].Orbit;
+    if (Orbit.SizeMode <> osmPeriapsisAndApoapsis) or
+       (Abs(Orbit.PeriapsisAU - 0.95) > 1.0E-12) or
+       (Abs(Orbit.ApoapsisAU - 1.05) > 1.0E-12) or
+       (Abs(Orbit.InclinationRad - 0.1) > 1.0E-12) then
+      raise Exception.Create('Keplerian orbital parameters were not preserved.');
+    Orbit := Loaded.Bodies[2].Orbit;
+    if (Orbit.Mode <> somInitialVelocity) or Orbit.Prograde or
+       (Abs(Orbit.DirectionAngleDeg - 87.0) > 1.0E-12) then
+      raise Exception.Create('Initial-velocity parameters were not preserved.');
+
+    if not Loaded.Validate(ErrorText) then
+      raise Exception.Create('Loaded scenario is invalid: ' + ErrorText);
+    NewGroup := Loaded.AddGroup('After load');
+    if NewGroup.Id <= Asteroid.Id then
+      raise Exception.Create('Next object ID was not restored correctly.');
+
+    Writeln('PASS: scenario JSON file round-trip');
+  finally
+    Loaded.Free;
+    Scenario.Free;
+    if TFile.Exists(FileName) then
+      TFile.Delete(FileName);
+  end;
+end;
+
+
 begin
   TestSystemState;
   TestScenarioModel;
   TestScenarioInitialStateBuilder;
+  TestScenarioPersistence;
   Readln;
 end.
