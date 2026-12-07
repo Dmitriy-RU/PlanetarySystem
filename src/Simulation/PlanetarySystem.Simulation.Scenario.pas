@@ -1,8 +1,9 @@
-unit PlanetarySystem.Simulation.Scenario;
+﻿unit PlanetarySystem.Simulation.Scenario;
 
 interface
 
 uses
+  System.Classes,
   System.Generics.Collections,
   PlanetarySystem.Core.Types;
 
@@ -185,12 +186,12 @@ begin
   Result := FGroups.Count;
 end;
 
-function TScenario.GetBody(const AIndex: Integer): TScenarioBody;
+function TScenario.GetBody(AIndex: Integer): TScenarioBody;
 begin
   Result := FBodies[AIndex];
 end;
 
-function TScenario.GetGroup(const AIndex: Integer): TScenarioGroup;
+function TScenario.GetGroup(AIndex: Integer): TScenarioGroup;
 begin
   Result := FGroups[AIndex];
 end;

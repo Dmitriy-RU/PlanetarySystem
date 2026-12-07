@@ -7,32 +7,23 @@ uses
   System.Math,
   PlanetarySystem.Core.Types in '..\..\src\Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
-  PlanetarySystem.Physics.Gravity.Direct in
-    '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
-  PlanetarySystem.Physics.Events.Encounters in
-    '..\..\src\Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas',
-  PlanetarySystem.Physics.Events.EncountersTests in
-    'PlanetarySystem.Physics.Events.EncountersTests.pas',
-  PlanetarySystem.Physics.Integrators.Leapfrog in
-    '..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
-  PlanetarySystem.Physics.Integrators.LeapfrogTests in
-    'PlanetarySystem.Physics.Integrators.LeapfrogTests.pas',
-  PlanetarySystem.Physics.Diagnostics.System in
-    '..\..\src\Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas',
-  PlanetarySystem.Physics.Diagnostics.Tests in
-    'PlanetarySystem.Physics.Diagnostics.Tests.pas',
-  PlanetarySystem.Physics.Orbits.Elements in
-    '..\..\src\Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas',
-  PlanetarySystem.Physics.Orbits.ElementsTests in
-    'PlanetarySystem.Physics.Orbits.ElementsTests.pas',
-  PlanetarySystem.Physics.ThreeBodyTests in
-    'PlanetarySystem.Physics.ThreeBodyTests.pas',
-  PlanetarySystem.Simulation.Engine in
-    '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
-  PlanetarySystem.Simulation.Events in
-    '..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas',
-  PlanetarySystem.Simulation.EngineTests in
-    'PlanetarySystem.Simulation.EngineTests.pas';
+  PlanetarySystem.Physics.Gravity.Direct in '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
+  PlanetarySystem.Physics.Events.Encounters in '..\..\src\Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas',
+  PlanetarySystem.Physics.Events.EncountersTests in 'PlanetarySystem.Physics.Events.EncountersTests.pas',
+  PlanetarySystem.Physics.Integrators.Leapfrog in '..\..\src\Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas',
+  PlanetarySystem.Physics.Integrators.LeapfrogTests in 'PlanetarySystem.Physics.Integrators.LeapfrogTests.pas',
+  PlanetarySystem.Physics.Diagnostics.System in '..\..\src\Physics\Diagnostics\PlanetarySystem.Physics.Diagnostics.System.pas',
+  PlanetarySystem.Physics.Diagnostics.Tests in 'PlanetarySystem.Physics.Diagnostics.Tests.pas',
+  PlanetarySystem.Physics.Orbits.Elements in '..\..\src\Physics\Orbits\PlanetarySystem.Physics.Orbits.Elements.pas',
+  PlanetarySystem.Physics.Orbits.ElementsTests in 'PlanetarySystem.Physics.Orbits.ElementsTests.pas',
+  PlanetarySystem.Physics.ThreeBodyTests in 'PlanetarySystem.Physics.ThreeBodyTests.pas',
+  PlanetarySystem.Simulation.EngineTests in 'PlanetarySystem.Simulation.EngineTests.pas',
+  PlanetarySystem.Simulation.Checkpoint in '..\..\src\Simulation\PlanetarySystem.Simulation.Checkpoint.pas',
+  PlanetarySystem.Simulation.Engine in '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
+  PlanetarySystem.Simulation.Events in '..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas',
+  PlanetarySystem.Simulation.Persistence in '..\..\src\Simulation\PlanetarySystem.Simulation.Persistence.pas',
+  PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas',
+  PlanetarySystem.Simulation.Trajectories in '..\..\src\Simulation\PlanetarySystem.Simulation.Trajectories.pas';
 
 procedure CheckNear(const AActual, AExpected, ATolerance: Double;
   const AMessage: string);
