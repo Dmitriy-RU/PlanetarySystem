@@ -9,7 +9,6 @@ implementation
 
 uses
   System.SysUtils,
-  System.Math,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Scenario;
 
@@ -250,7 +249,11 @@ begin
   end;
 end;
 
-procedure RunValidationCase(const AName: string; ATest: TProc);
+type
+  TScenarioValidationTestProc = procedure;
+
+procedure RunValidationCase(const AName: string;
+  ATest: TScenarioValidationTestProc);
 begin
   Write('[RUN ] Scenario validation: ', AName, ' ... ');
   try
