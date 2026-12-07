@@ -50,3 +50,7 @@ The existing checkpoint Save/Load commands remain checkpoint operations. They ar
 - The dialog requests name, mass in solar masses, physical radius in AU, initial distance from the planet in AU, eccentricity, inclination, and argument of periapsis. The click supplies the initial distance and direction; true anomaly is derived from the clicked direction and argument of periapsis.
 - Semi-major axis is derived from the initial distance, eccentricity, and true anomaly, preserving the clicked initial radius. The scenario model assigns the satellite to its parent planet's group and the object tree nests it under that planet.
 - A candidate scenario is validated and converted to a physical state before it replaces the current scenario. On success, the idle engine and object tree are rebuilt.
+
+
+- Before creating a natural satellite, the editor estimates the parent planet's Hill radius from its osculating periapsis around the central star and the planet/star mass ratio.
+- If the satellite apoapsis exceeds half this estimated Hill radius, the editor displays a warning and lets the user cancel or continue. This is a conservative rule-of-thumb warning, not a proof of long-term orbital stability; the initial two-body Keplerian velocity calculation is unchanged.
