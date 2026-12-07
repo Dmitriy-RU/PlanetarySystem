@@ -24,6 +24,7 @@ uses
   PlanetarySystem.Simulation.Events in '..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas',
   PlanetarySystem.Simulation.Persistence in '..\..\src\Simulation\PlanetarySystem.Simulation.Persistence.pas',
   PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas',
+  PlanetarySystem.Simulation.InitialState in '..\\..\\src\\Simulation\\PlanetarySystem.Simulation.InitialState.pas',
   PlanetarySystem.Simulation.Trajectories in '..\..\src\Simulation\PlanetarySystem.Simulation.Trajectories.pas';
 
 type
