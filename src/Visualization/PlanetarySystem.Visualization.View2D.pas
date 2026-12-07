@@ -132,7 +132,7 @@ begin
   if (FReferenceBodyIndex >= 0) and
      (FReferenceBodyIndex < Length(FBodyInfo)) and
      (FBodyInfo[FReferenceBodyIndex].Kind <> bkStar) then
-    FZoom := 200000.0
+    FZoom := 100000.0
   else
     FZoom := 180.0;
   Invalidate;
