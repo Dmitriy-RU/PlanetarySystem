@@ -868,12 +868,12 @@ end;
 
 procedure TForm1.CreatePlanetAt(const AWorldX, AWorldY: Double);
 var
-  Values: array[0..7] of string;
-  Prompts: array[0..7] of string;
+  Values: array[0..6] of string;
+  Prompts: array[0..6] of string;
   FS: TFormatSettings;
   MassSolar, PhysicalRadiusAU, InitialDistanceAU, SemiMajorAxisAU,
     Eccentricity: Double;
-  InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyDeg: Double;
+  InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyRad: Double;
   StarX, StarY, ClickDistanceAU, DeltaX, DeltaY: Double;
   Snapshot: TSystemState;
   Trajectories: TTrajectorySnapshot;
@@ -921,7 +921,6 @@ begin
   Values[4] := '0.0167';
   Values[5] := '0.0';
   Values[6] := '0.0';
-  Values[7] := FloatToStr(TrueAnomalyDeg, FS);
   Prompts[0] := 'Name';
   Prompts[1] := 'Mass (solar masses)';
   Prompts[2] := 'Physical radius (AU)';
@@ -929,7 +928,6 @@ begin
   Prompts[4] := 'Eccentricity (0 to less than 1)';
   Prompts[5] := 'Inclination (degrees)';
   Prompts[6] := 'Argument of periapsis (degrees)';
-  Prompts[7] := 'True anomaly (degrees)';
   if not InputQuery('Create planet', Prompts, Values) then
     Exit;
 
@@ -939,14 +937,12 @@ begin
      not TryStrToFloat(Trim(Values[4]), Eccentricity, FS) or
      not TryStrToFloat(Trim(Values[5]), InclinationDeg, FS) or
      not TryStrToFloat(Trim(Values[6]), ArgumentPeriapsisDeg, FS) or
-     not TryStrToFloat(Trim(Values[7]), TrueAnomalyDeg, FS) or
      IsNan(MassSolar) or IsInfinite(MassSolar) or
      IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
      IsNan(InitialDistanceAU) or IsInfinite(InitialDistanceAU) or
      IsNan(Eccentricity) or IsInfinite(Eccentricity) or
      IsNan(InclinationDeg) or IsInfinite(InclinationDeg) or
      IsNan(ArgumentPeriapsisDeg) or IsInfinite(ArgumentPeriapsisDeg) or
-     IsNan(TrueAnomalyDeg) or IsInfinite(TrueAnomalyDeg) or
      (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) or
      (InitialDistanceAU <= 0.0) or (Eccentricity < 0.0) or
      (Eccentricity >= 1.0) or (InclinationDeg < 0.0) or
@@ -957,8 +953,10 @@ begin
     Exit;
   end;
 
+  TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
+    DegToRad(ArgumentPeriapsisDeg);
   SemiMajorAxisAU := InitialDistanceAU *
-    (1.0 + Eccentricity * Cos(DegToRad(TrueAnomalyDeg))) /
+    (1.0 + Eccentricity * Cos(TrueAnomalyRad)) /
     (1.0 - Sqr(Eccentricity));
   if IsNan(SemiMajorAxisAU) or IsInfinite(SemiMajorAxisAU) or
      (SemiMajorAxisAU <= 0.0) then
@@ -979,7 +977,7 @@ begin
     Orbit.Eccentricity := Eccentricity;
     Orbit.InclinationRad := DegToRad(InclinationDeg);
     Orbit.ArgumentPeriapsisRad := DegToRad(ArgumentPeriapsisDeg);
-    Orbit.TrueAnomalyRad := DegToRad(TrueAnomalyDeg);
+    Orbit.TrueAnomalyRad := TrueAnomalyRad;
     Body.Orbit := Orbit;
 
     if not Candidate.Validate(ErrorText) then
