@@ -260,15 +260,19 @@ end;
 function CreateValidSatelliteScenarioJSON: string;
 var
   Scenario: TScenario;
-  Planet: TScenarioBody;
+  Planet, Satellite: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
 begin
   Scenario := TScenario.Create;
   try
     Scenario.AddCentralStar('JSON test star', 1.0, 0.01);
     Planet := Scenario.AddBody('JSON test planet', bkPlanet,
       0.001, 0.0001);
-    Scenario.AddSatellite(Planet.Id, 'JSON test satellite',
+    Satellite := Scenario.AddSatellite(Planet.Id, 'JSON test satellite',
       0.000001, 0.00001);
+    Orbit := Satellite.Orbit;
+    Orbit.Prograde := False;
+    Satellite.Orbit := Orbit;
     Result := Scenario.ToJSON;
   finally
     Scenario.Free;
@@ -403,6 +407,17 @@ begin
   ExpectScenarioJSONRejected(JSON, 'Orbital Boolean has string type');
 end;
 
+procedure TestJSONRejectsMalformedLastBodyAfterEarlierBodiesLoaded;
+var
+  JSON: string;
+begin
+  JSON := CreateValidSatelliteScenarioJSON;
+  JSON := ReplaceJSONText(JSON,
+    '"Prograde": false', '"Prograde": "false"');
+  ExpectScenarioJSONRejected(JSON,
+    'Malformed orbital field in final body after earlier bodies were loaded');
+end;
+
 procedure RunJSONRejectionCase(const AName: string;
   ATest: TScenarioValidationTestProc);
 begin
@@ -445,6 +460,8 @@ begin
     TestJSONRejectsWrongVersionType);
   RunJSONRejectionCase('Wrong nested value type rejected',
     TestJSONRejectsWrongNestedValueType);
+  RunJSONRejectionCase('Late body parse failure rejected',
+    TestJSONRejectsMalformedLastBodyAfterEarlierBodiesLoaded);
   if ScenarioValidationFailures > 0 then
     raise Exception.CreateFmt('%d scenario JSON rejection test(s) failed.',
       [ScenarioValidationFailures]);
