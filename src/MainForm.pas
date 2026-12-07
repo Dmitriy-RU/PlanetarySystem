@@ -666,8 +666,11 @@ end;
 procedure TForm1.ObjectTreePopupPopup(Sender: TObject);
 var
   Node: TTreeNode;
+  Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
 begin
   FPopupBodyIndex := -1;
+  FCreateSatelliteMenuItem.Enabled := False;
   Node := FObjectTree.Selected;
   if (Node = nil) or (Node.Parent = nil) or (Node.Data = nil) then
   begin
@@ -680,12 +683,19 @@ begin
   FPopupBodyIndex := NativeInt(Node.Data) - 1;
   FPropertiesMenuItem.Enabled := False;
   FDeleteMenuItem.Enabled := False;
-  FCreateSatelliteMenuItem.Enabled := False;
   if Assigned(FScenario) and Assigned(FEngine) and
      (FEngine.Status = ssIdle) and
      (FPopupBodyIndex < FScenario.BodyCount) and
      (FScenario.Bodies[FPopupBodyIndex].Kind = bkPlanet) then
-    FCreateSatelliteMenuItem.Enabled := True;
+  begin
+    Snapshot := FEngine.GetSnapshot(Trajectories);
+    try
+      FCreateSatelliteMenuItem.Enabled :=
+        Snapshot.BodyCount = FScenario.BodyCount;
+    finally
+      Snapshot.Free;
+    end;
+  end;
   if FView.IsBodyVisible(FPopupBodyIndex) then
     FVisibilityMenuItem.Caption := 'Hide'
   else
