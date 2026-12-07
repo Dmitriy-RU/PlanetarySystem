@@ -1020,6 +1020,25 @@ begin
     Exit;
   end;
 
+  // A two-body satellite orbit can still be unstable in the full
+  // star-planet-satellite system when it approaches the planet's Hill limit.
+  // Use the planet's osculating periapsis for a conservative Hill estimate.
+  if (ParentPeriapsisAU > 0.0) and
+     (ParentMassSolar > 0.0) and (CentralStarMassSolar > 0.0) then
+  begin
+    HillRadiusAU := ParentPeriapsisAU *
+      Power(ParentMassSolar / (3.0 * CentralStarMassSolar), 1.0 / 3.0);
+    SatelliteApoapsisAU := SemiMajorAxisAU * (1.0 + Eccentricity);
+    if IsFinite(HillRadiusAU) and (HillRadiusAU > 0.0) and
+       (SatelliteApoapsisAU > 0.5 * HillRadiusAU) then
+      if MessageDlg(Format(
+        'The satellite apoapsis (%.6g AU) exceeds half the estimated Hill radius of the parent planet (%.6g AU). ' +
+        'The orbit may be unstable under the star''s perturbations. Create it anyway?',
+        [SatelliteApoapsisAU, HillRadiusAU]),
+        mtWarning, [mbYes, mbNo], 0) <> mrYes then
+        Exit;
+  end;
+
   Candidate := TScenario.FromJSON(FScenario.ToJSON);
   try
     Body := Candidate.AddBody(Trim(Values[0]), bkPlanet, MassSolar,
@@ -1084,6 +1103,10 @@ var
     Eccentricity: Double;
   InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyRad: Double;
   ParentX, ParentY, ClickDistanceAU, DeltaX, DeltaY: Double;
+  ParentPeriapsisAU, ParentMassSolar, CentralStarMassSolar: Double;
+  HillRadiusAU, SatelliteApoapsisAU: Double;
+  CentralStarIndex, I: Integer;
+  ParentElements: TOrbitalElements;
   Snapshot: TSystemState;
   Trajectories: TTrajectorySnapshot;
   Candidate, PreviousScenario: TScenario;
@@ -1103,6 +1126,26 @@ begin
       Exit;
     ParentX := Snapshot.PositionXAU[FSatelliteParentIndex];
     ParentY := Snapshot.PositionYAU[FSatelliteParentIndex];
+
+    CentralStarIndex := -1;
+    for I := 0 to FScenario.BodyCount - 1 do
+      if FScenario.Bodies[I].Kind = bkStar then
+      begin
+        CentralStarIndex := I;
+        Break;
+      end;
+    ParentPeriapsisAU := 0.0;
+    ParentMassSolar := Snapshot.MassSolar[FSatelliteParentIndex];
+    CentralStarMassSolar := 0.0;
+    if CentralStarIndex >= 0 then
+    begin
+      CentralStarMassSolar := Snapshot.MassSolar[CentralStarIndex];
+      ParentElements := TOrbitalElementsCalculator.Calculate(
+        Snapshot, CentralStarIndex, FSatelliteParentIndex);
+      if (ParentElements.Regime = ortElliptic) and
+         ParentElements.HasSemiMajorAxis then
+        ParentPeriapsisAU := ParentElements.PeriapsisDistanceAU;
+    end;
   finally
     Snapshot.Free;
   end;
