@@ -119,7 +119,10 @@ begin
   Root := TJSONObject.Create;
   try
     Root.AddPair('Format', 'PlanetarySystemCheckpoint');
-    Root.AddPair('Version', TJSONNumber.Create(3));
+    Root.AddPair('Version', TJSONNumber.Create(4));
+    if Trim(ACheckpoint.ScenarioJSON) = '' then
+      raise EArgumentException.Create('Checkpoint scenario JSON is required.');
+    Root.AddPair('ScenarioJSON', ACheckpoint.ScenarioJSON);
     AddNumber(Root, 'TrajectoryHistoryDays', ACheckpoint.TrajectoryHistoryDays);
     AddNumber(Root, 'TrajectoryDistanceAU', ACheckpoint.TrajectoryDistanceAU);
     AddNumber(Root, 'TimeStepDays', ACheckpoint.TimeStepDays);
@@ -259,6 +262,7 @@ var
   Trajectory: TBodyTrajectory;
   Point: TTrajectoryPoint;
   ErrorText: string;
+  ScenarioValue: TJSONValue;
 begin
   if not TFile.Exists(AFileName) then
     raise EFileNotFoundException.Create('Checkpoint file not found: ' + AFileName);
@@ -272,11 +276,16 @@ begin
     if StringValue(Root, 'Format') <> 'PlanetarySystemCheckpoint' then
       raise EConvertError.Create('Unrecognized checkpoint file format.');
     VersionValue := IntegerValue(Root, 'Version', 0);
-    if not (VersionValue in [1, 2, 3]) then
+    if VersionValue <> 4 then
       raise EConvertError.Create('Unsupported checkpoint format version.');
+    ScenarioValue := Root.GetValue('ScenarioJSON');
+    if not (ScenarioValue is TJSONString) or
+       (Trim(ScenarioValue.Value) = '') then
+      raise EConvertError.Create('Checkpoint scenario JSON is missing or invalid.');
 
     Result := TSimulationCheckpoint.Create;
     try
+      Result.ScenarioJSON := ScenarioValue.Value;
       Result.TimeStepDays := NumberValue(Root, 'TimeStepDays');
       Result.CompletedSteps := UInt64Value(Root, 'CompletedSteps');
       Result.TargetSimulationDaysPerSecond :=
