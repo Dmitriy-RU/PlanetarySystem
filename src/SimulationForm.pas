@@ -62,15 +62,11 @@ var
   SimulationWindowSequence: Integer = 0;
 
 constructor TSimulationForm.CreateSimulation(AOwner: TComponent;
-  const AInitialState: TSystemState; const ATimeStepDays,
-  ATargetDaysPerSecond, ATrajectoryHistoryDays, ATrajectoryDistanceAU: Double;
-  const AAdaptiveTrajectoryRecording: Boolean;
-  const AEncounterInfluenceThreshold,
-  AEncounterPredictionHorizonDays: Double;
-  const ATimeStepDisplayUnit: TTimeStepDisplayUnit);
+  const AInitialState: TSystemState);
 var
   Snapshot: TSystemState;
   Trajectories: TTrajectorySnapshot;
+  TargetDaysPerSecond: Double;
 begin
   inherited CreateNew(AOwner);
   Inc(SimulationWindowSequence);
@@ -151,8 +147,7 @@ begin
   FEngine := TSimulationEngine.Create(AInitialState);
   try
     FEngine.TargetSimulationDaysPerSecond := TargetDaysPerSecond;
-    FEngine.TimeStepDays := FTimeStepDays;
-  FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
+    FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
     FEngine.TrajectoryDistanceAU := FTrajectoryDistanceAU;
     FEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
     FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
@@ -306,6 +301,7 @@ begin
     FTimeStepDisplayUnit) then
     Exit;
 
+  FEngine.TimeStepDays := FTimeStepDays;
   FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
   FEngine.TrajectoryDistanceAU := FTrajectoryDistanceAU;
   FEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
