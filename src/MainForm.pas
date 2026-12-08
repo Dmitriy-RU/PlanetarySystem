@@ -2004,7 +2004,10 @@ begin
       Exit;
     end;
     if not ConfirmScenarioReplacement then
+    begin
+      Dialog.Free;
       Exit;
+    end;
 
     Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
     try
