@@ -1488,24 +1488,24 @@ begin
   ParentX := Snapshot.PositionXAU[FSatelliteParentIndex];
   ParentY := Snapshot.PositionYAU[FSatelliteParentIndex];
 
-    CentralStarIndex := -1;
-    for I := 0 to FScenario.BodyCount - 1 do
-      if FScenario.Bodies[I].Kind = bkStar then
-      begin
-        CentralStarIndex := I;
-        Break;
-      end;
-    ParentPeriapsisAU := 0.0;
-    ParentMassSolar := Snapshot.MassSolar[FSatelliteParentIndex];
-    CentralStarMassSolar := 0.0;
-    if CentralStarIndex >= 0 then
+  CentralStarIndex := -1;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if FScenario.Bodies[I].Kind = bkStar then
     begin
-      CentralStarMassSolar := Snapshot.MassSolar[CentralStarIndex];
-      ParentElements := TOrbitalElementsCalculator.Calculate(
-        Snapshot, CentralStarIndex, FSatelliteParentIndex);
-      if (ParentElements.Regime = ortElliptic) and
-         ParentElements.HasSemiMajorAxis then
-        ParentPeriapsisAU := ParentElements.PeriapsisDistanceAU;
+      CentralStarIndex := I;
+      Break;
+    end;
+  ParentPeriapsisAU := 0.0;
+  ParentMassSolar := Snapshot.MassSolar[FSatelliteParentIndex];
+  CentralStarMassSolar := 0.0;
+  if CentralStarIndex >= 0 then
+  begin
+    CentralStarMassSolar := Snapshot.MassSolar[CentralStarIndex];
+    ParentElements := TOrbitalElementsCalculator.Calculate(
+      Snapshot, CentralStarIndex, FSatelliteParentIndex);
+    if (ParentElements.Regime = ortElliptic) and
+       ParentElements.HasSemiMajorAxis then
+      ParentPeriapsisAU := ParentElements.PeriapsisDistanceAU;
   end;
 
   DeltaX := AWorldX - ParentX;
