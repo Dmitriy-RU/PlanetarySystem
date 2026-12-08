@@ -21,9 +21,21 @@ The object tree is populated from the logical scenario rather than from the phys
 
 The simulation engine continues to receive only `TSystemState`. It does not receive or depend on `TScenario`.
 
-## Checkpoints
+## Scenario document commands
 
-The existing checkpoint Save/Load commands remain checkpoint operations. They are not scenario-file operations; scenario persistence is still a separate API and will be connected to document commands in a subsequent editor step.
+The **File** menu provides **New scenario**, **Open scenario...**, and **Save scenario**. Scenario files use the existing independent scenario persistence format and the `.pscenario.json` extension.
+
+- A new application session starts with an untitled, empty scenario.
+- The window caption shows the current scenario filename; an asterisk marks unsaved logical scenario changes.
+- Creating the central star, creating a planet or natural satellite, and editing body properties mark the scenario as modified.
+- New/Open and checkpoint loading ask whether to save, discard, or cancel when the current scenario has unsaved changes.
+- Opening a scenario validates the file before replacing the current document. The simulation engine is rebuilt from the loaded logical scenario, so the new document starts at its generated initial state rather than restoring a previous run.
+- Scenario replacement is blocked while the simulation is running or paused.
+- Save writes to the current scenario file; the first save opens a Save dialog.
+
+The toolbar **Save state** and **Load state** buttons remain simulation checkpoint operations. They use the `.psim.json` format and preserve the physical simulation state, time, events, trajectories and run settings. Loading a checkpoint also restores its embedded logical scenario.
+
+Scenario files currently persist the logical scenario model only. Camera position/zoom, visualization reference body, and per-body visibility are not yet included in the scenario file and remain a separate editor-document enhancement.
 
 
 ## Creating the central star
