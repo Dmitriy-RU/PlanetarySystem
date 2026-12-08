@@ -4,8 +4,9 @@
 
 The **Save** command writes a complete simulation checkpoint to a `.psim.json` file. The **Load** command restores a checkpoint into a new idle engine. Loading is refused while the current engine is running or paused; stop it first.
 
-The current version 3 checkpoint contains:
+The current version 4 checkpoint contains:
 
+- the complete editor scenario JSON, preserving groups, parent/satellite relationships, stable object IDs and orbital input parameters;
 - simulation time and every body's stable ID, name, kind, mass, radius, position, and velocity;
 - the retained event journal, including sequence numbers;
 - the configured integration step;
@@ -28,7 +29,9 @@ The file has an explicit format identifier and version. Unknown versions are rej
 
 ## Restore behavior
 
-A loaded checkpoint creates a fresh idle engine and restores the integration step and simulation state. Press **Start** to continue; the simulation then runs until the user stops it or a future model-defined terminal event occurs.
+A loaded checkpoint restores both the editor scenario and the physical simulation state into a fresh idle engine. The object tree is rebuilt from the scenario, so objects can be selected and new bodies can be created whenever the restored engine is idle. Press **Start** to continue; the simulation then runs until the user stops it or a future model-defined terminal event occurs.
+
+Checkpoint version 4 is required. Earlier checkpoint versions are intentionally rejected; no migration or backward-compatibility path is provided.
 
 The diagnostic reference values are initialized from the restored state, so energy and momentum drift are measured from the moment of loading. View zoom and window placement remain application settings and are not part of a simulation checkpoint.
 
