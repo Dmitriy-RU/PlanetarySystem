@@ -21,6 +21,7 @@ uses
   PlanetarySystem.Simulation.Scenario,
   PlanetarySystem.Simulation.ScenarioPersistence,
   PlanetarySystem.Simulation.InitialState,
+  PlanetarySystem.Physics.Orbits.Elements,
   PlanetarySystem.Visualization.View2D;
 
 type
