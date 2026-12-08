@@ -15,7 +15,8 @@ uses
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Simulation.Events,
   PlanetarySystem.Simulation.Checkpoint,
-  PlanetarySystem.Simulation.Persistence;
+  PlanetarySystem.Simulation.Persistence,
+  PlanetarySystem.Simulation.Scenario;
 
 procedure Check(const ACondition: Boolean; const AMessage: string);
 begin
@@ -365,9 +366,16 @@ end;
 procedure TestCheckpointSaveInitializesEmptyEscapeFlags;
 var
   Checkpoint, Loaded: TSimulationCheckpoint;
+  Scenario: TScenario;
   FileName: string;
 begin
-  Checkpoint := TSimulationCheckpoint.Create;
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Test star', 1.0, 0.01);
+    Scenario.AddBody('Test planet', bkPlanet, 0.001, 0.0001);
+    Checkpoint := TSimulationCheckpoint.Create;
+    try
+      Checkpoint.ScenarioJSON := Scenario.ToJSON;
   try
     Checkpoint.State.SetBodyCount(2);
     Checkpoint.State.BodyInfo[0].Id := 1;
@@ -393,8 +401,61 @@ begin
       if TFile.Exists(FileName) then
         TFile.Delete(FileName);
     end;
+    finally
+      Checkpoint.Free;
+    end;
   finally
-    Checkpoint.Free;
+    Scenario.Free;
+  end;
+end;
+
+procedure TestCheckpointRoundTripsScenarioJSON;
+var
+  Checkpoint, Loaded: TSimulationCheckpoint;
+  Scenario: TScenario;
+  FileName: string;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Round-trip star', 1.0, 0.01);
+    Scenario.AddBody('Round-trip planet', bkPlanet, 0.001, 0.0001);
+    Checkpoint := TSimulationCheckpoint.Create;
+    try
+      Checkpoint.State.SetBodyCount(2);
+      Checkpoint.State.BodyInfo[0].Id := 2;
+      Checkpoint.State.BodyInfo[0].Name := 'Round-trip star';
+      Checkpoint.State.BodyInfo[0].Kind := bkStar;
+      Checkpoint.State.MassSolar[0] := 1.0;
+      Checkpoint.State.RadiusAU[0] := 0.01;
+      Checkpoint.State.BodyInfo[1].Id := 3;
+      Checkpoint.State.BodyInfo[1].Name := 'Round-trip planet';
+      Checkpoint.State.BodyInfo[1].Kind := bkPlanet;
+      Checkpoint.State.MassSolar[1] := 0.001;
+      Checkpoint.State.RadiusAU[1] := 0.0001;
+      Checkpoint.ScenarioJSON := Scenario.ToJSON;
+      FileName := TPath.GetTempPath + 'PlanetarySystem-scenario-checkpoint.json';
+      if TFile.Exists(FileName) then
+        TFile.Delete(FileName);
+      try
+        SaveCheckpointToFile(Checkpoint, FileName);
+        Loaded := LoadCheckpointFromFile(FileName);
+        try
+          Check(Loaded.ScenarioJSON = Checkpoint.ScenarioJSON,
+            'Checkpoint did not preserve the complete editor scenario JSON.');
+          Check(TScenario.FromJSON(Loaded.ScenarioJSON).BodyCount = 2,
+            'Restored checkpoint scenario does not contain its editor bodies.');
+        finally
+          Loaded.Free;
+        end;
+      finally
+        if TFile.Exists(FileName) then
+          TFile.Delete(FileName);
+      end;
+    finally
+      Checkpoint.Free;
+    end;
+  finally
+    Scenario.Free;
   end;
 end;
 
@@ -410,6 +471,7 @@ begin
   TestEventJournalRejectsInvalidCapacity;
   TestEscapeCandidateIsJournaled;
   TestCheckpointSaveInitializesEmptyEscapeFlags;
+  TestCheckpointRoundTripsScenarioJSON;
 end;
 
 end.
