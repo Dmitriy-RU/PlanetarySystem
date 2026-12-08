@@ -18,7 +18,8 @@ uses
   PlanetarySystem.Simulation.Scenario,
   PlanetarySystem.Simulation.Persistence,
   PlanetarySystem.UI.TrajectorySettings,
-  PlanetarySystem.Visualization.View2D;
+  PlanetarySystem.Visualization.View2D,
+  PlanetarySystem.UI.SimulationAuxiliaryForms;
 
 type
   TSimulationForm = class(TForm)
@@ -32,6 +33,10 @@ type
     FSettingsButton: TButton;
     FSaveCheckpointButton: TButton;
     FLoadCheckpointButton: TButton;
+    FShowInformationButton: TButton;
+    FShowEventsButton: TButton;
+    FInformationForm: TSimulationInformationForm;
+    FEventsForm: TSimulationEventsForm;
     FSpeedLabel: TLabel;
     FSpeedTrackBar: TTrackBar;
     FStatusBar: TStatusBar;
@@ -47,6 +52,8 @@ type
     procedure SettingsButtonClick(Sender: TObject);
     procedure SaveCheckpointButtonClick(Sender: TObject);
     procedure LoadCheckpointButtonClick(Sender: TObject);
+    procedure ShowInformationButtonClick(Sender: TObject);
+    procedure ShowEventsButtonClick(Sender: TObject);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
@@ -171,15 +178,27 @@ begin
   FLoadCheckpointButton.Caption := 'Load checkpoint';
   FLoadCheckpointButton.OnClick := LoadCheckpointButtonClick;
 
+  FShowInformationButton := TButton.Create(Self);
+  FShowInformationButton.Parent := FToolbar;
+  FShowInformationButton.SetBounds(562, 6, 90, 30);
+  FShowInformationButton.Caption := 'Information';
+  FShowInformationButton.OnClick := ShowInformationButtonClick;
+
+  FShowEventsButton := TButton.Create(Self);
+  FShowEventsButton.Parent := FToolbar;
+  FShowEventsButton.SetBounds(658, 6, 70, 30);
+  FShowEventsButton.Caption := 'Events';
+  FShowEventsButton.OnClick := ShowEventsButtonClick;
+
   FSpeedLabel := TLabel.Create(Self);
   FSpeedLabel.Parent := FToolbar;
-  FSpeedLabel.SetBounds(562, 8, 118, 26);
+  FSpeedLabel.SetBounds(736, 8, 94, 26);
   FSpeedLabel.Layout := tlCenter;
   FSpeedLabel.Caption := 'Speed: ' + FormatFloat('0', TargetDaysPerSecond) + ' d/s';
 
   FSpeedTrackBar := TTrackBar.Create(Self);
   FSpeedTrackBar.Parent := FToolbar;
-  FSpeedTrackBar.SetBounds(682, 4, 220, 34);
+  FSpeedTrackBar.SetBounds(830, 4, 155, 34);
   FSpeedTrackBar.Min := 0;
   FSpeedTrackBar.Max := 500;
   FSpeedTrackBar.Frequency := 50;
@@ -214,9 +233,14 @@ begin
     Snapshot := FEngine.GetSnapshot(Trajectories);
     try
       FView.UpdateState(Snapshot, Trajectories, FEngine.TrajectoryHistoryDays);
+      FInformationForm := TSimulationInformationForm.CreateForSimulation(
+        Self, SimulationWindowSequence);
+      FInformationForm.UpdateState(Snapshot, True);
     finally
       Snapshot.Free;
     end;
+    FEventsForm := TSimulationEventsForm.CreateForSimulation(
+      Self, FEngine, SimulationWindowSequence);
 
     RestoreWindowPlacement(Self, 'Simulation', 1000, 700);
     if SimulationWindowSequence > 1 then
@@ -305,6 +329,18 @@ begin
   finally
     Snapshot.Free;
   end;
+
+  if Assigned(FInformationForm) and FInformationForm.Visible then
+  begin
+    Snapshot := FEngine.GetSnapshot;
+    try
+      FInformationForm.UpdateState(Snapshot);
+    finally
+      Snapshot.Free;
+    end;
+  end;
+  if Assigned(FEventsForm) and FEventsForm.Visible then
+    FEventsForm.RefreshEvents;
 
   LStatus := FEngine.Status;
   if LStatus = ssPaused then
@@ -453,6 +489,8 @@ begin
           FEngine.Stop;
           FreeAndNil(FEngine);
           FEngine := NewEngine;
+          if Assigned(FEventsForm) then
+            FEventsForm.Engine := FEngine;
           FScenarioJSON := Checkpoint.ScenarioJSON;
           FTimeStepDays := Checkpoint.TimeStepDays;
           FTrajectoryHistoryDays := Checkpoint.TrajectoryHistoryDays;
@@ -466,6 +504,8 @@ begin
           try
             FView.UpdateState(Snapshot, Trajectories,
               FEngine.TrajectoryHistoryDays);
+            if Assigned(FInformationForm) then
+              FInformationForm.UpdateState(Snapshot, True);
           finally
             Snapshot.Free;
           end;
@@ -491,6 +531,31 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+procedure TSimulationForm.ShowInformationButtonClick(Sender: TObject);
+var
+  Snapshot: TSystemState;
+begin
+  if not Assigned(FInformationForm) then
+    Exit;
+  Snapshot := FEngine.GetSnapshot;
+  try
+    FInformationForm.UpdateState(Snapshot);
+  finally
+    Snapshot.Free;
+  end;
+  FInformationForm.Show;
+  FInformationForm.BringToFront;
+end;
+
+procedure TSimulationForm.ShowEventsButtonClick(Sender: TObject);
+begin
+  if not Assigned(FEventsForm) then
+    Exit;
+  FEventsForm.RefreshEvents;
+  FEventsForm.Show;
+  FEventsForm.BringToFront;
 end;
 
 procedure TSimulationForm.SpeedTrackBarChange(Sender: TObject);

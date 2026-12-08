@@ -20,7 +20,8 @@ uses
   PlanetarySystem.Simulation.Events in 'Simulation\PlanetarySystem.Simulation.Events.pas',
   PlanetarySystem.Simulation.Checkpoint in 'Simulation\PlanetarySystem.Simulation.Checkpoint.pas',
   PlanetarySystem.Simulation.Persistence in 'Simulation\PlanetarySystem.Simulation.Persistence.pas',
-  PlanetarySystem.Simulation.Trajectories in 'Simulation\PlanetarySystem.Simulation.Trajectories.pas';
+  PlanetarySystem.Simulation.Trajectories in 'Simulation\PlanetarySystem.Simulation.Trajectories.pas',
+  PlanetarySystem.UI.SimulationAuxiliaryForms in 'UI\PlanetarySystem.UI.SimulationAuxiliaryForms.pas';
 
 {$R *.res}
 
