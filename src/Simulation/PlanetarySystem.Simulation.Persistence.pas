@@ -195,10 +195,21 @@ begin
         ACheckpoint.PreviousEncounters[I].TimeToClosestApproachDays);
     end;
 
+    if (Length(ACheckpoint.EscapeReported) <> 0) and
+       (Length(ACheckpoint.EscapeReported) <> ACheckpoint.State.BodyCount) then
+      raise EArgumentException.Create(
+        'Checkpoint escape flags do not match body count.');
+
     EscapeFlags := TJSONArray.Create;
     Root.AddPair('EscapeReported', EscapeFlags);
-    for I := 0 to High(ACheckpoint.EscapeReported) do
-      EscapeFlags.AddElement(TJSONBool.Create(ACheckpoint.EscapeReported[I]));
+    for I := 0 to ACheckpoint.State.BodyCount - 1 do
+    begin
+      if Length(ACheckpoint.EscapeReported) = 0 then
+        EscapeFlags.AddElement(TJSONBool.Create(False))
+      else
+        EscapeFlags.AddElement(TJSONBool.Create(
+          ACheckpoint.EscapeReported[I]));
+    end;
 
     Trajectories := TJSONArray.Create;
     Root.AddPair('Trajectories', Trajectories);

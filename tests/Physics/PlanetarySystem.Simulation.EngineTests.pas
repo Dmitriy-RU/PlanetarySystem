@@ -9,10 +9,13 @@ implementation
 uses
   System.SysUtils,
   System.Classes,
+  System.IOUtils,
   Winapi.Windows,
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Engine,
-  PlanetarySystem.Simulation.Events;
+  PlanetarySystem.Simulation.Events,
+  PlanetarySystem.Simulation.Checkpoint,
+  PlanetarySystem.Simulation.Persistence;
 
 procedure Check(const ACondition: Boolean; const AMessage: string);
 begin
@@ -359,6 +362,42 @@ begin
   end;
 end;
 
+procedure TestCheckpointSaveInitializesEmptyEscapeFlags;
+var
+  Checkpoint, Loaded: TSimulationCheckpoint;
+  FileName: string;
+begin
+  Checkpoint := TSimulationCheckpoint.Create;
+  try
+    Checkpoint.State.SetBodyCount(2);
+    Checkpoint.State.BodyInfo[0].Id := 1;
+    Checkpoint.State.BodyInfo[0].Name := 'Star';
+    Checkpoint.State.BodyInfo[1].Id := 2;
+    Checkpoint.State.BodyInfo[1].Name := 'Planet';
+
+    FileName := TPath.GetTempPath + 'PlanetarySystem-empty-escape-flags.json';
+    if TFile.Exists(FileName) then
+      TFile.Delete(FileName);
+    try
+      SaveCheckpointToFile(Checkpoint, FileName);
+      Loaded := LoadCheckpointFromFile(FileName);
+      try
+        Check(Length(Loaded.EscapeReported) = Loaded.State.BodyCount,
+          'Loading an initial checkpoint must create one escape flag per body.');
+        Check(not Loaded.EscapeReported[0] and not Loaded.EscapeReported[1],
+          'Initial checkpoint escape flags must all be false.');
+      finally
+        Loaded.Free;
+      end;
+    finally
+      if TFile.Exists(FileName) then
+        TFile.Delete(FileName);
+    end;
+  finally
+    Checkpoint.Free;
+  end;
+end;
+
 procedure RunSimulationEngineTests;
 begin
   TestRunsUntilStopped;
@@ -370,6 +409,7 @@ begin
   TestEventJournalCapacityAndClear;
   TestEventJournalRejectsInvalidCapacity;
   TestEscapeCandidateIsJournaled;
+  TestCheckpointSaveInitializesEmptyEscapeFlags;
 end;
 
 end.
