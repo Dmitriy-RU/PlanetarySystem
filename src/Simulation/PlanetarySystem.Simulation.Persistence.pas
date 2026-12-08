@@ -3,6 +3,7 @@ unit PlanetarySystem.Simulation.Persistence;
 interface
 
 uses
+  System.Generics.Collections,
   PlanetarySystem.Simulation.Checkpoint;
 
 procedure SaveCheckpointToFile(const ACheckpoint: TSimulationCheckpoint;

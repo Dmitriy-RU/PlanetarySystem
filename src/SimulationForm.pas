@@ -5,6 +5,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
+  System.UITypes,
   Vcl.Forms,
   Vcl.Controls,
   Vcl.StdCtrls,

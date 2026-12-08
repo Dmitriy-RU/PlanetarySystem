@@ -6,6 +6,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Types,
+  System.UITypes,
   Vcl.Forms,
   Vcl.Controls,
   Vcl.StdCtrls,

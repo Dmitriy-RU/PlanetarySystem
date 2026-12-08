@@ -28,6 +28,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.IOUtils,
+  System.UITypes,
   System.JSON,
   System.Math,
   Vcl.Forms,
