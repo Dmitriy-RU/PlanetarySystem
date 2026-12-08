@@ -412,7 +412,8 @@ begin
     (FPopupBodyIndex >= 0) and
     (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEditorState;
   FDeleteMenuItem.Enabled := False;
-  if Assigned(FScenario) (FPopupBodyIndex < FScenario.BodyCount) and
+  if Assigned(FScenario) and (FPopupBodyIndex >= 0) and
+     (FPopupBodyIndex < FScenario.BodyCount) and
      (FScenario.Bodies[FPopupBodyIndex].Kind = bkPlanet) then
   begin
     FCreateSatelliteMenuItem.Enabled :=
@@ -475,13 +476,15 @@ procedure TForm1.WorkspacePopupPopup(Sender: TObject);
 begin
   FWorkspaceCreateStarMenuItem.Enabled := False;
   FWorkspaceCreatePlanetMenuItem.Enabled := False;
-  if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) (FScenario.CentralStarId = 0) then
+  if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
+     (FScenario.CentralStarId = 0) then
   begin
     FWorkspaceCreateStarMenuItem.Enabled :=
       Assigned(FEditorState) and (FEditorState.BodyCount = 0);
   end;
 
-  if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) (FScenario.CentralStarId <> 0) then
+  if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
+     (FScenario.CentralStarId <> 0) then
   begin
     FWorkspaceCreatePlanetMenuItem.Enabled :=
       Assigned(FEditorState) and
