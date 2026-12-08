@@ -203,9 +203,13 @@ begin
     EscapeFlags := TJSONArray.Create;
     Root.AddPair('EscapeReported', EscapeFlags);
     for I := 0 to ACheckpoint.State.BodyCount - 1 do
-      EscapeFlags.AddElement(TJSONBool.Create(
-        (Length(ACheckpoint.EscapeReported) <> 0) and
-        ACheckpoint.EscapeReported[I]));
+    begin
+      if Length(ACheckpoint.EscapeReported) = 0 then
+        EscapeFlags.AddElement(TJSONBool.Create(False))
+      else
+        EscapeFlags.AddElement(TJSONBool.Create(
+          ACheckpoint.EscapeReported[I]));
+    end;
 
     Trajectories := TJSONArray.Create;
     Root.AddPair('Trajectories', Trajectories);
