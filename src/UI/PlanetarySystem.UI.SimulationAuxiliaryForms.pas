@@ -191,6 +191,8 @@ end;
 procedure TSimulationEventsForm.SetEngine(AEngine: TSimulationEngine);
 begin
   FEngine := AEngine;
+  FPauseOnEncounterCheckBox.Checked := False;
+  FPauseOnEscapeCheckBox.Checked := False;
   FDirty := True;
   FLastEventSequence := 0;
   RefreshEvents;
