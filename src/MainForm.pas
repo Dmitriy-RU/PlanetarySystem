@@ -15,6 +15,7 @@ uses
   Vcl.Dialogs,
   Vcl.Menus,
   PlanetarySystem.UI.WindowPlacement,
+  SimulationForm,
   PlanetarySystem.UI.TrajectorySettings,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
@@ -50,6 +51,7 @@ type
     FNewScenarioMenuItem: TMenuItem;
     FOpenScenarioMenuItem: TMenuItem;
     FSaveScenarioMenuItem: TMenuItem;
+    FRunSimulationMenuItem: TMenuItem;
     FSaveCheckpointMenuItem: TMenuItem;
     FLoadCheckpointMenuItem: TMenuItem;
     FScenarioFileName: string;
@@ -125,6 +127,7 @@ type
     procedure NewScenarioClick(Sender: TObject);
     procedure OpenScenarioClick(Sender: TObject);
     procedure SaveScenarioClick(Sender: TObject);
+    procedure RunSimulationClick(Sender: TObject);
     function SaveScenarioDocument: Boolean;
     function ConfirmScenarioReplacement: Boolean;
     procedure ApplyScenarioDocument(AScenario: TScenario;
@@ -361,6 +364,10 @@ begin
   FSaveScenarioMenuItem.ShortCut := ShortCut(Ord('S'), [ssCtrl]);
   FSaveScenarioMenuItem.OnClick := SaveScenarioClick;
   FFileMenu.Add(FSaveScenarioMenuItem);
+  FRunSimulationMenuItem := TMenuItem.Create(FMainMenu);
+  FRunSimulationMenuItem.Caption := 'Run simulation in new window';
+  FRunSimulationMenuItem.OnClick := RunSimulationClick;
+  FFileMenu.Add(FRunSimulationMenuItem);
   SeparatorMenuItem := TMenuItem.Create(FMainMenu);
   SeparatorMenuItem.Caption := '-';
   FFileMenu.Add(SeparatorMenuItem);
@@ -1912,6 +1919,29 @@ end;
 procedure TForm1.SaveScenarioClick(Sender: TObject);
 begin
   SaveScenarioDocument;
+end;
+
+procedure TForm1.RunSimulationClick(Sender: TObject);
+var
+  InitialState: TSystemState;
+  SimulationWindow: TSimulationForm;
+begin
+  InitialState := TScenarioInitialStateBuilder.Build(FScenario);
+  try
+    SimulationWindow := TSimulationForm.CreateSimulation(Self, InitialState,
+      FRunTimeStepDays, FTargetSimulationDaysPerSecond,
+      FEngine.TrajectoryHistoryDays, FEngine.TrajectoryDistanceAU,
+      FEngine.AdaptiveTrajectoryRecording, FEncounterInfluenceThreshold,
+      FEncounterPredictionHorizonDays);
+    try
+      SimulationWindow.Show;
+    except
+      SimulationWindow.Free;
+      raise;
+    end;
+  finally
+    InitialState.Free;
+  end;
 end;
 
 procedure TForm1.SaveButtonClick(Sender: TObject);
