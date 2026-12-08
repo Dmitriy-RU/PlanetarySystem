@@ -12,6 +12,7 @@ type
   TSimulationCheckpoint = class
   public
     State: TSystemState;
+    ScenarioJSON: string;
     Events: TArray<TSystemEvent>;
     Trajectories: TTrajectorySnapshot;
     TrajectoryHistoryDays: Double;
