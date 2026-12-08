@@ -335,6 +335,7 @@ var
   TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
   AdaptiveTrajectoryRecording: Boolean;
   EncounterInfluenceThreshold, EncounterPredictionHorizonDays: Double;
+  SeparatorMenuItem: TMenuItem;
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
@@ -358,7 +359,9 @@ begin
   FSaveScenarioMenuItem.ShortCut := ShortCut(Ord('S'), [ssCtrl]);
   FSaveScenarioMenuItem.OnClick := SaveScenarioClick;
   FFileMenu.Add(FSaveScenarioMenuItem);
-  FFileMenu.Add(TMenuItem.Create(FMainMenu));
+  SeparatorMenuItem := TMenuItem.Create(FMainMenu);
+  SeparatorMenuItem.Caption := '-';
+  FFileMenu.Add(SeparatorMenuItem);
   FSaveCheckpointMenuItem := TMenuItem.Create(FMainMenu);
   FSaveCheckpointMenuItem.Caption := 'Save simulation checkpoint...';
   FSaveCheckpointMenuItem.OnClick := SaveButtonClick;
@@ -1909,26 +1912,29 @@ begin
   Dialog := TOpenDialog.Create(Self);
   LoadedScenario := nil;
   try
-    Dialog.Title := 'Open scenario';
-    Dialog.Filter := 'Planetary System scenario (*.pscenario.json)|*.pscenario.json|JSON files (*.json)|*.json';
-    Dialog.Options := Dialog.Options + [ofFileMustExist];
-    if not Dialog.Execute then
-      Exit;
+    try
+      Dialog.Title := 'Open scenario';
+      Dialog.Filter := 'Planetary System scenario (*.pscenario.json)|*.pscenario.json|JSON files (*.json)|*.json';
+      Dialog.Options := Dialog.Options + [ofFileMustExist];
+      if not Dialog.Execute then
+        Exit;
 
-    LoadedScenario := LoadScenarioFromFile(Dialog.FileName);
-    if not ConfirmScenarioReplacement then
-      Exit;
+      LoadedScenario := LoadScenarioFromFile(Dialog.FileName);
+      if not ConfirmScenarioReplacement then
+        Exit;
 
-    ApplyScenarioDocument(LoadedScenario, Dialog.FileName);
-    LoadedScenario := nil;
-    SetStatusMessage('Scenario opened');
-  except
-    on E: Exception do
-      MessageDlg('The scenario could not be opened.' + sLineBreak +
-        E.Message, mtError, [mbOK], 0);
+      ApplyScenarioDocument(LoadedScenario, Dialog.FileName);
+      LoadedScenario := nil;
+      SetStatusMessage('Scenario opened');
+    except
+      on E: Exception do
+        MessageDlg('The scenario could not be opened.' + sLineBreak +
+          E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    LoadedScenario.Free;
+    Dialog.Free;
   end;
-  LoadedScenario.Free;
-  Dialog.Free;
 end;
 
 procedure TForm1.SaveScenarioClick(Sender: TObject);
