@@ -157,7 +157,8 @@ begin
   FEngine := TSimulationEngine.Create(AInitialState);
   try
     FEngine.TargetSimulationDaysPerSecond := ATargetDaysPerSecond;
-    FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
+    FEngine.TimeStepDays := FTimeStepDays;
+  FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
     FEngine.TrajectoryDistanceAU := FTrajectoryDistanceAU;
     FEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
     FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
