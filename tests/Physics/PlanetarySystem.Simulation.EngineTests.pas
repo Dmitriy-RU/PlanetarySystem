@@ -376,31 +376,36 @@ begin
     Checkpoint := TSimulationCheckpoint.Create;
     try
       Checkpoint.ScenarioJSON := Scenario.ToJSON;
-  try
-    Checkpoint.State.SetBodyCount(2);
-    Checkpoint.State.BodyInfo[0].Id := 1;
-    Checkpoint.State.BodyInfo[0].Name := 'Star';
-    Checkpoint.State.BodyInfo[1].Id := 2;
-    Checkpoint.State.BodyInfo[1].Name := 'Planet';
+      Checkpoint.State.SetBodyCount(2);
+      Checkpoint.State.BodyInfo[0].Id := 2;
+      Checkpoint.State.BodyInfo[0].Name := 'Test star';
+      Checkpoint.State.BodyInfo[0].Kind := bkStar;
+      Checkpoint.State.MassSolar[0] := 1.0;
+      Checkpoint.State.RadiusAU[0] := 0.01;
+      Checkpoint.State.BodyInfo[1].Id := 3;
+      Checkpoint.State.BodyInfo[1].Name := 'Test planet';
+      Checkpoint.State.BodyInfo[1].Kind := bkPlanet;
+      Checkpoint.State.MassSolar[1] := 0.001;
+      Checkpoint.State.RadiusAU[1] := 0.0001;
 
-    FileName := TPath.GetTempPath + 'PlanetarySystem-empty-escape-flags.json';
-    if TFile.Exists(FileName) then
-      TFile.Delete(FileName);
-    try
-      SaveCheckpointToFile(Checkpoint, FileName);
-      Loaded := LoadCheckpointFromFile(FileName);
-      try
-        Check(Length(Loaded.EscapeReported) = Loaded.State.BodyCount,
-          'Loading an initial checkpoint must create one escape flag per body.');
-        Check(not Loaded.EscapeReported[0] and not Loaded.EscapeReported[1],
-          'Initial checkpoint escape flags must all be false.');
-      finally
-        Loaded.Free;
-      end;
-    finally
+      FileName := TPath.GetTempPath + 'PlanetarySystem-empty-escape-flags.json';
       if TFile.Exists(FileName) then
         TFile.Delete(FileName);
-    end;
+      try
+        SaveCheckpointToFile(Checkpoint, FileName);
+        Loaded := LoadCheckpointFromFile(FileName);
+        try
+          Check(Length(Loaded.EscapeReported) = Loaded.State.BodyCount,
+            'Loading an initial checkpoint must create one escape flag per body.');
+          Check(not Loaded.EscapeReported[0] and not Loaded.EscapeReported[1],
+            'Initial checkpoint escape flags must all be false.');
+        finally
+          Loaded.Free;
+        end;
+      finally
+        if TFile.Exists(FileName) then
+          TFile.Delete(FileName);
+      end;
     finally
       Checkpoint.Free;
     end;
@@ -412,7 +417,7 @@ end;
 procedure TestCheckpointRoundTripsScenarioJSON;
 var
   Checkpoint, Loaded: TSimulationCheckpoint;
-  Scenario: TScenario;
+  Scenario, RestoredScenario: TScenario;
   FileName: string;
 begin
   Scenario := TScenario.Create;
@@ -442,8 +447,15 @@ begin
         try
           Check(Loaded.ScenarioJSON = Checkpoint.ScenarioJSON,
             'Checkpoint did not preserve the complete editor scenario JSON.');
-          Check(TScenario.FromJSON(Loaded.ScenarioJSON).BodyCount = 2,
-            'Restored checkpoint scenario does not contain its editor bodies.');
+          RestoredScenario := TScenario.FromJSON(Loaded.ScenarioJSON);
+          try
+            Check(RestoredScenario.BodyCount = 2,
+              'Restored checkpoint scenario does not contain its editor bodies.');
+            Check(RestoredScenario.ToJSON = Scenario.ToJSON,
+              'Checkpoint scenario changed during JSON deserialization.');
+          finally
+            RestoredScenario.Free;
+          end;
         finally
           Loaded.Free;
         end;
