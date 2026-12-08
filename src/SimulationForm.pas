@@ -13,7 +13,10 @@ uses
   Vcl.Dialogs,
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Engine,
+  PlanetarySystem.Simulation.Checkpoint,
   PlanetarySystem.Simulation.Trajectories,
+  PlanetarySystem.Simulation.Scenario,
+  PlanetarySystem.Simulation.Persistence,
   PlanetarySystem.UI.TrajectorySettings,
   PlanetarySystem.Visualization.View2D;
 
@@ -27,10 +30,13 @@ type
     FPauseButton: TButton;
     FStopButton: TButton;
     FSettingsButton: TButton;
+    FSaveCheckpointButton: TButton;
+    FLoadCheckpointButton: TButton;
     FSpeedLabel: TLabel;
     FSpeedTrackBar: TTrackBar;
     FStatusBar: TStatusBar;
     FRefreshTimer: TTimer;
+    FScenarioJSON: string;
     FTimeStepDays: Double;
     FTimeStepDisplayUnit: TTimeStepDisplayUnit;
     FTrajectoryHistoryDays: Double;
@@ -39,16 +45,19 @@ type
     FEncounterInfluenceThreshold: Double;
     FEncounterPredictionHorizonDays: Double;
     procedure SettingsButtonClick(Sender: TObject);
+    procedure SaveCheckpointButtonClick(Sender: TObject);
+    procedure LoadCheckpointButtonClick(Sender: TObject);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
     procedure StopButtonClick(Sender: TObject);
     procedure RefreshTimerTick(Sender: TObject);
     procedure UpdateStatus;
+    function SaveCheckpoint: Boolean;
     procedure FormCloseHandler(Sender: TObject; var Action: TCloseAction);
   public
     constructor CreateSimulation(AOwner: TComponent;
-      const AInitialState: TSystemState);
+      const AInitialState: TSystemState; const AScenarioJSON: string);
     destructor Destroy; override;
   end;
 
@@ -62,7 +71,7 @@ var
   SimulationWindowSequence: Integer = 0;
 
 constructor TSimulationForm.CreateSimulation(AOwner: TComponent;
-  const AInitialState: TSystemState);
+  const AInitialState: TSystemState; const AScenarioJSON: string);
 var
   Snapshot: TSystemState;
   Trajectories: TTrajectorySnapshot;
@@ -74,6 +83,7 @@ begin
   Position := poDesigned;
   Width := 1000;
   Height := 700;
+  FScenarioJSON := AScenarioJSON;
   LoadTimeStepSettings(FTimeStepDays, FTimeStepDisplayUnit);
   LoadTrajectorySettings(FTrajectoryHistoryDays, FTrajectoryDistanceAU,
     FAdaptiveTrajectoryRecording);
@@ -113,15 +123,27 @@ begin
   FSettingsButton.Caption := 'Settings';
   FSettingsButton.OnClick := SettingsButtonClick;
 
+  FSaveCheckpointButton := TButton.Create(Self);
+  FSaveCheckpointButton.Parent := FToolbar;
+  FSaveCheckpointButton.SetBounds(322, 6, 112, 30);
+  FSaveCheckpointButton.Caption := 'Save checkpoint';
+  FSaveCheckpointButton.OnClick := SaveCheckpointButtonClick;
+
+  FLoadCheckpointButton := TButton.Create(Self);
+  FLoadCheckpointButton.Parent := FToolbar;
+  FLoadCheckpointButton.SetBounds(440, 6, 112, 30);
+  FLoadCheckpointButton.Caption := 'Load checkpoint';
+  FLoadCheckpointButton.OnClick := LoadCheckpointButtonClick;
+
   FSpeedLabel := TLabel.Create(Self);
   FSpeedLabel.Parent := FToolbar;
-  FSpeedLabel.SetBounds(326, 8, 118, 26);
+  FSpeedLabel.SetBounds(562, 8, 118, 26);
   FSpeedLabel.Layout := tlCenter;
   FSpeedLabel.Caption := 'Speed: ' + FormatFloat('0', TargetDaysPerSecond) + ' d/s';
 
   FSpeedTrackBar := TTrackBar.Create(Self);
   FSpeedTrackBar.Parent := FToolbar;
-  FSpeedTrackBar.SetBounds(446, 4, 220, 34);
+  FSpeedTrackBar.SetBounds(682, 4, 220, 34);
   FSpeedTrackBar.Min := 0;
   FSpeedTrackBar.Max := 500;
   FSpeedTrackBar.Frequency := 50;
@@ -289,8 +311,7 @@ begin
   else
     StatusText := 'Unknown';
   end;
-  if FEngine.Status in [ssRunning, ssPaused] then
-    FStatusBar.SimpleText := StatusText;
+  FStatusBar.SimpleText := StatusText;
 end;
 
 procedure TSimulationForm.SettingsButtonClick(Sender: TObject);
@@ -315,6 +336,120 @@ begin
     FEncounterPredictionHorizonDays);
 end;
 
+procedure TSimulationForm.SaveCheckpointButtonClick(Sender: TObject);
+begin
+  if SaveCheckpoint then
+    FStatusBar.SimpleText := 'Checkpoint saved';
+end;
+
+function TSimulationForm.SaveCheckpoint: Boolean;
+var
+  Dialog: TSaveDialog;
+  Checkpoint: TSimulationCheckpoint;
+begin
+  Result := False;
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Dialog.Title := 'Save simulation checkpoint';
+    Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
+    Dialog.DefaultExt := 'psim.json';
+    Dialog.FileName := 'simulation.psim.json';
+    if not Dialog.Execute then
+      Exit;
+
+    Checkpoint := FEngine.CreateCheckpoint;
+    try
+      Checkpoint.ScenarioJSON := FScenarioJSON;
+      SaveCheckpointToFile(Checkpoint, Dialog.FileName);
+    finally
+      Checkpoint.Free;
+    end;
+    Result := True;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TSimulationForm.LoadCheckpointButtonClick(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Checkpoint: TSimulationCheckpoint;
+  NewEngine: TSimulationEngine;
+  LoadedScenario: TScenario;
+  Snapshot: TSystemState;
+  Trajectories: TTrajectorySnapshot;
+  SavedRate: Double;
+begin
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'Load simulation checkpoint';
+    Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
+    Dialog.Options := Dialog.Options + [ofFileMustExist];
+    if not Dialog.Execute then
+      Exit;
+
+    Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
+    try
+      LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
+      try
+        if LoadedScenario.BodyCount <> Checkpoint.State.BodyCount then
+          raise EConvertError.Create(
+            'Checkpoint scenario and physical state have different body counts.');
+
+        NewEngine := TSimulationEngine.Create(Checkpoint.State);
+        try
+          NewEngine.RestoreCheckpoint(Checkpoint);
+          NewEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
+          NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+          NewEngine.EncounterPredictionHorizonDays :=
+            FEncounterPredictionHorizonDays;
+        except
+          NewEngine.Free;
+          raise;
+        end;
+
+        FRefreshTimer.Enabled := False;
+        FEngine.Stop;
+        FreeAndNil(FEngine);
+        FEngine := NewEngine;
+        FScenarioJSON := Checkpoint.ScenarioJSON;
+        FTimeStepDays := Checkpoint.TimeStepDays;
+        FTrajectoryHistoryDays := Checkpoint.TrajectoryHistoryDays;
+        FTrajectoryDistanceAU := Checkpoint.TrajectoryDistanceAU;
+        SavedRate := Checkpoint.TargetSimulationDaysPerSecond;
+        FSpeedTrackBar.Position := EnsureRange(Round(SavedRate),
+          FSpeedTrackBar.Min, FSpeedTrackBar.Max);
+        FEngine.TargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+
+        Snapshot := FEngine.GetSnapshot(Trajectories);
+        try
+          FView.UpdateState(Snapshot, Trajectories,
+            FEngine.TrajectoryHistoryDays);
+        finally
+          Snapshot.Free;
+        end;
+
+        FEngine.Start(FTimeStepDays);
+        FRefreshTimer.Enabled := True;
+        FStartButton.Enabled := False;
+        FPauseButton.Enabled := True;
+        FPauseButton.Caption := 'Pause';
+        FStopButton.Enabled := True;
+        UpdateStatus;
+      finally
+        LoadedScenario.Free;
+      end;
+    finally
+      Checkpoint.Free;
+    end;
+  except
+    on E: Exception do
+      MessageDlg('The checkpoint could not be loaded.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+  end;
+  Dialog.Free;
+end;
+
 procedure TSimulationForm.SpeedTrackBarChange(Sender: TObject);
 begin
   if not Assigned(FEngine) then
@@ -326,8 +461,37 @@ end;
 
 procedure TSimulationForm.FormCloseHandler(Sender: TObject;
   var Action: TCloseAction);
+var
+  Choice: Integer;
 begin
-  Action := caFree;
+  Choice := MessageDlg(
+    'Save a checkpoint before closing this simulation?',
+    mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+  case Choice of
+    mrYes:
+      begin
+        try
+          if not SaveCheckpoint then
+          begin
+            Action := caNone;
+            Exit;
+          end;
+        except
+          on E: Exception do
+          begin
+            MessageDlg('The checkpoint could not be saved.' + sLineBreak +
+              E.Message, mtError, [mbOK], 0);
+            Action := caNone;
+            Exit;
+          end;
+        end;
+        Action := caFree;
+      end;
+    mrNo:
+      Action := caFree;
+  else
+    Action := caNone;
+  end;
 end;
 
 end.
