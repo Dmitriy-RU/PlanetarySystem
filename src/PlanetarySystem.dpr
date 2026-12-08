@@ -3,6 +3,7 @@
 uses
   Vcl.Forms,
   MainForm in 'MainForm.pas' {Form1},
+  SimulationForm in 'SimulationForm.pas',
   PlanetarySystem.Core.Types in 'Core\PlanetarySystem.Core.Types.pas',
   PlanetarySystem.Core.State in 'Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.UI.TrajectorySettings in 'UI\PlanetarySystem.UI.TrajectorySettings.pas',
