@@ -131,6 +131,7 @@
             <Form>Form1</Form>
             <FormType>dfm</FormType>
         </DCCReference>
+        <DCCReference Include="SimulationForm.pas"/>
         <DCCReference Include="Core\PlanetarySystem.Core.Types.pas"/>
         <DCCReference Include="Core\PlanetarySystem.Core.State.pas"/>
         <DCCReference Include="UI\PlanetarySystem.UI.TrajectorySettings.pas"/>
