@@ -48,12 +48,7 @@ type
     procedure FormCloseHandler(Sender: TObject; var Action: TCloseAction);
   public
     constructor CreateSimulation(AOwner: TComponent;
-      const AInitialState: TSystemState; const ATimeStepDays,
-      ATargetDaysPerSecond, ATrajectoryHistoryDays, ATrajectoryDistanceAU: Double;
-      const AAdaptiveTrajectoryRecording: Boolean;
-      const AEncounterInfluenceThreshold,
-      AEncounterPredictionHorizonDays: Double;
-      const ATimeStepDisplayUnit: TTimeStepDisplayUnit);
+      const AInitialState: TSystemState);
     destructor Destroy; override;
   end;
 
@@ -83,13 +78,12 @@ begin
   Position := poDesigned;
   Width := 1000;
   Height := 700;
-  FTimeStepDays := ATimeStepDays;
-  FTimeStepDisplayUnit := ATimeStepDisplayUnit;
-  FTrajectoryHistoryDays := ATrajectoryHistoryDays;
-  FTrajectoryDistanceAU := ATrajectoryDistanceAU;
-  FAdaptiveTrajectoryRecording := AAdaptiveTrajectoryRecording;
-  FEncounterInfluenceThreshold := AEncounterInfluenceThreshold;
-  FEncounterPredictionHorizonDays := AEncounterPredictionHorizonDays;
+  LoadTimeStepSettings(FTimeStepDays, FTimeStepDisplayUnit);
+  LoadTrajectorySettings(FTrajectoryHistoryDays, FTrajectoryDistanceAU,
+    FAdaptiveTrajectoryRecording);
+  LoadEncounterSettings(FEncounterInfluenceThreshold,
+    FEncounterPredictionHorizonDays);
+  TargetDaysPerSecond := 60.0;
   OnClose := FormCloseHandler;
 
   FToolbar := TPanel.Create(Self);
@@ -127,7 +121,7 @@ begin
   FSpeedLabel.Parent := FToolbar;
   FSpeedLabel.SetBounds(326, 8, 118, 26);
   FSpeedLabel.Layout := tlCenter;
-  FSpeedLabel.Caption := 'Speed: ' + FormatFloat('0', ATargetDaysPerSecond) + ' d/s';
+  FSpeedLabel.Caption := 'Speed: ' + FormatFloat('0', TargetDaysPerSecond) + ' d/s';
 
   FSpeedTrackBar := TTrackBar.Create(Self);
   FSpeedTrackBar.Parent := FToolbar;
@@ -135,7 +129,7 @@ begin
   FSpeedTrackBar.Min := 0;
   FSpeedTrackBar.Max := 500;
   FSpeedTrackBar.Frequency := 50;
-  FSpeedTrackBar.Position := EnsureRange(Round(ATargetDaysPerSecond), 0, 500);
+  FSpeedTrackBar.Position := EnsureRange(Round(TargetDaysPerSecond), 0, 500);
   FSpeedTrackBar.ShowHint := True;
   FSpeedTrackBar.Hint := 'Simulated days per real second';
   FSpeedTrackBar.OnChange := SpeedTrackBarChange;
@@ -156,7 +150,7 @@ begin
 
   FEngine := TSimulationEngine.Create(AInitialState);
   try
-    FEngine.TargetSimulationDaysPerSecond := ATargetDaysPerSecond;
+    FEngine.TargetSimulationDaysPerSecond := TargetDaysPerSecond;
     FEngine.TimeStepDays := FTimeStepDays;
   FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
     FEngine.TrajectoryDistanceAU := FTrajectoryDistanceAU;
