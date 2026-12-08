@@ -1920,11 +1920,7 @@ var
 begin
   InitialState := TScenarioInitialStateBuilder.Build(FScenario);
   try
-    SimulationWindow := TSimulationForm.CreateSimulation(Self, InitialState,
-      FRunTimeStepDays, FTargetSimulationDaysPerSecond,
-      FEngine.TrajectoryHistoryDays, FEngine.TrajectoryDistanceAU,
-      FEngine.AdaptiveTrajectoryRecording, FEncounterInfluenceThreshold,
-      FEncounterPredictionHorizonDays, FTimeStepDisplayUnit);
+    SimulationWindow := TSimulationForm.CreateSimulation(Self, InitialState);
     try
       SimulationWindow.Show;
     except
