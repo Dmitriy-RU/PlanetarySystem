@@ -374,8 +374,14 @@ end;
 
 procedure TSimulationForm.SaveCheckpointButtonClick(Sender: TObject);
 begin
-  if SaveCheckpoint then
-    FStatusBar.SimpleText := 'Checkpoint saved';
+  try
+    if SaveCheckpoint then
+      FStatusBar.SimpleText := 'Checkpoint saved';
+  except
+    on E: Exception do
+      MessageDlg('The checkpoint could not be saved.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+  end;
 end;
 
 function TSimulationForm.SaveCheckpoint: Boolean;
@@ -418,70 +424,73 @@ var
 begin
   Dialog := TOpenDialog.Create(Self);
   try
-    Dialog.Title := 'Load simulation checkpoint';
-    Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
-    Dialog.Options := Dialog.Options + [ofFileMustExist];
-    if not Dialog.Execute then
-      Exit;
-
-    Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
     try
-      LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
+      Dialog.Title := 'Load simulation checkpoint';
+      Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
+      Dialog.Options := Dialog.Options + [ofFileMustExist];
+      if not Dialog.Execute then
+        Exit;
+
+      Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
       try
-        ValidateCheckpointScenario(LoadedScenario, Checkpoint.State);
-
-        NewEngine := TSimulationEngine.Create(Checkpoint.State);
+        LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
         try
-          NewEngine.RestoreCheckpoint(Checkpoint);
-          NewEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
-          NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
-          NewEngine.EncounterPredictionHorizonDays :=
-            FEncounterPredictionHorizonDays;
-        except
-          NewEngine.Free;
-          raise;
-        end;
+          ValidateCheckpointScenario(LoadedScenario, Checkpoint.State);
 
-        FRefreshTimer.Enabled := False;
-        FEngine.Stop;
-        FreeAndNil(FEngine);
-        FEngine := NewEngine;
-        FScenarioJSON := Checkpoint.ScenarioJSON;
-        FTimeStepDays := Checkpoint.TimeStepDays;
-        FTrajectoryHistoryDays := Checkpoint.TrajectoryHistoryDays;
-        FTrajectoryDistanceAU := Checkpoint.TrajectoryDistanceAU;
-        SavedRate := Checkpoint.TargetSimulationDaysPerSecond;
-        FSpeedTrackBar.Position := EnsureRange(Round(SavedRate),
-          FSpeedTrackBar.Min, FSpeedTrackBar.Max);
-        FEngine.TargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+          NewEngine := TSimulationEngine.Create(Checkpoint.State);
+          try
+            NewEngine.RestoreCheckpoint(Checkpoint);
+            NewEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
+            NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+            NewEngine.EncounterPredictionHorizonDays :=
+              FEncounterPredictionHorizonDays;
+          except
+            NewEngine.Free;
+            raise;
+          end;
 
-        Snapshot := FEngine.GetSnapshot(Trajectories);
-        try
-          FView.UpdateState(Snapshot, Trajectories,
-            FEngine.TrajectoryHistoryDays);
+          FRefreshTimer.Enabled := False;
+          FEngine.Stop;
+          FreeAndNil(FEngine);
+          FEngine := NewEngine;
+          FScenarioJSON := Checkpoint.ScenarioJSON;
+          FTimeStepDays := Checkpoint.TimeStepDays;
+          FTrajectoryHistoryDays := Checkpoint.TrajectoryHistoryDays;
+          FTrajectoryDistanceAU := Checkpoint.TrajectoryDistanceAU;
+          SavedRate := Checkpoint.TargetSimulationDaysPerSecond;
+          FSpeedTrackBar.Position := EnsureRange(Round(SavedRate),
+            FSpeedTrackBar.Min, FSpeedTrackBar.Max);
+          FEngine.TargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+
+          Snapshot := FEngine.GetSnapshot(Trajectories);
+          try
+            FView.UpdateState(Snapshot, Trajectories,
+              FEngine.TrajectoryHistoryDays);
+          finally
+            Snapshot.Free;
+          end;
+
+          FEngine.Start(FTimeStepDays);
+          FRefreshTimer.Enabled := True;
+          FStartButton.Enabled := False;
+          FPauseButton.Enabled := True;
+          FPauseButton.Caption := 'Pause';
+          FStopButton.Enabled := True;
+          UpdateStatus;
         finally
-          Snapshot.Free;
+          LoadedScenario.Free;
         end;
-
-        FEngine.Start(FTimeStepDays);
-        FRefreshTimer.Enabled := True;
-        FStartButton.Enabled := False;
-        FPauseButton.Enabled := True;
-        FPauseButton.Caption := 'Pause';
-        FStopButton.Enabled := True;
-        UpdateStatus;
       finally
-        LoadedScenario.Free;
+        Checkpoint.Free;
       end;
-    finally
-      Checkpoint.Free;
+    except
+      on E: Exception do
+        MessageDlg('The checkpoint could not be loaded.' + sLineBreak +
+          E.Message, mtError, [mbOK], 0);
     end;
-  except
-    on E: Exception do
-      MessageDlg('The checkpoint could not be loaded.' + sLineBreak +
-        E.Message, mtError, [mbOK], 0);
+  finally
+    Dialog.Free;
   end;
-  Dialog.Free;
 end;
 
 procedure TSimulationForm.SpeedTrackBarChange(Sender: TObject);
