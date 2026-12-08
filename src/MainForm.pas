@@ -161,7 +161,7 @@ type
     procedure CreatePlanetAt(const AWorldX, AWorldY: Double);
     procedure CreateSatelliteAt(const AWorldX, AWorldY: Double);
     procedure RebuildEngineFromScenario;
-    function ScenarioMatchesEngine: Boolean;
+    function ScenarioMatchesEditorState: Boolean;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -791,7 +791,7 @@ begin
     (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
   FPropertiesMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and
-    (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEngine;
+    (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEditorState;
   FDeleteMenuItem.Enabled := False;
   if Assigned(FScenario) and Assigned(FEngine) and
      (FEngine.Status = ssIdle) and
@@ -878,7 +878,7 @@ begin
   FWorkspacePropertiesMenuItem.Enabled := Assigned(FScenario) and
     (FWorkspacePopupBodyIndex >= 0) and
     (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
-    ScenarioMatchesEngine;
+    ScenarioMatchesEditorState;
   FWorkspaceDeleteMenuItem.Enabled := False;
   FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
   if FWorkspacePopupBodyIndex >= 0 then
@@ -891,7 +891,7 @@ begin
   FWorkspaceResetViewMenuItem.Enabled := True;
 end;
 
-function TForm1.ScenarioMatchesEngine: Boolean;
+function TForm1.ScenarioMatchesEditorState: Boolean;
 var
   I: Integer;
 begin
@@ -1198,7 +1198,7 @@ var
   ErrorText: string;
   IsStar: Boolean;
 begin
-  if not ScenarioMatchesEngine then
+  if not ScenarioMatchesEditorState then
     Exit;
 
   if Sender = FPropertiesMenuItem then
