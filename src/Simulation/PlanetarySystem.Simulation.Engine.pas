@@ -233,13 +233,7 @@ begin
       'TimeStepDays must be finite and positive.');
   FLock.Acquire;
   try
-    if FStatus in [ssRunning, ssPaused] then
-      FTimeStepDays := AValue
-    else if FStatus = ssIdle then
-      FTimeStepDays := AValue
-    else
-      raise EInvalidOperation.Create(
-        'The integration time step cannot be changed after the simulation has stopped.');
+    FTimeStepDays := AValue;
   finally
     FLock.Release;
   end;
