@@ -56,7 +56,6 @@ type
     FLoadCheckpointMenuItem: TMenuItem;
     FScenarioFileName: string;
     FScenarioModified: Boolean;
-    FSettingsButton: TButton;
     FRunTimeStepDays: Double;
     FTimeStepDisplayUnit: TTimeStepDisplayUnit;
     FEncounterInfluenceThreshold: Double;
@@ -134,7 +133,6 @@ type
       const AFileName: string);
     procedure MarkScenarioModified;
     procedure UpdateScenarioDocumentCaption;
-    procedure SettingsButtonClick(Sender: TObject);
     procedure AuxiliaryWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure SpeedTrackBarChange(Sender: TObject);
     procedure UpdateSpeedLabel;
@@ -458,12 +456,6 @@ begin
   FLoadButton.SetBounds(544, 6, 80, 30);
   FLoadButton.Caption := 'Load state';
   FLoadButton.OnClick := LoadButtonClick;
-
-  FSettingsButton := TButton.Create(Self);
-  FSettingsButton.Parent := FToolbar;
-  FSettingsButton.SetBounds(628, 6, 72, 30);
-  FSettingsButton.Caption := 'Settings';
-  FSettingsButton.OnClick := SettingsButtonClick;
 
   FSpeedLabel := TLabel.Create(Self);
   FSpeedLabel.Parent := FToolbar;
@@ -1932,7 +1924,7 @@ begin
       FRunTimeStepDays, FTargetSimulationDaysPerSecond,
       FEngine.TrajectoryHistoryDays, FEngine.TrajectoryDistanceAU,
       FEngine.AdaptiveTrajectoryRecording, FEncounterInfluenceThreshold,
-      FEncounterPredictionHorizonDays);
+      FEncounterPredictionHorizonDays, FTimeStepDisplayUnit);
     try
       SimulationWindow.Show;
     except
@@ -2095,38 +2087,6 @@ begin
     end;
   end;
   Dialog.Free;
-end;
-
-procedure TForm1.SettingsButtonClick(Sender: TObject);
-var
-  HistoryDays, DistanceAU, TimeStepDays: Double;
-  AdaptiveRecording: Boolean;
-  InfluenceThreshold, PredictionHorizonDays: Double;
-begin
-  if not Assigned(FEngine) then
-    Exit;
-  HistoryDays := FEngine.TrajectoryHistoryDays;
-  DistanceAU := FEngine.TrajectoryDistanceAU;
-  AdaptiveRecording := FEngine.AdaptiveTrajectoryRecording;
-  TimeStepDays := FRunTimeStepDays;
-  InfluenceThreshold := FEncounterInfluenceThreshold;
-  PredictionHorizonDays := FEncounterPredictionHorizonDays;
-  if not ExecuteTrajectorySettings(HistoryDays, DistanceAU, TimeStepDays,
-    InfluenceThreshold, PredictionHorizonDays, AdaptiveRecording,
-    FTimeStepDisplayUnit) then
-    Exit;
-  FRunTimeStepDays := TimeStepDays;
-  FEncounterInfluenceThreshold := InfluenceThreshold;
-  FEncounterPredictionHorizonDays := PredictionHorizonDays;
-  FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
-  FEngine.EncounterPredictionHorizonDays := FEncounterPredictionHorizonDays;
-  FEngine.TrajectoryHistoryDays := HistoryDays;
-  FEngine.TrajectoryDistanceAU := DistanceAU;
-  FEngine.AdaptiveTrajectoryRecording := AdaptiveRecording;
-  SaveTrajectorySettings(HistoryDays, DistanceAU, AdaptiveRecording);
-  SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
-  SaveEncounterSettings(FEncounterInfluenceThreshold,
-    FEncounterPredictionHorizonDays);
 end;
 
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
