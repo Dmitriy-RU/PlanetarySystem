@@ -1112,13 +1112,22 @@ procedure TForm1.EditBodyPropertiesClick(Sender: TObject);
 var
   BodyIndex: Integer;
   BodyId: TBodyId;
-  Values: array[0..2] of string;
-  Prompts: array[0..2] of string;
+  Values: array[0..16] of string;
+  Prompts: array[0..16] of string;
+  BasicValues: array[0..2] of string;
+  BasicPrompts: array[0..2] of string;
   FS: TFormatSettings;
   MassSolar, PhysicalRadiusAU: Double;
+  ModeValue, SizeModeValue, ProgradeValue: Integer;
+  SemiMajorAxisAU, PeriodDays, PeriapsisAU, ApoapsisAU: Double;
+  Eccentricity, InclinationDeg, ArgumentPeriapsisDeg,
+    TrueAnomalyDeg, InitialRadiusAU, InitialSpeedAUPerDay,
+    DirectionAngleDeg: Double;
   Candidate, PreviousScenario: TScenario;
   Body: TScenarioBody;
+  Orbit: TScenarioOrbitDefinition;
   ErrorText: string;
+  IsStar: Boolean;
 begin
   if not ScenarioMatchesEngine then
     Exit;
@@ -1132,28 +1141,208 @@ begin
     Exit;
 
   BodyId := FScenario.Bodies[BodyIndex].Id;
-  Values[0] := FScenario.Bodies[BodyIndex].Name;
+  IsStar := FScenario.Bodies[BodyIndex].Kind = bkStar;
   FS := TFormatSettings.Invariant;
-  Values[1] := FloatToStr(FScenario.Bodies[BodyIndex].MassSolar, FS);
-  Values[2] := FloatToStr(
-    FScenario.Bodies[BodyIndex].PhysicalRadiusAU, FS);
-  Prompts[0] := 'Name';
-  Prompts[1] := 'Mass (solar masses)';
-  Prompts[2] := 'Physical radius (AU)';
 
-  if not InputQuery('Object properties', Prompts, Values) then
-    Exit;
-
-  if (Trim(Values[0]) = '') or
-     not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
-     not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FS) or
-     IsNan(MassSolar) or IsInfinite(MassSolar) or
-     IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
-     (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) then
+  if IsStar then
   begin
-    MessageDlg('Enter a non-empty name and positive finite mass and physical radius. Use a dot as the decimal separator.',
-      mtError, [mbOK], 0);
-    Exit;
+    BasicValues[0] := FScenario.Bodies[BodyIndex].Name;
+    BasicValues[1] := FloatToStr(FScenario.Bodies[BodyIndex].MassSolar, FS);
+    BasicValues[2] := FloatToStr(
+      FScenario.Bodies[BodyIndex].PhysicalRadiusAU, FS);
+    BasicPrompts[0] := 'Name';
+    BasicPrompts[1] := 'Mass (solar masses)';
+    BasicPrompts[2] := 'Physical radius (AU)';
+    if not InputQuery('Central star properties', BasicPrompts,
+      BasicValues) then
+      Exit;
+
+    if (Trim(BasicValues[0]) = '') or
+       not TryStrToFloat(Trim(BasicValues[1]), MassSolar, FS) or
+       not TryStrToFloat(Trim(BasicValues[2]), PhysicalRadiusAU, FS) or
+       IsNan(MassSolar) or IsInfinite(MassSolar) or
+       IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
+       (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) then
+    begin
+      MessageDlg('Enter a non-empty name and positive finite mass and physical radius. Use a dot as the decimal separator.',
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+  end
+  else
+  begin
+    Body := FScenario.Bodies[BodyIndex];
+    Orbit := Body.Orbit;
+    Values[0] := Body.Name;
+    Values[1] := FloatToStr(Body.MassSolar, FS);
+    Values[2] := FloatToStr(Body.PhysicalRadiusAU, FS);
+    if Orbit.Mode = somKeplerianElements then
+      ModeValue := 0
+    else
+      ModeValue := 1;
+    Values[3] := IntToStr(ModeValue);
+    Values[4] := IntToStr(Ord(Orbit.SizeMode));
+    Values[5] := FloatToStr(Orbit.SemiMajorAxisAU, FS);
+    Values[6] := FloatToStr(Orbit.PeriodDays, FS);
+    Values[7] := FloatToStr(Orbit.PeriapsisAU, FS);
+    Values[8] := FloatToStr(Orbit.ApoapsisAU, FS);
+    Values[9] := FloatToStr(Orbit.Eccentricity, FS);
+    Values[10] := FloatToStr(RadToDeg(Orbit.InclinationRad), FS);
+    Values[11] := FloatToStr(RadToDeg(Orbit.ArgumentPeriapsisRad), FS);
+    Values[12] := FloatToStr(RadToDeg(Orbit.TrueAnomalyRad), FS);
+    Values[13] := FloatToStr(Orbit.InitialRadiusAU, FS);
+    Values[14] := FloatToStr(Orbit.InitialSpeedAUPerDay, FS);
+    Values[15] := FloatToStr(Orbit.DirectionAngleDeg, FS);
+    if Orbit.Prograde then
+      Values[16] := '1'
+    else
+      Values[16] := '0';
+
+    Prompts[0] := 'Name';
+    Prompts[1] := 'Mass (solar masses)';
+    Prompts[2] := 'Physical radius (AU)';
+    Prompts[3] := 'Orbit mode (0=Keplerian, 1=initial velocity)';
+    Prompts[4] := 'Size mode (0=a, 1=period, 2=periapsis, 3=apoapsis, 4=both)';
+    Prompts[5] := 'Semi-major axis (AU; negative for hyperbolic)';
+    Prompts[6] := 'Orbital period (days; elliptic only)';
+    Prompts[7] := 'Periapsis distance (AU)';
+    Prompts[8] := 'Apoapsis distance (AU; elliptic only)';
+    Prompts[9] := 'Eccentricity (e >= 0; e <> 1 for semi-major axis)';
+    Prompts[10] := 'Inclination (degrees, 0..180)';
+    Prompts[11] := 'Argument of periapsis (degrees)';
+    Prompts[12] := 'True anomaly (degrees)';
+    Prompts[13] := 'Initial radius from parent (AU)';
+    Prompts[14] := 'Initial speed (AU/day)';
+    Prompts[15] := 'Direction angle (degrees: 0 outward, 90 tangential, 180 inward)';
+    Prompts[16] := 'Prograde (1) / retrograde (0)';
+    if not InputQuery('Object properties and orbit', Prompts, Values) then
+      Exit;
+
+    if (Trim(Values[0]) = '') or
+       not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
+       not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FS) or
+       IsNan(MassSolar) or IsInfinite(MassSolar) or
+       IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
+       (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) then
+    begin
+      MessageDlg('Enter a non-empty name and positive finite mass and physical radius. Use a dot as the decimal separator.',
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+
+    if not TryStrToInt(Trim(Values[3]), ModeValue) or
+       not (ModeValue in [0, 1]) or
+       not TryStrToInt(Trim(Values[4]), SizeModeValue) or
+       (SizeModeValue < Ord(Low(TScenarioOrbitSizeMode))) or
+       (SizeModeValue > Ord(High(TScenarioOrbitSizeMode))) or
+       not TryStrToFloat(Trim(Values[10]), InclinationDeg, FS) or
+       not TryStrToFloat(Trim(Values[11]), ArgumentPeriapsisDeg, FS) or
+       not TryStrToFloat(Trim(Values[12]), TrueAnomalyDeg, FS) or
+       IsNan(InclinationDeg) or IsInfinite(InclinationDeg) or
+       IsNan(ArgumentPeriapsisDeg) or IsInfinite(ArgumentPeriapsisDeg) or
+       IsNan(TrueAnomalyDeg) or IsInfinite(TrueAnomalyDeg) or
+       (InclinationDeg < 0.0) or (InclinationDeg > 180.0) then
+    begin
+      MessageDlg('Invalid orbit mode, size mode, or angular value. Use finite numbers and a dot as the decimal separator.',
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+
+    Orbit := Body.Orbit;
+    Orbit.Mode := TScenarioOrbitMode(ModeValue);
+    Orbit.InclinationRad := DegToRad(InclinationDeg);
+    Orbit.ArgumentPeriapsisRad := DegToRad(ArgumentPeriapsisDeg);
+    Orbit.TrueAnomalyRad := DegToRad(TrueAnomalyDeg);
+
+    if Orbit.Mode = somKeplerianElements then
+    begin
+      Orbit.SizeMode := TScenarioOrbitSizeMode(SizeModeValue);
+      if not TryStrToFloat(Trim(Values[9]), Eccentricity, FS) or
+         IsNan(Eccentricity) or IsInfinite(Eccentricity) or
+         (Eccentricity < 0.0) then
+      begin
+        MessageDlg('Eccentricity must be a finite non-negative number.',
+          mtError, [mbOK], 0);
+        Exit;
+      end;
+      Orbit.Eccentricity := Eccentricity;
+
+      case Orbit.SizeMode of
+        osmSemiMajorAxis:
+          if not TryStrToFloat(Trim(Values[5]), SemiMajorAxisAU, FS) or
+             IsNan(SemiMajorAxisAU) or IsInfinite(SemiMajorAxisAU) then
+          begin
+            MessageDlg('Enter a finite semi-major axis.', mtError, [mbOK], 0);
+            Exit;
+          end
+          else
+            Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
+        osmPeriod:
+          if not TryStrToFloat(Trim(Values[6]), PeriodDays, FS) or
+             IsNan(PeriodDays) or IsInfinite(PeriodDays) then
+          begin
+            MessageDlg('Enter a finite orbital period.', mtError, [mbOK], 0);
+            Exit;
+          end
+          else
+            Orbit.PeriodDays := PeriodDays;
+        osmPeriapsis:
+          if not TryStrToFloat(Trim(Values[7]), PeriapsisAU, FS) or
+             IsNan(PeriapsisAU) or IsInfinite(PeriapsisAU) then
+          begin
+            MessageDlg('Enter a finite periapsis distance.', mtError, [mbOK], 0);
+            Exit;
+          end
+          else
+            Orbit.PeriapsisAU := PeriapsisAU;
+        osmApoapsis:
+          if not TryStrToFloat(Trim(Values[8]), ApoapsisAU, FS) or
+             IsNan(ApoapsisAU) or IsInfinite(ApoapsisAU) then
+          begin
+            MessageDlg('Enter a finite apoapsis distance.', mtError, [mbOK], 0);
+            Exit;
+          end
+          else
+            Orbit.ApoapsisAU := ApoapsisAU;
+        osmPeriapsisAndApoapsis:
+          begin
+            if not TryStrToFloat(Trim(Values[7]), PeriapsisAU, FS) or
+               not TryStrToFloat(Trim(Values[8]), ApoapsisAU, FS) or
+               IsNan(PeriapsisAU) or IsInfinite(PeriapsisAU) or
+               IsNan(ApoapsisAU) or IsInfinite(ApoapsisAU) or
+               (PeriapsisAU <= 0.0) or (ApoapsisAU <= PeriapsisAU) then
+            begin
+              MessageDlg('Apoapsis must be greater than a positive periapsis distance.',
+                mtError, [mbOK], 0);
+              Exit;
+            end;
+            Orbit.PeriapsisAU := PeriapsisAU;
+            Orbit.ApoapsisAU := ApoapsisAU;
+            Orbit.Eccentricity :=
+              (ApoapsisAU - PeriapsisAU) / (ApoapsisAU + PeriapsisAU);
+          end;
+      end;
+    end
+    else
+    begin
+      if not TryStrToFloat(Trim(Values[13]), InitialRadiusAU, FS) or
+         not TryStrToFloat(Trim(Values[14]), InitialSpeedAUPerDay, FS) or
+         not TryStrToFloat(Trim(Values[15]), DirectionAngleDeg, FS) or
+         not TryStrToInt(Trim(Values[16]), ProgradeValue) or
+         IsNan(InitialRadiusAU) or IsInfinite(InitialRadiusAU) or
+         IsNan(InitialSpeedAUPerDay) or IsInfinite(InitialSpeedAUPerDay) or
+         IsNan(DirectionAngleDeg) or IsInfinite(DirectionAngleDeg) or
+         not (ProgradeValue in [0, 1]) then
+      begin
+        MessageDlg('Enter finite radius, speed and direction values, and set prograde to 1 or retrograde to 0.',
+          mtError, [mbOK], 0);
+        Exit;
+      end;
+      Orbit.InitialRadiusAU := InitialRadiusAU;
+      Orbit.InitialSpeedAUPerDay := InitialSpeedAUPerDay;
+      Orbit.DirectionAngleDeg := DirectionAngleDeg;
+      Orbit.Prograde := ProgradeValue = 1;
+    end;
   end;
 
   Candidate := TScenario.FromJSON(FScenario.ToJSON);
@@ -1161,9 +1350,19 @@ begin
     Body := Candidate.FindBody(BodyId);
     if Body = nil then
       raise EInvalidOperation.Create('The selected object no longer exists.');
-    Body.Name := Trim(Values[0]);
-    Body.MassSolar := MassSolar;
-    Body.PhysicalRadiusAU := PhysicalRadiusAU;
+    if IsStar then
+    begin
+      Body.Name := Trim(BasicValues[0]);
+      Body.MassSolar := MassSolar;
+      Body.PhysicalRadiusAU := PhysicalRadiusAU;
+    end
+    else
+    begin
+      Body.Name := Trim(Values[0]);
+      Body.MassSolar := MassSolar;
+      Body.PhysicalRadiusAU := PhysicalRadiusAU;
+      Body.Orbit := Orbit;
+    end;
 
     if not Candidate.Validate(ErrorText) then
       raise EArgumentException.Create(ErrorText);
@@ -1186,7 +1385,6 @@ begin
   end;
   Candidate.Free;
 end;
-
 
 procedure TForm1.CreateSatelliteAt(const AWorldX, AWorldY: Double);
 var
