@@ -20,6 +20,7 @@ uses
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Simulation.Scenario,
+  PlanetarySystem.Simulation.ScenarioPersistence,
   PlanetarySystem.Simulation.InitialState,
   PlanetarySystem.Simulation.Events,
   PlanetarySystem.Simulation.Checkpoint,
@@ -43,6 +44,15 @@ type
     FShowEventsButton: TButton;
     FSaveButton: TButton;
     FLoadButton: TButton;
+    FMainMenu: TMainMenu;
+    FFileMenu: TMenuItem;
+    FNewScenarioMenuItem: TMenuItem;
+    FOpenScenarioMenuItem: TMenuItem;
+    FSaveScenarioMenuItem: TMenuItem;
+    FSaveCheckpointMenuItem: TMenuItem;
+    FLoadCheckpointMenuItem: TMenuItem;
+    FScenarioFileName: string;
+    FScenarioModified: Boolean;
     FSettingsButton: TButton;
     FRunTimeStepDays: Double;
     FTimeStepDisplayUnit: TTimeStepDisplayUnit;
@@ -111,6 +121,15 @@ type
     procedure ShowEventsWindowClick(Sender: TObject);
     procedure SaveButtonClick(Sender: TObject);
     procedure LoadButtonClick(Sender: TObject);
+    procedure NewScenarioClick(Sender: TObject);
+    procedure OpenScenarioClick(Sender: TObject);
+    procedure SaveScenarioClick(Sender: TObject);
+    function SaveScenarioDocument: Boolean;
+    function ConfirmScenarioReplacement: Boolean;
+    procedure ApplyScenarioDocument(AScenario: TScenario;
+      const AFileName: string);
+    procedure MarkScenarioModified;
+    procedure UpdateScenarioDocumentCaption;
     procedure SettingsButtonClick(Sender: TObject);
     procedure AuxiliaryWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure SpeedTrackBarChange(Sender: TObject);
@@ -316,9 +335,44 @@ var
   TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
   AdaptiveTrajectoryRecording: Boolean;
   EncounterInfluenceThreshold, EncounterPredictionHorizonDays: Double;
+  SeparatorMenuItem: TMenuItem;
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
+
+  FMainMenu := TMainMenu.Create(Self);
+  FFileMenu := TMenuItem.Create(FMainMenu);
+  FFileMenu.Caption := '&File';
+  FMainMenu.Items.Add(FFileMenu);
+  FNewScenarioMenuItem := TMenuItem.Create(FMainMenu);
+  FNewScenarioMenuItem.Caption := '&New scenario';
+  FNewScenarioMenuItem.ShortCut := ShortCut(Ord('N'), [ssCtrl]);
+  FNewScenarioMenuItem.OnClick := NewScenarioClick;
+  FFileMenu.Add(FNewScenarioMenuItem);
+  FOpenScenarioMenuItem := TMenuItem.Create(FMainMenu);
+  FOpenScenarioMenuItem.Caption := '&Open scenario...';
+  FOpenScenarioMenuItem.ShortCut := ShortCut(Ord('O'), [ssCtrl]);
+  FOpenScenarioMenuItem.OnClick := OpenScenarioClick;
+  FFileMenu.Add(FOpenScenarioMenuItem);
+  FSaveScenarioMenuItem := TMenuItem.Create(FMainMenu);
+  FSaveScenarioMenuItem.Caption := '&Save scenario';
+  FSaveScenarioMenuItem.ShortCut := ShortCut(Ord('S'), [ssCtrl]);
+  FSaveScenarioMenuItem.OnClick := SaveScenarioClick;
+  FFileMenu.Add(FSaveScenarioMenuItem);
+  SeparatorMenuItem := TMenuItem.Create(FMainMenu);
+  SeparatorMenuItem.Caption := '-';
+  FFileMenu.Add(SeparatorMenuItem);
+  FSaveCheckpointMenuItem := TMenuItem.Create(FMainMenu);
+  FSaveCheckpointMenuItem.Caption := 'Save simulation checkpoint...';
+  FSaveCheckpointMenuItem.OnClick := SaveButtonClick;
+  FFileMenu.Add(FSaveCheckpointMenuItem);
+  FLoadCheckpointMenuItem := TMenuItem.Create(FMainMenu);
+  FLoadCheckpointMenuItem.Caption := 'Load simulation checkpoint...';
+  FLoadCheckpointMenuItem.OnClick := LoadButtonClick;
+  FFileMenu.Add(FLoadCheckpointMenuItem);
+  Menu := FMainMenu;
+  FScenarioFileName := '';
+  FScenarioModified := False;
 
   FDiagnosticsWindow := TForm.Create(Self);
   FDiagnosticsWindow.Caption := 'System diagnostics and orbital elements';
@@ -386,25 +440,25 @@ begin
 
   FSaveButton := TButton.Create(Self);
   FSaveButton.Parent := FToolbar;
-  FSaveButton.SetBounds(460, 6, 60, 30);
-  FSaveButton.Caption := 'Save';
+  FSaveButton.SetBounds(460, 6, 80, 30);
+  FSaveButton.Caption := 'Save state';
   FSaveButton.OnClick := SaveButtonClick;
 
   FLoadButton := TButton.Create(Self);
   FLoadButton.Parent := FToolbar;
-  FLoadButton.SetBounds(524, 6, 60, 30);
-  FLoadButton.Caption := 'Load';
+  FLoadButton.SetBounds(544, 6, 80, 30);
+  FLoadButton.Caption := 'Load state';
   FLoadButton.OnClick := LoadButtonClick;
 
   FSettingsButton := TButton.Create(Self);
   FSettingsButton.Parent := FToolbar;
-  FSettingsButton.SetBounds(588, 6, 72, 30);
+  FSettingsButton.SetBounds(628, 6, 72, 30);
   FSettingsButton.Caption := 'Settings';
   FSettingsButton.OnClick := SettingsButtonClick;
 
   FSpeedLabel := TLabel.Create(Self);
   FSpeedLabel.Parent := FToolbar;
-  FSpeedLabel.SetBounds(668, 8, 180, 26);
+  FSpeedLabel.SetBounds(708, 8, 140, 26);
   FSpeedLabel.Anchors := [akTop, akRight];
   FSpeedLabel.Layout := tlCenter;
   FSpeedLabel.Caption := 'Simulation speed';
@@ -663,6 +717,7 @@ begin
     UpdateDiagnostics(InitialState, True);
     UpdateOrbitalElements(InitialState);
     FStartButton.Enabled := FScenario.CentralStarId <> 0;
+    UpdateScenarioDocumentCaption;
   finally
     InitialState.Free;
   end;
@@ -959,6 +1014,7 @@ begin
   try
     FScenario.AddCentralStar(Trim(Values[0]), MassSolar, PhysicalRadiusAU);
     RebuildEngineFromScenario;
+    MarkScenarioModified;
     SetStatusMessage('Central star created');
   except
     on E: Exception do
@@ -1112,6 +1168,7 @@ begin
       RebuildEngineFromScenario;
       Candidate := nil;
       PreviousScenario.Free;
+      MarkScenarioModified;
       SetStatusMessage('Planet created');
     except
       FScenario := PreviousScenario;
@@ -1409,6 +1466,7 @@ begin
       RebuildEngineFromScenario;
       Candidate := nil;
       PreviousScenario.Free;
+      MarkScenarioModified;
       SetStatusMessage('Object properties updated');
     except
       FScenario := PreviousScenario;
@@ -1586,6 +1644,7 @@ begin
       Candidate := nil;
       PreviousScenario.Free;
       FSatelliteParentIndex := -1;
+      MarkScenarioModified;
       SetStatusMessage('Natural satellite created');
     except
       FScenario := PreviousScenario;
@@ -1700,6 +1759,189 @@ begin
   RefreshTimerTick(nil);
 end;
 
+
+procedure TForm1.UpdateScenarioDocumentCaption;
+var
+  DocumentName, DirtyMark: string;
+begin
+  if FScenarioFileName = '' then
+    DocumentName := 'Untitled'
+  else
+    DocumentName := ExtractFileName(FScenarioFileName);
+  if FScenarioModified then
+    DirtyMark := '*'
+  else
+    DirtyMark := '';
+  Caption := 'Planetary System Simulator - ' + DocumentName + DirtyMark;
+end;
+
+procedure TForm1.MarkScenarioModified;
+begin
+  FScenarioModified := True;
+  UpdateScenarioDocumentCaption;
+end;
+
+function TForm1.SaveScenarioDocument: Boolean;
+var
+  Dialog: TSaveDialog;
+  TargetFileName: string;
+begin
+  Result := False;
+  TargetFileName := FScenarioFileName;
+  if TargetFileName = '' then
+  begin
+    Dialog := TSaveDialog.Create(Self);
+    try
+      Dialog.Title := 'Save scenario';
+      Dialog.Filter := 'Planetary System scenario (*.pscenario.json)|*.pscenario.json|JSON files (*.json)|*.json';
+      Dialog.DefaultExt := 'pscenario.json';
+      Dialog.FileName := 'scenario.pscenario.json';
+      if not Dialog.Execute then
+        Exit;
+      TargetFileName := Dialog.FileName;
+    finally
+      Dialog.Free;
+    end;
+  end;
+
+  try
+    SaveScenarioToFile(FScenario, TargetFileName);
+    FScenarioFileName := TargetFileName;
+    FScenarioModified := False;
+    UpdateScenarioDocumentCaption;
+    SetStatusMessage('Scenario saved');
+    Result := True;
+  except
+    on E: Exception do
+      MessageDlg('The scenario could not be saved.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
+function TForm1.ConfirmScenarioReplacement: Boolean;
+var
+  Answer: Integer;
+begin
+  if not FScenarioModified then
+    Exit(True);
+
+  Answer := MessageDlg(
+    'The current scenario has unsaved changes. Save them before continuing?',
+    mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+  case Answer of
+    mrYes: Result := SaveScenarioDocument;
+    mrNo: Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+procedure TForm1.ApplyScenarioDocument(AScenario: TScenario;
+  const AFileName: string);
+var
+  PreviousScenario: TScenario;
+  I: Integer;
+begin
+  if AScenario = nil then
+    raise EArgumentNilException.Create('AScenario');
+  if FEngine.Status in [ssRunning, ssPaused] then
+    raise EInvalidOperation.Create(
+      'Stop the simulation before replacing the scenario.');
+
+  PreviousScenario := FScenario;
+  FScenario := AScenario;
+  try
+    RebuildEngineFromScenario;
+  except
+    FScenario := PreviousScenario;
+    raise;
+  end;
+
+  PreviousScenario.Free;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if FScenario.Bodies[I].Kind = bkStar then
+    begin
+      FView.SetReferenceBodyIndex(I);
+      Break;
+    end;
+  FView.ResetCamera;
+  FScenarioFileName := AFileName;
+  FScenarioModified := False;
+  FCreatePlanetMode := False;
+  FCreateSatelliteMode := False;
+  FSatelliteParentIndex := -1;
+  UpdateScenarioDocumentCaption;
+end;
+
+procedure TForm1.NewScenarioClick(Sender: TObject);
+var
+  NewScenario: TScenario;
+begin
+  if FEngine.Status in [ssRunning, ssPaused] then
+  begin
+    SetStatusMessage('Stop the simulation before creating a new scenario');
+    Exit;
+  end;
+  if not ConfirmScenarioReplacement then
+    Exit;
+
+  NewScenario := TScenario.Create;
+  try
+    ApplyScenarioDocument(NewScenario, '');
+    NewScenario := nil;
+    SetStatusMessage('New scenario');
+  except
+    on E: Exception do
+      MessageDlg('A new scenario could not be created.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+  end;
+  NewScenario.Free;
+end;
+
+procedure TForm1.OpenScenarioClick(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  LoadedScenario: TScenario;
+begin
+  if FEngine.Status in [ssRunning, ssPaused] then
+  begin
+    SetStatusMessage('Stop the simulation before opening a scenario');
+    Exit;
+  end;
+
+  Dialog := TOpenDialog.Create(Self);
+  LoadedScenario := nil;
+  try
+    try
+      Dialog.Title := 'Open scenario';
+      Dialog.Filter := 'Planetary System scenario (*.pscenario.json)|*.pscenario.json|JSON files (*.json)|*.json';
+      Dialog.Options := Dialog.Options + [ofFileMustExist];
+      if not Dialog.Execute then
+        Exit;
+
+      LoadedScenario := LoadScenarioFromFile(Dialog.FileName);
+      if not ConfirmScenarioReplacement then
+        Exit;
+
+      ApplyScenarioDocument(LoadedScenario, Dialog.FileName);
+      LoadedScenario := nil;
+      SetStatusMessage('Scenario opened');
+    except
+      on E: Exception do
+        MessageDlg('The scenario could not be opened.' + sLineBreak +
+          E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    LoadedScenario.Free;
+    Dialog.Free;
+  end;
+end;
+
+procedure TForm1.SaveScenarioClick(Sender: TObject);
+begin
+  SaveScenarioDocument;
+end;
+
 procedure TForm1.SaveButtonClick(Sender: TObject);
 var
   Dialog: TSaveDialog;
@@ -1761,6 +2003,11 @@ begin
       Dialog.Free;
       Exit;
     end;
+    if not ConfirmScenarioReplacement then
+    begin
+      Dialog.Free;
+      Exit;
+    end;
 
     Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
     try
@@ -1788,6 +2035,9 @@ begin
       FreeAndNil(FScenario);
       FScenario := LoadedScenario;
       LoadedScenario := nil;
+      FScenarioFileName := '';
+      FScenarioModified := False;
+      UpdateScenarioDocumentCaption;
       PopulateObjectTree;
 
       FRunTimeStepDays := Checkpoint.TimeStepDays;
