@@ -171,6 +171,42 @@ begin
   Result := Sqrt(Sqr(AVector.X) + Sqr(AVector.Y) + Sqr(AVector.Z));
 end;
 
+procedure ValidateScenarioAgainstCheckpoint(const AScenario: TScenario;
+  const AState: TSystemState);
+var
+  I, J, StateIndex: Integer;
+  Body: TScenarioBody;
+begin
+  if AScenario.BodyCount <> AState.BodyCount then
+    raise EConvertError.Create(
+      'Checkpoint scenario and physical state have different body counts.');
+
+  for I := 0 to AScenario.BodyCount - 1 do
+  begin
+    Body := AScenario.Bodies[I];
+    StateIndex := -1;
+    for J := 0 to AState.BodyCount - 1 do
+      if AState.BodyInfo[J].Id = Body.Id then
+      begin
+        StateIndex := J;
+        Break;
+      end;
+
+    if StateIndex < 0 then
+      raise EConvertError.CreateFmt(
+        'Checkpoint state does not contain scenario body ID %s.',
+        [UIntToStr(UInt64(Body.Id))]);
+
+    if (AState.BodyInfo[StateIndex].Name <> Body.Name) or
+       (AState.BodyInfo[StateIndex].Kind <> Body.Kind) or
+       (AState.MassSolar[StateIndex] <> Body.MassSolar) or
+       (AState.RadiusAU[StateIndex] <> Body.PhysicalRadiusAU) then
+      raise EConvertError.CreateFmt(
+        'Checkpoint physical data does not match scenario body ID %s.',
+        [UIntToStr(UInt64(Body.Id))]);
+  end;
+end;
+
 destructor TForm1.Destroy;
 begin
   SaveWindowPlacement(Self, 'Main');
@@ -1729,6 +1765,7 @@ begin
     Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
     try
       LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
+      ValidateScenarioAgainstCheckpoint(LoadedScenario, Checkpoint.State);
       NewEngine := TSimulationEngine.Create(Checkpoint.State);
       try
         NewEngine.RestoreCheckpoint(Checkpoint);
