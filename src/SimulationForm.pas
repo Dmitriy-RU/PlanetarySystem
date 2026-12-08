@@ -60,6 +60,7 @@ type
 implementation
 
 uses
+  System.Math,
   PlanetarySystem.UI.WindowPlacement;
 
 var
