@@ -1920,7 +1920,7 @@ var
 begin
   InitialState := TScenarioInitialStateBuilder.Build(FScenario);
   try
-    SimulationWindow := TSimulationForm.CreateSimulation(Self, InitialState);
+    SimulationWindow := TSimulationForm.CreateSimulation(Self, InitialState, FScenario.ToJSON);
     try
       SimulationWindow.Show;
     except
