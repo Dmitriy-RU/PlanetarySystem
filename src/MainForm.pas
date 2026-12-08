@@ -16,50 +16,29 @@ uses
   Vcl.Menus,
   PlanetarySystem.UI.WindowPlacement,
   SimulationForm,
-  PlanetarySystem.UI.TrajectorySettings,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
-  PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Simulation.Scenario,
   PlanetarySystem.Simulation.ScenarioPersistence,
   PlanetarySystem.Simulation.InitialState,
-  PlanetarySystem.Simulation.Events,
-  PlanetarySystem.Simulation.Checkpoint,
-  PlanetarySystem.Simulation.Persistence,
-  PlanetarySystem.Simulation.Trajectories,
-  PlanetarySystem.Visualization.View2D,
-  PlanetarySystem.Physics.Diagnostics.System,
   PlanetarySystem.Physics.Orbits.Elements,
-  PlanetarySystem.Physics.Events.Encounters;
+  PlanetarySystem.Visualization.View2D;
 
 type
   TForm1 = class(TForm)
   private
-    FEngine: TSimulationEngine;
     FEditorState: TSystemState;
     FScenario: TScenario;
     FMainPlacementRestored: Boolean;
     FView: TSystemView;
-    FDiagnosticsWindow: TForm;
-    FEventsWindow: TForm;
-    FShowDiagnosticsButton: TButton;
-    FShowEventsButton: TButton;
-    FSaveButton: TButton;
-    FLoadButton: TButton;
     FMainMenu: TMainMenu;
     FFileMenu: TMenuItem;
     FNewScenarioMenuItem: TMenuItem;
     FOpenScenarioMenuItem: TMenuItem;
     FSaveScenarioMenuItem: TMenuItem;
     FRunSimulationMenuItem: TMenuItem;
-    FSaveCheckpointMenuItem: TMenuItem;
-    FLoadCheckpointMenuItem: TMenuItem;
     FScenarioFileName: string;
     FScenarioModified: Boolean;
-    FRunTimeStepDays: Double;
-    FTimeStepDisplayUnit: TTimeStepDisplayUnit;
-    FEncounterInfluenceThreshold: Double;
-    FEncounterPredictionHorizonDays: Double;
     FToolbar: TPanel;
     FMainContentPanel: TPanel;
     FObjectPanel: TPanel;
@@ -85,44 +64,8 @@ type
     FSatelliteParentIndex: Integer;
     FStatusBar: TStatusBar;
     FUpdatingObjectSelection: Boolean;
-    FStartButton: TButton;
-    FPauseButton: TButton;
-    FStopButton: TButton;
     FResetViewButton: TButton;
-    FSpeedLabel: TLabel;
-    FSpeedTrackBar: TTrackBar;
-    FDiagnosticsLabel: TLabel;
-    FOrbitLabel: TLabel;
-    FEventPanel: TPanel;
-    FEventHeader: TPanel;
-    FEventOptionsPanel: TPanel;
-    FPauseOnEncounterCheckBox: TCheckBox;
-    FPauseOnEscapeCheckBox: TCheckBox;
-    FEventList: TListView;
-    FEventDetails: TMemo;
-    FEventFilter: TComboBox;
-    FEventBodyFilter: TEdit;
-    FEventCountLabel: TLabel;
-    FEventsDirty: Boolean;
-    FLastEventSequence: UInt64;
-    FRefreshTimer: TTimer;
-    FDisplayedTimeDays: Double;
-    FTargetSimulationDaysPerSecond: Double;
-  FActualSimulationDaysPerSecond: Double;
-  FLastSpeedSampleTimeDays: Double;
-  FLastSpeedSampleTicks: Int64;
-    FInitialEnergy: Double;
-    FInitialLinearMomentum: TVector3D;
-    FInitialAngularMomentum: TVector3D;
-    FHasInitialEnergy: Boolean;
-    procedure StartButtonClick(Sender: TObject);
-    procedure PauseButtonClick(Sender: TObject);
-    procedure StopButtonClick(Sender: TObject);
     procedure ResetViewButtonClick(Sender: TObject);
-    procedure ShowDiagnosticsWindowClick(Sender: TObject);
-    procedure ShowEventsWindowClick(Sender: TObject);
-    procedure SaveButtonClick(Sender: TObject);
-    procedure LoadButtonClick(Sender: TObject);
     procedure NewScenarioClick(Sender: TObject);
     procedure OpenScenarioClick(Sender: TObject);
     procedure SaveScenarioClick(Sender: TObject);
@@ -133,17 +76,6 @@ type
       const AFileName: string);
     procedure MarkScenarioModified;
     procedure UpdateScenarioDocumentCaption;
-    procedure AuxiliaryWindowClose(Sender: TObject; var Action: TCloseAction);
-    procedure SpeedTrackBarChange(Sender: TObject);
-    procedure UpdateSpeedLabel;
-    procedure RefreshTimerTick(Sender: TObject);
-    procedure EventFilterChange(Sender: TObject);
-    procedure EventPauseOptionsChange(Sender: TObject);
-    procedure EventListSelectItem(Sender: TObject; Item: TListItem;
-      Selected: Boolean);
-    procedure RefreshEventJournal;
-    procedure UpdateEventDetails;
-    procedure UpdateStatus;
     procedure ObjectTreeChange(Sender: TObject; Node: TTreeNode);
     procedure ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
@@ -161,13 +93,10 @@ type
     procedure WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
     procedure CreatePlanetAt(const AWorldX, AWorldY: Double);
     procedure CreateSatelliteAt(const AWorldX, AWorldY: Double);
-    procedure RebuildEngineFromScenario;
+    procedure RebuildEditorStateFromScenario;
     function ScenarioMatchesEditorState: Boolean;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
-    procedure UpdateDiagnostics(const AState: TSystemState;
-      const ASetReference: Boolean = False);
-    procedure UpdateOrbitalElements(const AState: TSystemState);
     procedure PopulateObjectTree;
   published
     procedure FormCreate(Sender: TObject);
@@ -184,65 +113,11 @@ implementation
 {$R *.dfm}
 
 uses
-  System.Math,
-  System.Diagnostics;
-
-function VectorLength(const AVector: TVector3D): Double;
-begin
-  Result := Sqrt(Sqr(AVector.X) + Sqr(AVector.Y) + Sqr(AVector.Z));
-end;
-
-procedure ValidateScenarioAgainstCheckpoint(const AScenario: TScenario;
-  const AState: TSystemState);
-var
-  I, J, StateIndex: Integer;
-  Body: TScenarioBody;
-begin
-  if AScenario.BodyCount <> AState.BodyCount then
-    raise EConvertError.Create(
-      'Checkpoint scenario and physical state have different body counts.');
-
-  for I := 0 to AScenario.BodyCount - 1 do
-  begin
-    Body := AScenario.Bodies[I];
-    StateIndex := -1;
-    for J := 0 to AState.BodyCount - 1 do
-      if AState.BodyInfo[J].Id = Body.Id then
-      begin
-        StateIndex := J;
-        Break;
-      end;
-
-    if StateIndex < 0 then
-      raise EConvertError.CreateFmt(
-        'Checkpoint state does not contain scenario body ID %s.',
-        [UIntToStr(UInt64(Body.Id))]);
-
-    if (AState.BodyInfo[StateIndex].Name <> Body.Name) or
-       (AState.BodyInfo[StateIndex].Kind <> Body.Kind) or
-       (AState.MassSolar[StateIndex] <> Body.MassSolar) or
-       (AState.RadiusAU[StateIndex] <> Body.PhysicalRadiusAU) then
-      raise EConvertError.CreateFmt(
-        'Checkpoint physical data does not match scenario body ID %s.',
-        [UIntToStr(UInt64(Body.Id))]);
-  end;
-end;
+  System.Math;
 
 destructor TForm1.Destroy;
 begin
   SaveWindowPlacement(Self, 'Main');
-  if Assigned(FDiagnosticsWindow) then
-    SaveWindowPlacement(FDiagnosticsWindow, 'Diagnostics');
-  if Assigned(FEventsWindow) then
-    SaveWindowPlacement(FEventsWindow, 'Events');
-  if Assigned(FRefreshTimer) then
-    FRefreshTimer.Enabled := False;
-  if Assigned(FEngine) then
-  begin
-    FEngine.Stop;
-    FEngine.Free;
-    FEngine := nil;
-  end;
   FreeAndNil(FEditorState);
   FreeAndNil(FScenario);
   inherited;
@@ -333,12 +208,6 @@ begin
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
-var
-  InitialState: TSystemState;
-  TrajectoryHistoryDays, TrajectoryDistanceAU: Double;
-  AdaptiveTrajectoryRecording: Boolean;
-  EncounterInfluenceThreshold, EncounterPredictionHorizonDays: Double;
-  SeparatorMenuItem: TMenuItem;
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
@@ -366,38 +235,9 @@ begin
   FRunSimulationMenuItem.Caption := 'Run simulation in new window';
   FRunSimulationMenuItem.OnClick := RunSimulationClick;
   FFileMenu.Add(FRunSimulationMenuItem);
-  SeparatorMenuItem := TMenuItem.Create(FMainMenu);
-  SeparatorMenuItem.Caption := '-';
-  FFileMenu.Add(SeparatorMenuItem);
-  FSaveCheckpointMenuItem := TMenuItem.Create(FMainMenu);
-  FSaveCheckpointMenuItem.Caption := 'Save simulation checkpoint...';
-  FSaveCheckpointMenuItem.OnClick := SaveButtonClick;
-  FFileMenu.Add(FSaveCheckpointMenuItem);
-  FLoadCheckpointMenuItem := TMenuItem.Create(FMainMenu);
-  FLoadCheckpointMenuItem.Caption := 'Load simulation checkpoint...';
-  FLoadCheckpointMenuItem.OnClick := LoadButtonClick;
-  FFileMenu.Add(FLoadCheckpointMenuItem);
   Menu := FMainMenu;
   FScenarioFileName := '';
   FScenarioModified := False;
-
-  FDiagnosticsWindow := TForm.Create(Self);
-  FDiagnosticsWindow.Caption := 'System diagnostics and orbital elements';
-  FDiagnosticsWindow.Position := poDesigned;
-  FDiagnosticsWindow.BorderStyle := bsSizeable;
-  FDiagnosticsWindow.Width := 900;
-  FDiagnosticsWindow.Height := 320;
-  FDiagnosticsWindow.OnClose := AuxiliaryWindowClose;
-  RestoreWindowPlacement(FDiagnosticsWindow, 'Diagnostics', 900, 320);
-
-  FEventsWindow := TForm.Create(Self);
-  FEventsWindow.Caption := 'Simulation event journal';
-  FEventsWindow.Position := poDesigned;
-  FEventsWindow.BorderStyle := bsSizeable;
-  FEventsWindow.Width := 1100;
-  FEventsWindow.Height := 430;
-  FEventsWindow.OnClose := AuxiliaryWindowClose;
-  RestoreWindowPlacement(FEventsWindow, 'Events', 1100, 430);
 
   FToolbar := TPanel.Create(Self);
   FToolbar.Parent := Self;
@@ -407,89 +247,17 @@ begin
   FToolbar.ParentBackground := False;
   FToolbar.Color := clBtnFace;
 
-  FStartButton := TButton.Create(Self);
-  FStartButton.Parent := FToolbar;
-  FStartButton.SetBounds(8, 6, 64, 30);
-  FStartButton.Caption := 'Start';
-  FStartButton.OnClick := StartButtonClick;
-
-  FPauseButton := TButton.Create(Self);
-  FPauseButton.Parent := FToolbar;
-  FPauseButton.SetBounds(76, 6, 64, 30);
-  FPauseButton.Caption := 'Pause';
-  FPauseButton.Enabled := False;
-  FPauseButton.OnClick := PauseButtonClick;
-
-  FStopButton := TButton.Create(Self);
-  FStopButton.Parent := FToolbar;
-  FStopButton.SetBounds(144, 6, 60, 30);
-  FStopButton.Caption := 'Stop';
-  FStopButton.Enabled := False;
-  FStopButton.OnClick := StopButtonClick;
-
   FResetViewButton := TButton.Create(Self);
   FResetViewButton.Parent := FToolbar;
-  FResetViewButton.SetBounds(208, 6, 90, 30);
+  FResetViewButton.SetBounds(8, 6, 90, 30);
   FResetViewButton.Caption := 'Reset view';
   FResetViewButton.OnClick := ResetViewButtonClick;
-
-  FShowDiagnosticsButton := TButton.Create(Self);
-  FShowDiagnosticsButton.Parent := FToolbar;
-  FShowDiagnosticsButton.SetBounds(302, 6, 90, 30);
-  FShowDiagnosticsButton.Caption := 'Diagnostics';
-  FShowDiagnosticsButton.OnClick := ShowDiagnosticsWindowClick;
-
-  FShowEventsButton := TButton.Create(Self);
-  FShowEventsButton.Parent := FToolbar;
-  FShowEventsButton.SetBounds(396, 6, 60, 30);
-  FShowEventsButton.Caption := 'Events';
-  FShowEventsButton.OnClick := ShowEventsWindowClick;
-
-  FSaveButton := TButton.Create(Self);
-  FSaveButton.Parent := FToolbar;
-  FSaveButton.SetBounds(460, 6, 80, 30);
-  FSaveButton.Caption := 'Save state';
-  FSaveButton.OnClick := SaveButtonClick;
-
-  FLoadButton := TButton.Create(Self);
-  FLoadButton.Parent := FToolbar;
-  FLoadButton.SetBounds(544, 6, 80, 30);
-  FLoadButton.Caption := 'Load state';
-  FLoadButton.OnClick := LoadButtonClick;
-
-  FSpeedLabel := TLabel.Create(Self);
-  FSpeedLabel.Parent := FToolbar;
-  FSpeedLabel.SetBounds(708, 8, 140, 26);
-  FSpeedLabel.Anchors := [akTop, akRight];
-  FSpeedLabel.Layout := tlCenter;
-  FSpeedLabel.Caption := 'Simulation speed';
-
-  FSpeedTrackBar := TTrackBar.Create(Self);
-  FSpeedTrackBar.Parent := FToolbar;
-  FSpeedTrackBar.SetBounds(850, 4, 220, 34);
-  FSpeedTrackBar.Anchors := [akTop, akRight];
-  FSpeedTrackBar.Min := 0;
-  FSpeedTrackBar.Max := 500;
-  FSpeedTrackBar.Frequency := 50;
-  FSpeedTrackBar.Position := 60;
-  FSpeedTrackBar.ShowHint := True;
-  FSpeedTrackBar.Hint := 'Simulated days per real second';
-  FSpeedTrackBar.OnChange := SpeedTrackBarChange;
-  FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
 
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := Self;
   FStatusBar.Align := alBottom;
-  FStatusBar.SimplePanel := False;
-  FStatusBar.Panels.Add;
-  FStatusBar.Panels[0].Width := 180;
-  FStatusBar.Panels.Add;
-  FStatusBar.Panels[1].Width := 220;
-  FStatusBar.Panels.Add;
-  FStatusBar.Panels[2].Width := 140;
-  FStatusBar.Panels[0].Text := 'Ready';
-  FStatusBar.Panels[1].Text := 'Time: 0.00 days';
-  FStatusBar.Panels[2].Text := 'Steps: 0';
+  FStatusBar.SimplePanel := True;
+  FStatusBar.SimpleText := 'Ready';
 
   FMainContentPanel := TPanel.Create(Self);
   FMainContentPanel.Parent := Self;
@@ -584,156 +352,11 @@ begin
   FWorkspacePopup.Items.Add(FWorkspaceResetViewMenuItem);
   FWorkspacePopupBodyIndex := -1;
 
-  FDiagnosticsLabel := TLabel.Create(Self);
-  FDiagnosticsLabel.Parent := FDiagnosticsWindow;
-  FDiagnosticsLabel.AutoSize := False;
-  FDiagnosticsLabel.SetBounds(8, 8, 860, 24);
-  FDiagnosticsLabel.Anchors := [akLeft, akTop, akRight];
-  FDiagnosticsLabel.Caption := 'Diagnostics unavailable';
-
-  FOrbitLabel := TLabel.Create(Self);
-  FOrbitLabel.Parent := FDiagnosticsWindow;
-  FOrbitLabel.AutoSize := False;
-//  FOrbitLabel.SetBounds(8, 70, 1070, 48);
-  FOrbitLabel.SetBounds(8, 40, 860, 240);
-  FOrbitLabel.Anchors := [akLeft, akTop, akRight, akBottom];
-  FOrbitLabel.Font.Size := 9;
-  FOrbitLabel.WordWrap := True;
-  FOrbitLabel.Caption := 'Orbital elements unavailable';
-
-
-  FEventPanel := TPanel.Create(Self);
-  FEventPanel.Parent := FEventsWindow;
-  FEventPanel.Align := alClient;
-  FEventPanel.Height := 430;
-  FEventPanel.BevelOuter := bvNone;
-  FEventPanel.ParentBackground := False;
-  FEventPanel.Color := clBtnFace;
-
-  FEventHeader := TPanel.Create(Self);
-  FEventHeader.Parent := FEventPanel;
-  FEventHeader.Align := alTop;
-  FEventHeader.Height := 34;
-  FEventHeader.BevelOuter := bvNone;
-
-  FEventOptionsPanel := TPanel.Create(Self);
-  FEventOptionsPanel.Parent := FEventPanel;
-  FEventOptionsPanel.Align := alTop;
-  FEventOptionsPanel.Height := 30;
-  FEventOptionsPanel.BevelOuter := bvNone;
-
-  FPauseOnEncounterCheckBox := TCheckBox.Create(Self);
-  FPauseOnEncounterCheckBox.Parent := FEventOptionsPanel;
-  FPauseOnEncounterCheckBox.SetBounds(8, 4, 250, 22);
-  FPauseOnEncounterCheckBox.Caption := 'Pause on gravitational encounter';
-  FPauseOnEncounterCheckBox.OnClick := EventPauseOptionsChange;
-
-  FPauseOnEscapeCheckBox := TCheckBox.Create(Self);
-  FPauseOnEscapeCheckBox.Parent := FEventOptionsPanel;
-  FPauseOnEscapeCheckBox.SetBounds(270, 4, 220, 22);
-  FPauseOnEscapeCheckBox.Caption := 'Pause on escape candidate';
-  FPauseOnEscapeCheckBox.OnClick := EventPauseOptionsChange;
-
-  FEventCountLabel := TLabel.Create(Self);
-  FEventCountLabel.Parent := FEventHeader;
-  FEventCountLabel.Align := alLeft;
-  FEventCountLabel.Width := 125;
-  FEventCountLabel.Layout := tlCenter;
-  FEventCountLabel.Caption := 'Events: 0';
-
-  FEventFilter := TComboBox.Create(Self);
-  FEventFilter.Parent := FEventHeader;
-  FEventFilter.Align := alLeft;
-  FEventFilter.Width := 170;
-  FEventFilter.Style := csDropDownList;
-  FEventFilter.Items.Add('All event types');
-  FEventFilter.Items.Add('Gravitational encounters');
-  FEventFilter.Items.Add('Escape candidates');
-  FEventFilter.ItemIndex := 0;
-  FEventFilter.OnChange := EventFilterChange;
-
-  FEventBodyFilter := TEdit.Create(Self);
-  FEventBodyFilter.Parent := FEventHeader;
-  FEventBodyFilter.Align := alClient;
-  FEventBodyFilter.TextHint := 'Filter by body name';
-  FEventBodyFilter.OnChange := EventFilterChange;
-
-  FEventDetails := TMemo.Create(Self);
-  FEventDetails.Parent := FEventPanel;
-  FEventDetails.Align := alRight;
-  FEventDetails.Width := 330;
-  FEventDetails.ReadOnly := True;
-  FEventDetails.ScrollBars := ssVertical;
-  FEventDetails.WordWrap := False;
-  FEventDetails.Lines.Text := 'Select an event to inspect its details';
-
-  FEventList := TListView.Create(Self);
-  FEventList.Parent := FEventPanel;
-  FEventList.Align := alClient;
-  FEventList.ViewStyle := vsReport;
-  FEventList.ReadOnly := True;
-  FEventList.RowSelect := True;
-  FEventList.HideSelection := False;
-  FEventList.Columns.Add.Caption := 'Time (days)';
-  FEventList.Columns[0].Width := 100;
-  FEventList.Columns.Add.Caption := 'Event';
-  FEventList.Columns[1].Width := 155;
-  FEventList.Columns.Add.Caption := 'Bodies';
-  FEventList.Columns[2].Width := 250;
-  FEventList.Columns.Add.Caption := 'Distance (AU)';
-  FEventList.Columns[3].Width := 110;
-  FEventList.Columns.Add.Caption := 'Speed (AU/day)';
-  FEventList.Columns[4].Width := 110;
-  FEventList.Columns.Add.Caption := 'Sequence';
-  FEventList.Columns[5].Width := 0;
-  FEventList.OnSelectItem := EventListSelectItem;
-  FEventsDirty := True;
-
-  LoadTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
-  LoadEncounterSettings(EncounterInfluenceThreshold,
-    EncounterPredictionHorizonDays);
-  FEncounterInfluenceThreshold := EncounterInfluenceThreshold;
-  FEncounterPredictionHorizonDays := EncounterPredictionHorizonDays;
-  LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU,
-    AdaptiveTrajectoryRecording);
   FScenario := TScenario.Create;
   FEditorState := TScenarioInitialStateBuilder.Build(FScenario);
-  InitialState := FEditorState;
-  try
-    FEngine := TSimulationEngine.Create(InitialState);
-    FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
-    FEngine.EncounterPredictionHorizonDays :=
-      FEncounterPredictionHorizonDays;
-    FEngine.TrajectoryHistoryDays := TrajectoryHistoryDays;
-    FEngine.TrajectoryDistanceAU := TrajectoryDistanceAU;
-    FEngine.AdaptiveTrajectoryRecording := AdaptiveTrajectoryRecording;
-    FEngine.PauseOnGravitationalEncounter :=
-      FPauseOnEncounterCheckBox.Checked;
-    FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
-    FView.UpdateState(InitialState, FEngine.GetTrajectoriesSnapshot,
-      FEngine.TrajectoryHistoryDays);
-    PopulateObjectTree;
-    FDisplayedTimeDays := InitialState.TimeDays;
-    FLastSpeedSampleTimeDays := InitialState.TimeDays;
-    FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
-    UpdateDiagnostics(InitialState, True);
-    UpdateOrbitalElements(InitialState);
-    FStartButton.Enabled := FScenario.CentralStarId <> 0;
-    UpdateScenarioDocumentCaption;
-  except
-    FreeAndNil(FEditorState);
-    raise;
-  end;
-
-  FRefreshTimer := TTimer.Create(Self);
-  FRefreshTimer.Enabled := False;
-  FRefreshTimer.Interval := 33;
-  FRefreshTimer.OnTimer := RefreshTimerTick;
-  RefreshEventJournal;
-  UpdateSpeedLabel;
-  UpdateStatus;
-  FDiagnosticsWindow.Show;
-  FEventsWindow.Show;
+  FView.UpdateState(FEditorState, nil, 0.0);
+  PopulateObjectTree;
+  UpdateScenarioDocumentCaption;
 end;
 
 
@@ -770,8 +393,6 @@ end;
 procedure TForm1.ObjectTreePopupPopup(Sender: TObject);
 var
   Node: TTreeNode;
-  Snapshot: TSystemState;
-  Trajectories: TTrajectorySnapshot;
 begin
   FPopupBodyIndex := -1;
   FCreateSatelliteMenuItem.Enabled := False;
@@ -792,8 +413,7 @@ begin
     (FPopupBodyIndex >= 0) and
     (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEditorState;
   FDeleteMenuItem.Enabled := False;
-  if Assigned(FScenario) and Assigned(FEngine) and
-     (FEngine.Status = ssIdle) and
+  if Assigned(FScenario) and (FPopupBodyIndex >= 0) and
      (FPopupBodyIndex < FScenario.BodyCount) and
      (FScenario.Bodies[FPopupBodyIndex].Kind = bkPlanet) then
   begin
@@ -858,7 +478,6 @@ begin
   FWorkspaceCreateStarMenuItem.Enabled := False;
   FWorkspaceCreatePlanetMenuItem.Enabled := False;
   if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
-     Assigned(FEngine) and (FEngine.Status = ssIdle) and
      (FScenario.CentralStarId = 0) then
   begin
     FWorkspaceCreateStarMenuItem.Enabled :=
@@ -866,7 +485,6 @@ begin
   end;
 
   if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
-     Assigned(FEngine) and (FEngine.Status = ssIdle) and
      (FScenario.CentralStarId <> 0) then
   begin
     FWorkspaceCreatePlanetMenuItem.Enabled :=
@@ -906,61 +524,19 @@ begin
   Result := True;
 end;
 
-procedure TForm1.RebuildEngineFromScenario;
+procedure TForm1.RebuildEditorStateFromScenario;
 var
-  InitialState: TSystemState;
-  Trajectories: TTrajectorySnapshot;
-  NewEngine: TSimulationEngine;
+  NewState: TSystemState;
 begin
-  InitialState := TScenarioInitialStateBuilder.Build(FScenario);
+  NewState := TScenarioInitialStateBuilder.Build(FScenario);
   try
-    NewEngine := TSimulationEngine.Create(InitialState);
-    try
-      NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
-      NewEngine.EncounterPredictionHorizonDays :=
-        FEncounterPredictionHorizonDays;
-      NewEngine.TrajectoryHistoryDays := FEngine.TrajectoryHistoryDays;
-      NewEngine.TrajectoryDistanceAU := FEngine.TrajectoryDistanceAU;
-      NewEngine.AdaptiveTrajectoryRecording :=
-        FEngine.AdaptiveTrajectoryRecording;
-      NewEngine.PauseOnGravitationalEncounter :=
-        FPauseOnEncounterCheckBox.Checked;
-      NewEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
-      NewEngine.TargetSimulationDaysPerSecond :=
-        FTargetSimulationDaysPerSecond;
-    except
-      NewEngine.Free;
-      raise;
-    end;
-
-    FRefreshTimer.Enabled := False;
-    FreeAndNil(FEngine);
-    FEngine := NewEngine;
-
     FreeAndNil(FEditorState);
-    FEditorState := InitialState;
-    InitialState := nil;
-    Trajectories := FEngine.GetTrajectoriesSnapshot;
-    FView.UpdateState(FEditorState, Trajectories,
-      FEngine.TrajectoryHistoryDays);
-    FDisplayedTimeDays := FEditorState.TimeDays;
-    FLastSpeedSampleTimeDays := FEditorState.TimeDays;
-    FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
-    UpdateDiagnostics(FEditorState, True);
-    UpdateOrbitalElements(FEditorState);
-
+    FEditorState := NewState;
+    NewState := nil;
+    FView.UpdateState(FEditorState, nil, 0.0);
     PopulateObjectTree;
-    FStartButton.Enabled := FScenario.CentralStarId <> 0;
-    FPauseButton.Enabled := False;
-    FStopButton.Enabled := False;
-    FPauseButton.Caption := 'Pause';
-    FEventsDirty := True;
-    FLastEventSequence := 0;
-    RefreshEventJournal;
-    UpdateSpeedLabel;
-    UpdateStatus;
   finally
-    InitialState.Free;
+    NewState.Free;
   end;
 end;
 
@@ -970,8 +546,7 @@ var
   FormatSettings: TFormatSettings;
   MassSolar, PhysicalRadiusAU: Double;
 begin
-  if not Assigned(FScenario) or not Assigned(FEngine) or
-     (FEngine.Status <> ssIdle) or (FScenario.CentralStarId <> 0) then
+  if not Assigned(FScenario) or (FScenario.CentralStarId <> 0) then
     Exit;
 
   Values[0] := 'Sun';
@@ -992,7 +567,7 @@ begin
 
   try
     FScenario.AddCentralStar(Trim(Values[0]), MassSolar, PhysicalRadiusAU);
-    RebuildEngineFromScenario;
+    RebuildEditorStateFromScenario;
     MarkScenarioModified;
     SetStatusMessage('Central star created');
   except
@@ -1004,8 +579,7 @@ end;
 
 procedure TForm1.WorkspaceCreatePlanetClick(Sender: TObject);
 begin
-  if not Assigned(FScenario) or not Assigned(FEngine) or
-     (FEngine.Status <> ssIdle) or (FScenario.CentralStarId = 0) then
+  if not Assigned(FScenario) or (FScenario.CentralStarId = 0) then
     Exit;
   FCreatePlanetMode := True;
   SetStatusMessage('Click the workspace to set the initial position; right-click to cancel');
@@ -1041,8 +615,7 @@ var
   Orbit: TScenarioOrbitDefinition;
   ErrorText: string;
 begin
-  if not Assigned(FScenario) or not Assigned(FEngine) or
-     (FEngine.Status <> ssIdle) or (FScenario.CentralStarId = 0) then
+  if not Assigned(FScenario) or (FScenario.CentralStarId = 0) then
     Exit;
 
   Snapshot := FEditorState;
@@ -1140,7 +713,7 @@ begin
     PreviousScenario := FScenario;
     FScenario := Candidate;
     try
-      RebuildEngineFromScenario;
+      RebuildEditorStateFromScenario;
       Candidate := nil;
       PreviousScenario.Free;
       MarkScenarioModified;
@@ -1161,8 +734,7 @@ procedure TForm1.WorkspaceCreateSatelliteClick(Sender: TObject);
 var
   Node: TTreeNode;
 begin
-  if not Assigned(FScenario) or not Assigned(FEngine) or
-     (FEngine.Status <> ssIdle) then
+  if not Assigned(FScenario) then
     Exit;
   Node := FObjectTree.Selected;
   if (Node = nil) or (Node.Data = nil) then
@@ -1438,7 +1010,7 @@ begin
     PreviousScenario := FScenario;
     FScenario := Candidate;
     try
-      RebuildEngineFromScenario;
+      RebuildEditorStateFromScenario;
       Candidate := nil;
       PreviousScenario.Free;
       MarkScenarioModified;
@@ -1474,8 +1046,7 @@ var
   Orbit: TScenarioOrbitDefinition;
   ErrorText: string;
 begin
-  if not Assigned(FScenario) or not Assigned(FEngine) or
-     (FEngine.Status <> ssIdle) or
+  if not Assigned(FScenario) or
      (FSatelliteParentIndex < 0) or
      (FSatelliteParentIndex >= FScenario.BodyCount) then
     Exit;
@@ -1611,7 +1182,7 @@ begin
     PreviousScenario := FScenario;
     FScenario := Candidate;
     try
-      RebuildEngineFromScenario;
+      RebuildEditorStateFromScenario;
       Candidate := nil;
       PreviousScenario.Free;
       FSatelliteParentIndex := -1;
@@ -1675,61 +1246,6 @@ begin
   FMainPlacementRestored := True;
   RestoreWindowPlacement(Self, 'Main', 1100, 720);
 end;
-
-procedure TForm1.StartButtonClick(Sender: TObject);
-begin
-  if not Assigned(FEngine) or (FEngine.Status <> ssIdle) then
-    Exit;
-
-  try
-    FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
-    FActualSimulationDaysPerSecond := 0.0;
-    FLastSpeedSampleTimeDays := FDisplayedTimeDays;
-    FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
-    UpdateSpeedLabel;
-    FEngine.Start(FRunTimeStepDays);
-
-    FStartButton.Enabled := False;
-    FPauseButton.Enabled := True;
-    FStopButton.Enabled := True;
-    FRefreshTimer.Enabled := True;
-    UpdateStatus;
-  except
-    on E: Exception do
-    begin
-      SetStatusMessage('Start failed: ' + E.Message);
-      FStartButton.Enabled := True;
-    end;
-  end;
-end;
-
-procedure TForm1.PauseButtonClick(Sender: TObject);
-begin
-  if not Assigned(FEngine) then
-    Exit;
-
-  case FEngine.Status of
-    ssRunning:
-      begin
-        FEngine.Pause;
-        FPauseButton.Caption := 'Resume';
-      end;
-    ssPaused:
-      begin
-        FEngine.Resume;
-        FPauseButton.Caption := 'Pause';
-      end;
-  end;
-  UpdateStatus;
-end;
-
-procedure TForm1.StopButtonClick(Sender: TObject);
-begin
-  if Assigned(FEngine) then
-    FEngine.Stop;
-  RefreshTimerTick(nil);
-end;
-
 
 procedure TForm1.UpdateScenarioDocumentCaption;
 var
@@ -1815,14 +1331,10 @@ var
 begin
   if AScenario = nil then
     raise EArgumentNilException.Create('AScenario');
-  if FEngine.Status in [ssRunning, ssPaused] then
-    raise EInvalidOperation.Create(
-      'Stop the simulation before replacing the scenario.');
-
   PreviousScenario := FScenario;
   FScenario := AScenario;
   try
-    RebuildEngineFromScenario;
+    RebuildEditorStateFromScenario;
   except
     FScenario := PreviousScenario;
     raise;
@@ -1848,11 +1360,6 @@ procedure TForm1.NewScenarioClick(Sender: TObject);
 var
   NewScenario: TScenario;
 begin
-  if FEngine.Status in [ssRunning, ssPaused] then
-  begin
-    SetStatusMessage('Stop the simulation before creating a new scenario');
-    Exit;
-  end;
   if not ConfirmScenarioReplacement then
     Exit;
 
@@ -1874,12 +1381,6 @@ var
   Dialog: TOpenDialog;
   LoadedScenario: TScenario;
 begin
-  if FEngine.Status in [ssRunning, ssPaused] then
-  begin
-    SetStatusMessage('Stop the simulation before opening a scenario');
-    Exit;
-  end;
-
   Dialog := TOpenDialog.Create(Self);
   LoadedScenario := nil;
   try
@@ -1932,585 +1433,15 @@ begin
   end;
 end;
 
-procedure TForm1.SaveButtonClick(Sender: TObject);
-var
-  Dialog: TSaveDialog;
-  Checkpoint: TSimulationCheckpoint;
-begin
-  Dialog := TSaveDialog.Create(Self);
-  try
-    Dialog.Title := 'Save simulation checkpoint';
-    Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
-    Dialog.DefaultExt := 'psim.json';
-    Dialog.FileName := 'simulation.psim.json';
-    if not Dialog.Execute then
-    begin
-      Dialog.Free;
-      Exit;
-    end;
-
-    Checkpoint := FEngine.CreateCheckpoint;
-    try
-      Checkpoint.ScenarioJSON := FScenario.ToJSON;
-      if FEngine.Status = ssIdle then
-        Checkpoint.TimeStepDays := FRunTimeStepDays;
-      SaveCheckpointToFile(Checkpoint, Dialog.FileName);
-    finally
-      Checkpoint.Free;
-    end;
-    SetStatusMessage('Checkpoint saved');
-  except
-    on E: Exception do
-      SetStatusMessage('Save failed: ' + E.Message);
-  end;
-  Dialog.Free;
-end;
-
-procedure TForm1.LoadButtonClick(Sender: TObject);
-var
-  Dialog: TOpenDialog;
-  Checkpoint: TSimulationCheckpoint;
-  NewEngine: TSimulationEngine;
-  Snapshot: TSystemState;
-  Trajectories: TTrajectorySnapshot;
-  SavedRate: Double;
-  LoadedScenario: TScenario;
-  NewEditorState: TSystemState;
-begin
-  LoadedScenario := nil;
-  NewEditorState := nil;
-  if FEngine.Status in [ssRunning, ssPaused] then
-  begin
-    SetStatusMessage('Stop the simulation before loading');
-    Exit;
-  end;
-
-  Dialog := TOpenDialog.Create(Self);
-  try
-    Dialog.Title := 'Load simulation checkpoint';
-    Dialog.Filter := 'Simulation checkpoint (*.psim.json)|*.psim.json|JSON files (*.json)|*.json';
-    Dialog.Options := Dialog.Options + [ofFileMustExist];
-    if not Dialog.Execute then
-    begin
-      Dialog.Free;
-      Exit;
-    end;
-    if not ConfirmScenarioReplacement then
-    begin
-      Dialog.Free;
-      Exit;
-    end;
-
-    Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
-    try
-      LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
-      ValidateScenarioAgainstCheckpoint(LoadedScenario, Checkpoint.State);
-      NewEditorState := TScenarioInitialStateBuilder.Build(LoadedScenario);
-      NewEngine := TSimulationEngine.Create(Checkpoint.State);
-      try
-        NewEngine.RestoreCheckpoint(Checkpoint);
-        NewEngine.AdaptiveTrajectoryRecording :=
-          FEngine.AdaptiveTrajectoryRecording;
-        NewEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
-        NewEngine.EncounterPredictionHorizonDays :=
-          FEncounterPredictionHorizonDays;
-        NewEngine.PauseOnGravitationalEncounter :=
-          FPauseOnEncounterCheckBox.Checked;
-        NewEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
-      except
-        NewEngine.Free;
-        raise;
-      end;
-
-      FRefreshTimer.Enabled := False;
-      FreeAndNil(FEngine);
-      FEngine := NewEngine;
-      FreeAndNil(FScenario);
-      FScenario := LoadedScenario;
-      LoadedScenario := nil;
-      FreeAndNil(FEditorState);
-      FEditorState := NewEditorState;
-      NewEditorState := nil;
-      FScenarioFileName := '';
-      FScenarioModified := False;
-      UpdateScenarioDocumentCaption;
-      PopulateObjectTree;
-
-      FRunTimeStepDays := Checkpoint.TimeStepDays;
-      SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
-
-      SavedRate := Checkpoint.TargetSimulationDaysPerSecond;
-      if SavedRate <= 0.0 then
-        FSpeedTrackBar.Position := 0
-      else
-        FSpeedTrackBar.Position := EnsureRange(Round(SavedRate),
-          FSpeedTrackBar.Min, FSpeedTrackBar.Max);
-      FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
-      FActualSimulationDaysPerSecond := 0.0;
-      FDisplayedTimeDays := Checkpoint.State.TimeDays;
-      FLastSpeedSampleTimeDays := FDisplayedTimeDays;
-      FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
-//      FAdaptivePlaybackRate := Max(0.001, FTargetSimulationDaysPerSecond);
-      FStartButton.Enabled := FScenario.CentralStarId <> 0;
-      FPauseButton.Enabled := False;
-      FStopButton.Enabled := False;
-      FPauseButton.Caption := 'Pause';
-
-      Snapshot := FEngine.GetSnapshot(Trajectories);
-      try
-        FView.UpdateState(Snapshot, Trajectories, FEngine.TrajectoryHistoryDays);
-        UpdateDiagnostics(Snapshot, True);
-        UpdateOrbitalElements(Snapshot);
-      finally
-        Snapshot.Free;
-      end;
-      FEventsDirty := True;
-      FLastEventSequence := 0;
-      RefreshEventJournal;
-      UpdateSpeedLabel;
-      UpdateStatus;
-    finally
-      Checkpoint.Free;
-      LoadedScenario.Free;
-      NewEditorState.Free;
-    end;
-  except
-    on E: Exception do
-    begin
-      SetStatusMessage('Load failed: ' + E.Message);
-      MessageDlg('The checkpoint could not be loaded.' + sLineBreak +
-        E.Message, mtError, [mbOK], 0);
-    end;
-  end;
-  Dialog.Free;
-end;
-
 procedure TForm1.ResetViewButtonClick(Sender: TObject);
 begin
   FView.ResetCamera;
 end;
 
-procedure TForm1.ShowDiagnosticsWindowClick(Sender: TObject);
-begin
-  if Assigned(FDiagnosticsWindow) then
-  begin
-    FDiagnosticsWindow.Show;
-    FDiagnosticsWindow.BringToFront;
-  end;
-end;
-
-procedure TForm1.ShowEventsWindowClick(Sender: TObject);
-begin
-  if Assigned(FEventsWindow) then
-  begin
-    FEventsWindow.Show;
-    FEventsWindow.BringToFront;
-  end;
-end;
-
-procedure TForm1.AuxiliaryWindowClose(Sender: TObject;
-  var Action: TCloseAction);
-begin
-  Action := caHide;
-end;
-
-procedure TForm1.SpeedTrackBarChange(Sender: TObject);
-begin
-  FTargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
-  if Assigned(FEngine) and
-     (FEngine.Status in [ssRunning, ssPaused]) then
-    FEngine.TargetSimulationDaysPerSecond := FTargetSimulationDaysPerSecond;
-  UpdateSpeedLabel;
-  UpdateStatus;
-end;
-
-procedure TForm1.UpdateSpeedLabel;
-var
-  TargetText: string;
-begin
-  if not Assigned(FSpeedTrackBar) then
-    Exit;
-
-  if FTargetSimulationDaysPerSecond <= 0.0 then
-    TargetText := 'Maximum'
-  else
-    TargetText := Format('Target %.0f', [FTargetSimulationDaysPerSecond]);
-
-  FSpeedLabel.Caption := Format('%s | actual %.1f days/s',
-    [TargetText, FActualSimulationDaysPerSecond]);
-end;
-
-procedure TForm1.UpdateDiagnostics(const AState: TSystemState;
-  const ASetReference: Boolean);
-var
-  Values: TSystemDiagnosticsData;
-  EnergyErrorPercent, MomentumDrift, AngularMomentumDrift: Double;
-  MomentumDifference, AngularMomentumDifference: TVector3D;
-  EnergyText: string;
-begin
-  Values := TSystemDiagnostics.Calculate(AState);
-
-  if ASetReference then
-  begin
-    FInitialEnergy := Values.TotalEnergy;
-    FInitialLinearMomentum := Values.LinearMomentum;
-    FInitialAngularMomentum := Values.AngularMomentum;
-    FHasInitialEnergy := Abs(FInitialEnergy) > 1.0E-30;
-  end;
-
-  if FHasInitialEnergy then
-  begin
-    EnergyErrorPercent :=
-      100.0 * (Values.TotalEnergy - FInitialEnergy) / Abs(FInitialEnergy);
-    EnergyText := Format('dE/E0: %+.6g%%', [EnergyErrorPercent]);
-  end
-  else
-    EnergyText := 'dE/E0: n/a';
-
-  MomentumDifference.X := Values.LinearMomentum.X - FInitialLinearMomentum.X;
-  MomentumDifference.Y := Values.LinearMomentum.Y - FInitialLinearMomentum.Y;
-  MomentumDifference.Z := Values.LinearMomentum.Z - FInitialLinearMomentum.Z;
-  AngularMomentumDifference.X := Values.AngularMomentum.X - FInitialAngularMomentum.X;
-  AngularMomentumDifference.Y := Values.AngularMomentum.Y - FInitialAngularMomentum.Y;
-  AngularMomentumDifference.Z := Values.AngularMomentum.Z - FInitialAngularMomentum.Z;
-  MomentumDrift := VectorLength(MomentumDifference);
-  AngularMomentumDrift := VectorLength(AngularMomentumDifference);
-
-  FDiagnosticsLabel.Caption := Format(
-    '%s  |  dP: %.6g  solar-mass AU/day  |  dL: %.6g  solar-mass AU^2/day',
-    [EnergyText, MomentumDrift, AngularMomentumDrift]);
-end;
-
-procedure TForm1.UpdateOrbitalElements(const AState: TSystemState);
-var
-  CentralIndex, I: Integer;
-  Elements: TOrbitalElements;
-  RegimeText, SemiMajorText, PeriodText, ApoapsisText: string;
-  CentralName, OrbitingName, LineText: string;
-begin
-  if AState.BodyCount < 2 then
-  begin
-    FOrbitLabel.Caption :=
-      'Orbital elements unavailable: at least two bodies are required';
-    Exit;
-  end;
-
-  CentralIndex := 0;
-  for I := 1 to AState.BodyCount - 1 do
-    if AState.MassSolar[I] > AState.MassSolar[CentralIndex] then
-      CentralIndex := I;
-
-  CentralName := AState.BodyInfo[CentralIndex].Name;
-  if CentralName = '' then
-    CentralName := Format('Body %d', [CentralIndex]);
-
-  FOrbitLabel.Caption := '';
-  for I := 0 to AState.BodyCount - 1 do
-  begin
-    if I = CentralIndex then
-      Continue;
-
-    OrbitingName := AState.BodyInfo[I].Name;
-    if OrbitingName = '' then
-      OrbitingName := Format('Body %d', [I]);
-
-    try
-      Elements := TOrbitalElementsCalculator.Calculate(
-        AState, CentralIndex, I);
-
-      case Elements.Regime of
-        ortElliptic: RegimeText := 'Elliptic';
-        ortParabolic: RegimeText := 'Parabolic';
-        ortHyperbolic: RegimeText := 'Hyperbolic';
-      else
-        RegimeText := 'Unknown';
-      end;
-
-      if Elements.HasSemiMajorAxis then
-        SemiMajorText := FormatFloat('0.000000', Elements.SemiMajorAxisAU)
-      else
-        SemiMajorText := 'n/a';
-
-      if Elements.HasPeriod then
-        PeriodText := FormatFloat('0.00', Elements.PeriodDays)
-      else
-        PeriodText := 'n/a';
-
-      if Elements.HasApoapsis then
-        ApoapsisText := FormatFloat('0.000000', Elements.ApoapsisDistanceAU)
-      else
-        ApoapsisText := 'n/a';
-
-      LineText := Format(
-        '%s/%s %s | a=%s AU e=%.5f i=%.2f deg | q=%.5f Q=%s AU | T=%s d',
-        [OrbitingName, CentralName, RegimeText, SemiMajorText,
-         Elements.Eccentricity, Elements.InclinationRad * 180.0 / Pi,
-         Elements.PeriapsisDistanceAU, ApoapsisText, PeriodText]);
-    except
-      on E: Exception do
-        LineText := OrbitingName + ': orbital elements unavailable: ' +
-          E.Message;
-    end;
-
-    if FOrbitLabel.Caption <> '' then
-      FOrbitLabel.Caption := FOrbitLabel.Caption + sLineBreak;
-    FOrbitLabel.Caption := FOrbitLabel.Caption + LineText;
-  end;
-end;
-
-procedure TForm1.EventPauseOptionsChange(Sender: TObject);
-begin
-  if not Assigned(FEngine) then
-    Exit;
-  FEngine.PauseOnGravitationalEncounter :=
-    FPauseOnEncounterCheckBox.Checked;
-  FEngine.PauseOnEscapeCandidate := FPauseOnEscapeCheckBox.Checked;
-end;
-
-procedure TForm1.EventFilterChange(Sender: TObject);
-begin
-  FEventsDirty := True;
-  RefreshEventJournal;
-end;
-
-procedure TForm1.EventListSelectItem(Sender: TObject; Item: TListItem;
-  Selected: Boolean);
-begin
-  if Selected then
-    UpdateEventDetails;
-end;
-
-procedure TForm1.RefreshEventJournal;
-const
-  MaximumVisibleEvents = 200;
-var
-  Events: TArray<TSystemEvent>;
-  Event: TSystemEvent;
-  I, FirstIndex: Integer;
-  FilterText, BodyText, KindText, SequenceText: string;
-  SelectedSequence: string;
-  Item: TListItem;
-begin
-  if not Assigned(FEngine) or not Assigned(FEventList) then
-    Exit;
-
-  Events := FEngine.GetEventsSnapshot;
-  if not FEventsDirty then
-  begin
-    if (Length(Events) = 0) and (FLastEventSequence = 0) then
-      Exit;
-    if (Length(Events) > 0) and
-       (Events[High(Events)].Sequence = FLastEventSequence) then
-      Exit;
-  end;
-
-  SelectedSequence := '';
-  if Assigned(FEventList.Selected) and
-     (FEventList.Selected.SubItems.Count >= 5) then
-    SelectedSequence := FEventList.Selected.SubItems[4];
-
-  FilterText := Trim(FEventBodyFilter.Text);
-  FEventList.Items.BeginUpdate;
-  try
-    FEventList.Items.Clear;
-    FirstIndex := Max(0, Length(Events) - MaximumVisibleEvents);
-    // The journal snapshot is chronological; display newest events first.
-    for I := High(Events) downto FirstIndex do
-    begin
-      Event := Events[I];
-      case Event.Kind of
-        sekGravitationalEncounter:
-          begin
-            KindText := 'Gravitational encounter';
-            if FEventFilter.ItemIndex = 2 then
-              Continue;
-          end;
-        sekEscapeCandidate:
-          begin
-            KindText := 'Escape candidate';
-            if FEventFilter.ItemIndex = 1 then
-              Continue;
-          end;
-      else
-        KindText := 'Other';
-      end;
-
-      BodyText := Event.BodyNameA;
-      if Event.BodyNameB <> '' then
-        BodyText := BodyText + ' / ' + Event.BodyNameB;
-      if (FilterText <> '') and
-         (Pos(UpperCase(FilterText), UpperCase(BodyText)) = 0) then
-        Continue;
-
-      Item := FEventList.Items.Add;
-      Item.Caption := FormatFloat('0.000000', Event.TimeDays);
-      Item.SubItems.Add(KindText);
-      Item.SubItems.Add(BodyText);
-      Item.SubItems.Add(FormatFloat('0.000000E+00', Event.DistanceAU));
-      Item.SubItems.Add(FormatFloat('0.000000E+00',
-        Event.RelativeSpeedAUPerDay));
-      SequenceText := UIntToStr(Event.Sequence);
-      Item.SubItems.Add(SequenceText);
-      if SequenceText = SelectedSequence then
-        Item.Selected := True;
-    end;
-  finally
-    FEventList.Items.EndUpdate;
-  end;
-
-  if Length(Events) > 0 then
-    FLastEventSequence := Events[High(Events)].Sequence
-  else
-    FLastEventSequence := 0;
-  FEventsDirty := False;
-  FEventCountLabel.Caption := Format('Events: %d', [FEngine.EventCount]);
-  UpdateEventDetails;
-end;
-
-procedure TForm1.UpdateEventDetails;
-var
-  Events: TArray<TSystemEvent>;
-  Event: TSystemEvent;
-  I: Integer;
-  Sequence: UInt64;
-  SequenceText: string;
-  KindText: string;
-begin
-  if not Assigned(FEventList.Selected) or
-     (FEventList.Selected.SubItems.Count < 5) then
-  begin
-    FEventDetails.Lines.Text := 'Select an event to inspect its details';
-    Exit;
-  end;
-
-  SequenceText := FEventList.Selected.SubItems[4];
-  if not TryStrToUInt64(SequenceText, Sequence) then
-    Exit;
-
-  Events := FEngine.GetEventsSnapshot;
-  for I := 0 to High(Events) do
-    if Events[I].Sequence = Sequence then
-    begin
-      Event := Events[I];
-      case Event.Kind of
-        sekGravitationalEncounter: KindText := 'Gravitational encounter';
-        sekEscapeCandidate: KindText := 'Escape candidate';
-      else
-        KindText := 'Other';
-      end;
-
-      FEventDetails.Lines.BeginUpdate;
-      try
-        FEventDetails.Lines.Clear;
-        FEventDetails.Lines.Add(KindText);
-        FEventDetails.Lines.Add('Time: ' +
-          FormatFloat('0.000000', Event.TimeDays) + ' days');
-        FEventDetails.Lines.Add('Body A: ' + Event.BodyNameA +
-          ' [ID ' + UIntToStr(Event.BodyIdA) + ']');
-        if Event.BodyNameB <> '' then
-          FEventDetails.Lines.Add('Body B: ' + Event.BodyNameB +
-            ' [ID ' + UIntToStr(Event.BodyIdB) + ']');
-        FEventDetails.Lines.Add('Distance: ' +
-          FormatFloat('0.000000E+00', Event.DistanceAU) + ' AU');
-        FEventDetails.Lines.Add('Relative speed: ' +
-          FormatFloat('0.000000E+00', Event.RelativeSpeedAUPerDay) +
-          ' AU/day');
-        if Event.Kind = sekGravitationalEncounter then
-          FEventDetails.Lines.Add('Influence: ' +
-            FormatFloat('0.000000%', Event.InfluenceFraction))
-        else
-          FEventDetails.Lines.Add('Specific energy: ' +
-            FormatFloat('0.000000E+00',
-              Event.SpecificOrbitalEnergyAU2PerDay2) + ' AU^2/day^2');
-        FEventDetails.Lines.Add('Sequence: ' + UIntToStr(Event.Sequence));
-      finally
-        FEventDetails.Lines.EndUpdate;
-      end;
-      Exit;
-    end;
-
-  FEventDetails.Lines.Text := 'This event is no longer retained in the journal';
-end;
-
-procedure TForm1.RefreshTimerTick(Sender: TObject);
-var
-  Snapshot: TSystemState;
-  Trajectories: TTrajectorySnapshot;
-  LStatus: TSimulationStatus;
-  LNowTicks: Int64;
-  LElapsedSeconds: Double;
-begin
-  if not Assigned(FEngine) then
-    Exit;
-
-  Snapshot := FEngine.GetSnapshot(Trajectories);
-  try
-    FView.UpdateState(Snapshot, Trajectories, FEngine.TrajectoryHistoryDays);
-    FDisplayedTimeDays := Snapshot.TimeDays;
-
-    LNowTicks := TStopwatch.GetTimeStamp;
-    LElapsedSeconds := (LNowTicks - FLastSpeedSampleTicks) /
-      TStopwatch.Frequency;
-    if LElapsedSeconds > 0.0 then
-      FActualSimulationDaysPerSecond :=
-        (Snapshot.TimeDays - FLastSpeedSampleTimeDays) / LElapsedSeconds;
-    FLastSpeedSampleTicks := LNowTicks;
-    FLastSpeedSampleTimeDays := Snapshot.TimeDays;
-    UpdateSpeedLabel;
-
-    UpdateDiagnostics(Snapshot);
-    UpdateOrbitalElements(Snapshot);
-  finally
-    Snapshot.Free;
-  end;
-
-  RefreshEventJournal;
-  LStatus := FEngine.Status;
-  if LStatus = ssPaused then
-    FPauseButton.Caption := 'Resume'
-  else if LStatus = ssRunning then
-    FPauseButton.Caption := 'Pause';
-  UpdateStatus;
-
-  if LStatus in [ssCompleted, ssStopped, ssFailed] then
-  begin
-    FRefreshTimer.Enabled := False;
-    FPauseButton.Enabled := False;
-    FStopButton.Enabled := False;
-    FPauseButton.Caption := 'Pause';
-    if LStatus = ssFailed then
-      SetStatusMessage(FStatusBar.Panels[0].Text + ' | ' + FEngine.ErrorMessage);
-  end;
-end;
-
-procedure TForm1.UpdateStatus;
-var
-  StatusText: string;
-begin
-  if not Assigned(FEngine) then
-    Exit;
-
-  case FEngine.Status of
-    ssIdle: StatusText := 'Ready';
-    ssRunning: StatusText := 'Running';
-    ssPaused: StatusText := 'Paused';
-    ssCompleted: StatusText := 'Completed';
-    ssStopped: StatusText := 'Stopped';
-    ssFailed: StatusText := 'Failed';
-  else
-    StatusText := 'Unknown';
-  end;
-
-  FStatusBar.Panels[0].Text := StatusText;
-  FStatusBar.Panels[1].Text := Format('Time: %.2f days', [FDisplayedTimeDays]);
-  FStatusBar.Panels[2].Text := Format('Steps: %s',
-    [FormatFloat('0', FEngine.CompletedSteps)]);
-end;
-
 procedure TForm1.SetStatusMessage(const AText: string);
 begin
-  if Assigned(FStatusBar) and (FStatusBar.Panels.Count > 0) then
-    FStatusBar.Panels[0].Text := AText;
+  if Assigned(FStatusBar) then
+    FStatusBar.SimpleText := AText;
 end;
 
 end.
