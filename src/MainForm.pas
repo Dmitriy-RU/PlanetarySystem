@@ -1683,6 +1683,7 @@ begin
 
     Checkpoint := FEngine.CreateCheckpoint;
     try
+      Checkpoint.ScenarioJSON := FScenario.ToJSON;
       if FEngine.Status = ssIdle then
         Checkpoint.TimeStepDays := FRunTimeStepDays;
       SaveCheckpointToFile(Checkpoint, Dialog.FileName);
@@ -1705,7 +1706,9 @@ var
   Snapshot: TSystemState;
   Trajectories: TTrajectorySnapshot;
   SavedRate: Double;
+  LoadedScenario: TScenario;
 begin
+  LoadedScenario := nil;
   if FEngine.Status in [ssRunning, ssPaused] then
   begin
     SetStatusMessage('Stop the simulation before loading');
@@ -1725,6 +1728,7 @@ begin
 
     Checkpoint := LoadCheckpointFromFile(Dialog.FileName);
     try
+      LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
       NewEngine := TSimulationEngine.Create(Checkpoint.State);
       try
         NewEngine.RestoreCheckpoint(Checkpoint);
@@ -1744,6 +1748,10 @@ begin
       FRefreshTimer.Enabled := False;
       FreeAndNil(FEngine);
       FEngine := NewEngine;
+      FreeAndNil(FScenario);
+      FScenario := LoadedScenario;
+      LoadedScenario := nil;
+      PopulateObjectTree;
 
       FRunTimeStepDays := Checkpoint.TimeStepDays;
       SaveTimeStepSettings(FRunTimeStepDays, FTimeStepDisplayUnit);
@@ -1760,7 +1768,7 @@ begin
       FLastSpeedSampleTimeDays := FDisplayedTimeDays;
       FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
 //      FAdaptivePlaybackRate := Max(0.001, FTargetSimulationDaysPerSecond);
-      FStartButton.Enabled := Checkpoint.State.BodyCount > 0;
+      FStartButton.Enabled := FScenario.CentralStarId <> 0;
       FPauseButton.Enabled := False;
       FStopButton.Enabled := False;
       FPauseButton.Caption := 'Pause';
@@ -1780,6 +1788,7 @@ begin
       UpdateStatus;
     finally
       Checkpoint.Free;
+      LoadedScenario.Free;
     end;
   except
     on E: Exception do
