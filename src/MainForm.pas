@@ -1957,8 +1957,10 @@ var
   Trajectories: TTrajectorySnapshot;
   SavedRate: Double;
   LoadedScenario: TScenario;
+  NewEditorState: TSystemState;
 begin
   LoadedScenario := nil;
+  NewEditorState := nil;
   if FEngine.Status in [ssRunning, ssPaused] then
   begin
     SetStatusMessage('Stop the simulation before loading');
@@ -1985,6 +1987,7 @@ begin
     try
       LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
       ValidateScenarioAgainstCheckpoint(LoadedScenario, Checkpoint.State);
+      NewEditorState := TScenarioInitialStateBuilder.Build(LoadedScenario);
       NewEngine := TSimulationEngine.Create(Checkpoint.State);
       try
         NewEngine.RestoreCheckpoint(Checkpoint);
@@ -2007,6 +2010,9 @@ begin
       FreeAndNil(FScenario);
       FScenario := LoadedScenario;
       LoadedScenario := nil;
+      FreeAndNil(FEditorState);
+      FEditorState := NewEditorState;
+      NewEditorState := nil;
       FScenarioFileName := '';
       FScenarioModified := False;
       UpdateScenarioDocumentCaption;
@@ -2048,6 +2054,7 @@ begin
     finally
       Checkpoint.Free;
       LoadedScenario.Free;
+      NewEditorState.Free;
     end;
   except
     on E: Exception do
