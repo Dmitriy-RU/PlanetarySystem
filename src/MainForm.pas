@@ -35,6 +35,7 @@ type
   TForm1 = class(TForm)
   private
     FEngine: TSimulationEngine;
+    FEditorState: TSystemState;
     FScenario: TScenario;
     FMainPlacementRestored: Boolean;
     FView: TSystemView;
@@ -160,7 +161,7 @@ type
     procedure CreatePlanetAt(const AWorldX, AWorldY: Double);
     procedure CreateSatelliteAt(const AWorldX, AWorldY: Double);
     procedure RebuildEngineFromScenario;
-    function ScenarioMatchesEngine: Boolean;
+    function ScenarioMatchesEditorState: Boolean;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure UpdateDiagnostics(const AState: TSystemState;
@@ -241,6 +242,7 @@ begin
     FEngine.Free;
     FEngine := nil;
   end;
+  FreeAndNil(FEditorState);
   FreeAndNil(FScenario);
   inherited;
 end;
@@ -696,7 +698,8 @@ begin
   LoadTrajectorySettings(TrajectoryHistoryDays, TrajectoryDistanceAU,
     AdaptiveTrajectoryRecording);
   FScenario := TScenario.Create;
-  InitialState := TScenarioInitialStateBuilder.Build(FScenario);
+  FEditorState := TScenarioInitialStateBuilder.Build(FScenario);
+  InitialState := FEditorState;
   try
     FEngine := TSimulationEngine.Create(InitialState);
     FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
@@ -718,8 +721,9 @@ begin
     UpdateOrbitalElements(InitialState);
     FStartButton.Enabled := FScenario.CentralStarId <> 0;
     UpdateScenarioDocumentCaption;
-  finally
-    InitialState.Free;
+  except
+    FreeAndNil(FEditorState);
+    raise;
   end;
 
   FRefreshTimer := TTimer.Create(Self);
@@ -787,20 +791,16 @@ begin
     (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
   FPropertiesMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and
-    (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEngine;
+    (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEditorState;
   FDeleteMenuItem.Enabled := False;
   if Assigned(FScenario) and Assigned(FEngine) and
      (FEngine.Status = ssIdle) and
      (FPopupBodyIndex < FScenario.BodyCount) and
      (FScenario.Bodies[FPopupBodyIndex].Kind = bkPlanet) then
   begin
-    Snapshot := FEngine.GetSnapshot(Trajectories);
-    try
-      FCreateSatelliteMenuItem.Enabled :=
-        Snapshot.BodyCount = FScenario.BodyCount;
-    finally
-      Snapshot.Free;
-    end;
+    FCreateSatelliteMenuItem.Enabled :=
+      Assigned(FEditorState) and
+      (FEditorState.BodyCount = FScenario.BodyCount);
   end;
   if FView.IsBodyVisible(FPopupBodyIndex) then
     FVisibilityMenuItem.Caption := 'Hide'
@@ -855,9 +855,6 @@ begin
 end;
 
 procedure TForm1.WorkspacePopupPopup(Sender: TObject);
-var
-  Snapshot: TSystemState;
-  Trajectories: TTrajectorySnapshot;
 begin
   FWorkspaceCreateStarMenuItem.Enabled := False;
   FWorkspaceCreatePlanetMenuItem.Enabled := False;
@@ -865,31 +862,23 @@ begin
      Assigned(FEngine) and (FEngine.Status = ssIdle) and
      (FScenario.CentralStarId = 0) then
   begin
-    Snapshot := FEngine.GetSnapshot(Trajectories);
-    try
-      FWorkspaceCreateStarMenuItem.Enabled := Snapshot.BodyCount = 0;
-    finally
-      Snapshot.Free;
-    end;
+    FWorkspaceCreateStarMenuItem.Enabled :=
+      Assigned(FEditorState) and (FEditorState.BodyCount = 0);
   end;
 
   if (FWorkspacePopupBodyIndex < 0) and Assigned(FScenario) and
      Assigned(FEngine) and (FEngine.Status = ssIdle) and
      (FScenario.CentralStarId <> 0) then
   begin
-    Snapshot := FEngine.GetSnapshot(Trajectories);
-    try
-      FWorkspaceCreatePlanetMenuItem.Enabled :=
-        Snapshot.BodyCount = FScenario.BodyCount;
-    finally
-      Snapshot.Free;
-    end;
+    FWorkspaceCreatePlanetMenuItem.Enabled :=
+      Assigned(FEditorState) and
+      (FEditorState.BodyCount = FScenario.BodyCount);
   end;
 
   FWorkspacePropertiesMenuItem.Enabled := Assigned(FScenario) and
     (FWorkspacePopupBodyIndex >= 0) and
     (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
-    ScenarioMatchesEngine;
+    ScenarioMatchesEditorState;
   FWorkspaceDeleteMenuItem.Enabled := False;
   FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
   if FWorkspacePopupBodyIndex >= 0 then
@@ -902,33 +891,25 @@ begin
   FWorkspaceResetViewMenuItem.Enabled := True;
 end;
 
-function TForm1.ScenarioMatchesEngine: Boolean;
+function TForm1.ScenarioMatchesEditorState: Boolean;
 var
-  Snapshot: TSystemState;
-  Trajectories: TTrajectorySnapshot;
   I: Integer;
 begin
   Result := False;
-  if not Assigned(FScenario) or not Assigned(FEngine) or
-     (FEngine.Status <> ssIdle) then
+  if not Assigned(FScenario) or not Assigned(FEditorState) then
     Exit;
 
-  Snapshot := FEngine.GetSnapshot(Trajectories);
-  try
-    if Snapshot.BodyCount <> FScenario.BodyCount then
+  if FEditorState.BodyCount <> FScenario.BodyCount then
+    Exit;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if FEditorState.BodyInfo[I].Id <> FScenario.Bodies[I].Id then
       Exit;
-    for I := 0 to FScenario.BodyCount - 1 do
-      if Snapshot.BodyInfo[I].Id <> FScenario.Bodies[I].Id then
-        Exit;
-    Result := True;
-  finally
-    Snapshot.Free;
-  end;
+  Result := True;
 end;
 
 procedure TForm1.RebuildEngineFromScenario;
 var
-  InitialState, Snapshot: TSystemState;
+  InitialState: TSystemState;
   Trajectories: TTrajectorySnapshot;
   NewEngine: TSimulationEngine;
 begin
@@ -957,18 +938,17 @@ begin
     FreeAndNil(FEngine);
     FEngine := NewEngine;
 
-    Snapshot := FEngine.GetSnapshot(Trajectories);
-    try
-      FView.UpdateState(Snapshot, Trajectories,
-        FEngine.TrajectoryHistoryDays);
-      FDisplayedTimeDays := Snapshot.TimeDays;
-      FLastSpeedSampleTimeDays := Snapshot.TimeDays;
-      FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
-      UpdateDiagnostics(Snapshot, True);
-      UpdateOrbitalElements(Snapshot);
-    finally
-      Snapshot.Free;
-    end;
+    FreeAndNil(FEditorState);
+    FEditorState := InitialState;
+    InitialState := nil;
+    Trajectories := FEngine.GetTrajectoriesSnapshot;
+    FView.UpdateState(FEditorState, Trajectories,
+      FEngine.TrajectoryHistoryDays);
+    FDisplayedTimeDays := FEditorState.TimeDays;
+    FLastSpeedSampleTimeDays := FEditorState.TimeDays;
+    FLastSpeedSampleTicks := TStopwatch.GetTimeStamp;
+    UpdateDiagnostics(FEditorState, True);
+    UpdateOrbitalElements(FEditorState);
 
     PopulateObjectTree;
     FStartButton.Enabled := FScenario.CentralStarId <> 0;
@@ -1056,7 +1036,6 @@ var
   InclinationDeg, ArgumentPeriapsisDeg, TrueAnomalyRad: Double;
   StarX, StarY, ClickDistanceAU, DeltaX, DeltaY: Double;
   Snapshot: TSystemState;
-  Trajectories: TTrajectorySnapshot;
   I: Integer;
   Candidate, PreviousScenario: TScenario;
   Body: TScenarioBody;
@@ -1067,21 +1046,18 @@ begin
      (FEngine.Status <> ssIdle) or (FScenario.CentralStarId = 0) then
     Exit;
 
-  Snapshot := FEngine.GetSnapshot(Trajectories);
-  try
-    if Snapshot.BodyCount <> FScenario.BodyCount then
-      Exit;
-    I := -1;
-    for I := 0 to Snapshot.BodyCount - 1 do
-      if Snapshot.BodyInfo[I].Id = FScenario.CentralStarId then
-        Break;
-    if (I < 0) or (I >= Snapshot.BodyCount) then
-      Exit;
-    StarX := Snapshot.PositionXAU[I];
-    StarY := Snapshot.PositionYAU[I];
-  finally
-    Snapshot.Free;
-  end;
+  Snapshot := FEditorState;
+  if not Assigned(Snapshot) or
+     (Snapshot.BodyCount <> FScenario.BodyCount) then
+    Exit;
+  I := -1;
+  for I := 0 to Snapshot.BodyCount - 1 do
+    if Snapshot.BodyInfo[I].Id = FScenario.CentralStarId then
+      Break;
+  if (I < 0) or (I >= Snapshot.BodyCount) then
+    Exit;
+  StarX := Snapshot.PositionXAU[I];
+  StarY := Snapshot.PositionYAU[I];
 
   DeltaX := AWorldX - StarX;
   DeltaY := AWorldY - StarY;
@@ -1222,7 +1198,7 @@ var
   ErrorText: string;
   IsStar: Boolean;
 begin
-  if not ScenarioMatchesEngine then
+  if not ScenarioMatchesEditorState then
     Exit;
 
   if Sender = FPropertiesMenuItem then
@@ -1494,7 +1470,6 @@ var
   CentralStarIndex, I: Integer;
   ParentElements: TOrbitalElements;
   Snapshot: TSystemState;
-  Trajectories: TTrajectorySnapshot;
   Candidate, PreviousScenario: TScenario;
   Body: TScenarioBody;
   Orbit: TScenarioOrbitDefinition;
@@ -1506,34 +1481,31 @@ begin
      (FSatelliteParentIndex >= FScenario.BodyCount) then
     Exit;
 
-  Snapshot := FEngine.GetSnapshot(Trajectories);
-  try
-    if Snapshot.BodyCount <> FScenario.BodyCount then
-      Exit;
-    ParentX := Snapshot.PositionXAU[FSatelliteParentIndex];
-    ParentY := Snapshot.PositionYAU[FSatelliteParentIndex];
+  Snapshot := FEditorState;
+  if not Assigned(Snapshot) or
+     (Snapshot.BodyCount <> FScenario.BodyCount) then
+    Exit;
+  ParentX := Snapshot.PositionXAU[FSatelliteParentIndex];
+  ParentY := Snapshot.PositionYAU[FSatelliteParentIndex];
 
-    CentralStarIndex := -1;
-    for I := 0 to FScenario.BodyCount - 1 do
-      if FScenario.Bodies[I].Kind = bkStar then
-      begin
-        CentralStarIndex := I;
-        Break;
-      end;
-    ParentPeriapsisAU := 0.0;
-    ParentMassSolar := Snapshot.MassSolar[FSatelliteParentIndex];
-    CentralStarMassSolar := 0.0;
-    if CentralStarIndex >= 0 then
+  CentralStarIndex := -1;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if FScenario.Bodies[I].Kind = bkStar then
     begin
-      CentralStarMassSolar := Snapshot.MassSolar[CentralStarIndex];
-      ParentElements := TOrbitalElementsCalculator.Calculate(
-        Snapshot, CentralStarIndex, FSatelliteParentIndex);
-      if (ParentElements.Regime = ortElliptic) and
-         ParentElements.HasSemiMajorAxis then
-        ParentPeriapsisAU := ParentElements.PeriapsisDistanceAU;
+      CentralStarIndex := I;
+      Break;
     end;
-  finally
-    Snapshot.Free;
+  ParentPeriapsisAU := 0.0;
+  ParentMassSolar := Snapshot.MassSolar[FSatelliteParentIndex];
+  CentralStarMassSolar := 0.0;
+  if CentralStarIndex >= 0 then
+  begin
+    CentralStarMassSolar := Snapshot.MassSolar[CentralStarIndex];
+    ParentElements := TOrbitalElementsCalculator.Calculate(
+      Snapshot, CentralStarIndex, FSatelliteParentIndex);
+    if (ParentElements.Regime = ortElliptic) and
+       ParentElements.HasSemiMajorAxis then
+      ParentPeriapsisAU := ParentElements.PeriapsisDistanceAU;
   end;
 
   DeltaX := AWorldX - ParentX;
@@ -1985,8 +1957,10 @@ var
   Trajectories: TTrajectorySnapshot;
   SavedRate: Double;
   LoadedScenario: TScenario;
+  NewEditorState: TSystemState;
 begin
   LoadedScenario := nil;
+  NewEditorState := nil;
   if FEngine.Status in [ssRunning, ssPaused] then
   begin
     SetStatusMessage('Stop the simulation before loading');
@@ -2013,6 +1987,7 @@ begin
     try
       LoadedScenario := TScenario.FromJSON(Checkpoint.ScenarioJSON);
       ValidateScenarioAgainstCheckpoint(LoadedScenario, Checkpoint.State);
+      NewEditorState := TScenarioInitialStateBuilder.Build(LoadedScenario);
       NewEngine := TSimulationEngine.Create(Checkpoint.State);
       try
         NewEngine.RestoreCheckpoint(Checkpoint);
@@ -2035,6 +2010,9 @@ begin
       FreeAndNil(FScenario);
       FScenario := LoadedScenario;
       LoadedScenario := nil;
+      FreeAndNil(FEditorState);
+      FEditorState := NewEditorState;
+      NewEditorState := nil;
       FScenarioFileName := '';
       FScenarioModified := False;
       UpdateScenarioDocumentCaption;
@@ -2076,6 +2054,7 @@ begin
     finally
       Checkpoint.Free;
       LoadedScenario.Free;
+      NewEditorState.Free;
     end;
   except
     on E: Exception do
