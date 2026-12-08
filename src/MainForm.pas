@@ -21,7 +21,7 @@ uses
   PlanetarySystem.Simulation.Scenario,
   PlanetarySystem.Simulation.ScenarioPersistence,
   PlanetarySystem.Simulation.InitialState,
-  PlanetarySystem.Visualization.View2D,
+  PlanetarySystem.Visualization.View2D;
 
 type
   TForm1 = class(TForm)
@@ -112,7 +112,7 @@ implementation
 {$R *.dfm}
 
 uses
-  System.Math,
+  System.Math;
 
 destructor TForm1.Destroy;
 begin
@@ -207,7 +207,6 @@ begin
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
-var
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
@@ -235,7 +234,7 @@ begin
   FRunSimulationMenuItem.Caption := 'Run simulation in new window';
   FRunSimulationMenuItem.OnClick := RunSimulationClick;
   FFileMenu.Add(FRunSimulationMenuItem);
-  Menu := FMainMenu;  Menu := FMainMenu;
+  Menu := FMainMenu;
   FScenarioFileName := '';
   FScenarioModified := False;
 
@@ -358,9 +357,6 @@ begin
   PopulateObjectTree;
   UpdateScenarioDocumentCaption;
 end;
-
-
-procedure TForm1.ObjectTreeChangeend;
 
 
 procedure TForm1.ObjectTreeChange(Sender: TObject; Node: TTreeNode);
@@ -540,7 +536,7 @@ begin
   end;
 end;
 
-procedure TForm1.WorkspaceCreateCentralStarClickprocedure TForm1.WorkspaceCreateCentralStarClick(Sender: TObject);
+procedure TForm1.WorkspaceCreateCentralStarClick(Sender: TObject);
 var
   Values: array[0..2] of string;
   FormatSettings: TFormatSettings;
@@ -1247,7 +1243,7 @@ begin
   RestoreWindowPlacement(Self, 'Main', 1100, 720);
 end;
 
-procedure TForm1.UpdateScenarioDocumentCaptionprocedure TForm1.UpdateScenarioDocumentCaption;
+procedure TForm1.UpdateScenarioDocumentCaption;
 var
   DocumentName, DirtyMark: string;
 begin
@@ -1433,16 +1429,15 @@ begin
   end;
 end;
 
-procedure TForm1.ResetViewButtonClickprocedure TForm1.ResetViewButtonClick(Sender: TObject);
+procedure TForm1.ResetViewButtonClick(Sender: TObject);
 begin
   FView.ResetCamera;
 end;
 
-procedure TForm1.SetStatusMessageprocedure TForm1.SetStatusMessage(const AText: string);
+procedure TForm1.SetStatusMessage(const AText: string);
 begin
   if Assigned(FStatusBar) then
     FStatusBar.SimpleText := AText;
 end;
 
-end.
 end.
