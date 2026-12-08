@@ -489,6 +489,8 @@ begin
           FEngine.Stop;
           FreeAndNil(FEngine);
           FEngine := NewEngine;
+          if Assigned(FEventsForm) then
+            FEventsForm.Engine := FEngine;
           FScenarioJSON := Checkpoint.ScenarioJSON;
           FTimeStepDays := Checkpoint.TimeStepDays;
           FTrajectoryHistoryDays := Checkpoint.TrajectoryHistoryDays;
