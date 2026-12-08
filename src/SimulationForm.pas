@@ -10,9 +10,11 @@ uses
   Vcl.StdCtrls,
   Vcl.ExtCtrls,
   Vcl.ComCtrls,
+  Vcl.Dialogs,
   PlanetarySystem.Core.State,
   PlanetarySystem.Simulation.Engine,
   PlanetarySystem.Simulation.Trajectories,
+  PlanetarySystem.UI.TrajectorySettings,
   PlanetarySystem.Visualization.View2D;
 
 type
@@ -24,9 +26,20 @@ type
     FStartButton: TButton;
     FPauseButton: TButton;
     FStopButton: TButton;
+    FSettingsButton: TButton;
+    FSpeedLabel: TLabel;
+    FSpeedTrackBar: TTrackBar;
     FStatusBar: TStatusBar;
     FRefreshTimer: TTimer;
     FTimeStepDays: Double;
+    FTimeStepDisplayUnit: TTimeStepDisplayUnit;
+    FTrajectoryHistoryDays: Double;
+    FTrajectoryDistanceAU: Double;
+    FAdaptiveTrajectoryRecording: Boolean;
+    FEncounterInfluenceThreshold: Double;
+    FEncounterPredictionHorizonDays: Double;
+    procedure SettingsButtonClick(Sender: TObject);
+    procedure SpeedTrackBarChange(Sender: TObject);
     procedure StartButtonClick(Sender: TObject);
     procedure PauseButtonClick(Sender: TObject);
     procedure StopButtonClick(Sender: TObject);
@@ -35,31 +48,25 @@ type
     procedure FormCloseHandler(Sender: TObject; var Action: TCloseAction);
   public
     constructor CreateSimulation(AOwner: TComponent;
-      const AInitialState: TSystemState; const ATimeStepDays,
-      ATargetDaysPerSecond, ATrajectoryHistoryDays, ATrajectoryDistanceAU: Double;
-      const AAdaptiveTrajectoryRecording: Boolean;
-      const AEncounterInfluenceThreshold,
-      AEncounterPredictionHorizonDays: Double);
+      const AInitialState: TSystemState);
     destructor Destroy; override;
   end;
 
 implementation
 
 uses
+  System.Math,
   PlanetarySystem.UI.WindowPlacement;
 
 var
   SimulationWindowSequence: Integer = 0;
 
 constructor TSimulationForm.CreateSimulation(AOwner: TComponent;
-  const AInitialState: TSystemState; const ATimeStepDays,
-  ATargetDaysPerSecond, ATrajectoryHistoryDays, ATrajectoryDistanceAU: Double;
-  const AAdaptiveTrajectoryRecording: Boolean;
-  const AEncounterInfluenceThreshold,
-  AEncounterPredictionHorizonDays: Double);
+  const AInitialState: TSystemState);
 var
   Snapshot: TSystemState;
   Trajectories: TTrajectorySnapshot;
+  TargetDaysPerSecond: Double;
 begin
   inherited CreateNew(AOwner);
   Inc(SimulationWindowSequence);
@@ -67,7 +74,12 @@ begin
   Position := poDesigned;
   Width := 1000;
   Height := 700;
-  FTimeStepDays := ATimeStepDays;
+  LoadTimeStepSettings(FTimeStepDays, FTimeStepDisplayUnit);
+  LoadTrajectorySettings(FTrajectoryHistoryDays, FTrajectoryDistanceAU,
+    FAdaptiveTrajectoryRecording);
+  LoadEncounterSettings(FEncounterInfluenceThreshold,
+    FEncounterPredictionHorizonDays);
+  TargetDaysPerSecond := 60.0;
   OnClose := FormCloseHandler;
 
   FToolbar := TPanel.Create(Self);
@@ -95,6 +107,29 @@ begin
   FStopButton.Caption := 'Stop';
   FStopButton.OnClick := StopButtonClick;
 
+  FSettingsButton := TButton.Create(Self);
+  FSettingsButton.Parent := FToolbar;
+  FSettingsButton.SetBounds(238, 6, 78, 30);
+  FSettingsButton.Caption := 'Settings';
+  FSettingsButton.OnClick := SettingsButtonClick;
+
+  FSpeedLabel := TLabel.Create(Self);
+  FSpeedLabel.Parent := FToolbar;
+  FSpeedLabel.SetBounds(326, 8, 118, 26);
+  FSpeedLabel.Layout := tlCenter;
+  FSpeedLabel.Caption := 'Speed: ' + FormatFloat('0', TargetDaysPerSecond) + ' d/s';
+
+  FSpeedTrackBar := TTrackBar.Create(Self);
+  FSpeedTrackBar.Parent := FToolbar;
+  FSpeedTrackBar.SetBounds(446, 4, 220, 34);
+  FSpeedTrackBar.Min := 0;
+  FSpeedTrackBar.Max := 500;
+  FSpeedTrackBar.Frequency := 50;
+  FSpeedTrackBar.Position := EnsureRange(Round(TargetDaysPerSecond), 0, 500);
+  FSpeedTrackBar.ShowHint := True;
+  FSpeedTrackBar.Hint := 'Simulated days per real second';
+  FSpeedTrackBar.OnChange := SpeedTrackBarChange;
+
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := Self;
   FStatusBar.Align := alBottom;
@@ -111,12 +146,12 @@ begin
 
   FEngine := TSimulationEngine.Create(AInitialState);
   try
-    FEngine.TargetSimulationDaysPerSecond := ATargetDaysPerSecond;
-    FEngine.TrajectoryHistoryDays := ATrajectoryHistoryDays;
-    FEngine.TrajectoryDistanceAU := ATrajectoryDistanceAU;
-    FEngine.AdaptiveTrajectoryRecording := AAdaptiveTrajectoryRecording;
-    FEngine.EncounterInfluenceThreshold := AEncounterInfluenceThreshold;
-    FEngine.EncounterPredictionHorizonDays := AEncounterPredictionHorizonDays;
+    FEngine.TargetSimulationDaysPerSecond := TargetDaysPerSecond;
+    FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
+    FEngine.TrajectoryDistanceAU := FTrajectoryDistanceAU;
+    FEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
+    FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+    FEngine.EncounterPredictionHorizonDays := FEncounterPredictionHorizonDays;
 
     Snapshot := FEngine.GetSnapshot(Trajectories);
     try
@@ -256,6 +291,37 @@ begin
   end;
   if FEngine.Status in [ssRunning, ssPaused] then
     FStatusBar.SimpleText := StatusText;
+end;
+
+procedure TSimulationForm.SettingsButtonClick(Sender: TObject);
+begin
+  if not ExecuteTrajectorySettings(FTrajectoryHistoryDays,
+    FTrajectoryDistanceAU, FTimeStepDays, FEncounterInfluenceThreshold,
+    FEncounterPredictionHorizonDays, FAdaptiveTrajectoryRecording,
+    FTimeStepDisplayUnit) then
+    Exit;
+
+  FEngine.TimeStepDays := FTimeStepDays;
+  FEngine.TrajectoryHistoryDays := FTrajectoryHistoryDays;
+  FEngine.TrajectoryDistanceAU := FTrajectoryDistanceAU;
+  FEngine.AdaptiveTrajectoryRecording := FAdaptiveTrajectoryRecording;
+  FEngine.EncounterInfluenceThreshold := FEncounterInfluenceThreshold;
+  FEngine.EncounterPredictionHorizonDays := FEncounterPredictionHorizonDays;
+
+  SaveTrajectorySettings(FTrajectoryHistoryDays, FTrajectoryDistanceAU,
+    FAdaptiveTrajectoryRecording);
+  SaveTimeStepSettings(FTimeStepDays, FTimeStepDisplayUnit);
+  SaveEncounterSettings(FEncounterInfluenceThreshold,
+    FEncounterPredictionHorizonDays);
+end;
+
+procedure TSimulationForm.SpeedTrackBarChange(Sender: TObject);
+begin
+  if not Assigned(FEngine) then
+    Exit;
+  FEngine.TargetSimulationDaysPerSecond := FSpeedTrackBar.Position;
+  FSpeedLabel.Caption := 'Speed: ' +
+    FormatFloat('0', FSpeedTrackBar.Position) + ' d/s';
 end;
 
 procedure TSimulationForm.FormCloseHandler(Sender: TObject;

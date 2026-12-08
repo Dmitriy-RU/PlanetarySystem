@@ -78,6 +78,7 @@ type
     function GetTrajectoryDistanceAU: Double;
     function GetAdaptiveTrajectoryRecording: Boolean;
     procedure SetTargetSimulationDaysPerSecond(const AValue: Double);
+    procedure SetTimeStepDays(const AValue: Double);
     procedure WaitForPacing(const AStepStartedAt: Int64; const AStepDays: Double;
       var ANextDeadlineTicks: Int64; var APreviousRate: Double);
   public
@@ -87,6 +88,7 @@ type
     // Starts continuous integration using the fixed physical time step.
     // The simulation runs until Stop or a future terminal model event.
     procedure Start(const ATimeStepDays: Double);
+    property TimeStepDays: Double write SetTimeStepDays;
     procedure Pause;
     procedure Resume;
     procedure Stop;
@@ -222,6 +224,19 @@ begin
   if FTimePeriodRequested then
     timeEndPeriod(1);
   inherited;
+end;
+
+procedure TSimulationEngine.SetTimeStepDays(const AValue: Double);
+begin
+  if not IsFiniteValue(AValue) or (AValue <= 0.0) then
+    raise EArgumentOutOfRangeException.Create(
+      'TimeStepDays must be finite and positive.');
+  FLock.Acquire;
+  try
+    FTimeStepDays := AValue;
+  finally
+    FLock.Release;
+  end;
 end;
 
 procedure TSimulationEngine.Start(const ATimeStepDays: Double);
