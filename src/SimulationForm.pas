@@ -206,8 +206,6 @@ begin
   Snapshot := FEngine.GetSnapshot(Trajectories);
   try
     FView.UpdateState(Snapshot, Trajectories, FEngine.TrajectoryHistoryDays);
-    FStatusBar.SimpleText := Format('Time: %.2f days | Steps: %s',
-      [Snapshot.TimeDays, FormatFloat('0', FEngine.CompletedSteps)]);
   finally
     Snapshot.Free;
   end;
@@ -225,7 +223,18 @@ begin
     if LStatus = ssFailed then
       FStatusBar.SimpleText := 'Failed: ' + FEngine.ErrorMessage;
   end;
-  UpdateStatus;
+  case LStatus of
+    ssIdle: StatusText := 'Ready';
+    ssRunning: StatusText := 'Running';
+    ssPaused: StatusText := 'Paused';
+    ssCompleted: StatusText := 'Completed';
+    ssStopped: StatusText := 'Stopped';
+    ssFailed: StatusText := 'Failed';
+  else
+    StatusText := 'Unknown';
+  end;
+  FStatusBar.SimpleText := Format('%s | Time: %.2f days | Steps: %s',
+    [StatusText, Snapshot.TimeDays, FormatFloat('0', FEngine.CompletedSteps)]);
 end;
 
 procedure TSimulationForm.UpdateStatus;
