@@ -36,9 +36,11 @@ type
       Selected: Boolean);
     procedure UpdateEventDetails;
     procedure FormCloseHandler(Sender: TObject; var Action: TCloseAction);
+    procedure SetEngine(AEngine: TSimulationEngine);
   public
     constructor CreateForSimulation(AOwner: TComponent;
       AEngine: TSimulationEngine; const AInstanceIndex: Integer);
+    property Engine: TSimulationEngine write SetEngine;
     destructor Destroy; override;
     procedure RefreshEvents;
   end;
@@ -184,6 +186,14 @@ destructor TSimulationEventsForm.Destroy;
 begin
   SaveWindowPlacement(Self, 'SimulationEvents');
   inherited;
+end;
+
+procedure TSimulationEventsForm.SetEngine(AEngine: TSimulationEngine);
+begin
+  FEngine := AEngine;
+  FDirty := True;
+  FLastEventSequence := 0;
+  RefreshEvents;
 end;
 
 procedure TSimulationEventsForm.FormCloseHandler(Sender: TObject;
