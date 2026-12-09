@@ -501,6 +501,7 @@ begin
     FSatelliteParentIndex := -1;
     FView.SetPlacementMode(False);
     FCreatePlanetButton.Caption := 'Create planet';
+    FCreateSatelliteButton.Caption := 'Create satellite';
     SetStatusMessage('Object placement cancelled');
     Exit;
   end;
@@ -1330,6 +1331,7 @@ begin
       Candidate := nil;
       PreviousScenario.Free;
       FSatelliteParentIndex := -1;
+      UpdateCreateSatelliteButton;
       MarkScenarioModified;
       SetStatusMessage('Natural satellite created');
     except
@@ -1380,6 +1382,7 @@ begin
   finally
     FUpdatingObjectSelection := False;
   end;
+  UpdateCreateSatelliteButton;
 end;
 
 procedure TForm1.FormShow(Sender: TObject);
@@ -1499,6 +1502,7 @@ begin
   FSatelliteParentIndex := -1;
   FView.SetPlacementMode(False);
   FCreatePlanetButton.Caption := 'Create planet';
+  FCreateSatelliteButton.Caption := 'Create satellite';
   FCreatePlanetButton.Enabled := FScenario.CentralStarId <> 0;
   UpdateCreateSatelliteButton;
   UpdateScenarioDocumentCaption;
