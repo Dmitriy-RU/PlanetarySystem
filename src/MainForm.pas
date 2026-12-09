@@ -125,6 +125,10 @@ uses
   System.Math,
   Winapi.Windows;
 
+const
+  SolarMassPerEarthMass = 3.0034896149156E-6;
+  AUInMillionKilometers = 149.5978707;
+
 destructor TForm1.Destroy;
 begin
   SaveWindowPlacement(Self, 'Main');
@@ -600,7 +604,7 @@ begin
   Values[1] := '1.0';
   Values[2] := '0.00465047';
   if not InputQuery('Create central star',
-    ['Name', 'Mass (solar masses)', 'Physical radius (AU)'], Values) then
+    ['Name', 'Mass (Earth masses)', 'Physical radius (AU)'], Values) then
     Exit;
 
   FormatSettings := TFormatSettings.Invariant;
@@ -793,7 +797,7 @@ begin
   end;
   FS := TFormatSettings.Invariant;
   Values[0] := 'Earth';
-  Values[1] := '0.000003003';
+  Values[1] := '1.0';
   Values[2] := '0.0000426';
   Values[3] := DoubleToStringRoundTrip(ClickDistanceAU, FS);
   Values[4] := '0.0167';
@@ -825,6 +829,8 @@ begin
     Exit;
   end;
 
+  MassSolar := MassSolar * SolarMassPerEarthMass;
+
   TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
     DegToRad(ArgumentPeriapsisDeg);
   SemiMajorAxisAU := InitialDistanceAU *
@@ -845,7 +851,7 @@ begin
     Orbit := Body.Orbit;
     Orbit.Mode := somKeplerianElements;
     Orbit.SizeMode := osmSemiMajorAxis;
-    Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
+    Orbit.SemiMajorAxisAU := SemiMajorAxisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
     Orbit.Eccentricity := Eccentricity;
     Orbit.InclinationRad := DegToRad(InclinationDeg);
     Orbit.ArgumentPeriapsisRad := DegToRad(ArgumentPeriapsisDeg);
@@ -994,7 +1000,7 @@ begin
     BasicValues[2] := DoubleToStringRoundTrip(
       FScenario.Bodies[BodyIndex].PhysicalRadiusAU, FS);
     BasicPrompts[0] := 'Name';
-    BasicPrompts[1] := 'Mass (solar masses)';
+    BasicPrompts[1] := 'Mass (Earth masses)';
     BasicPrompts[2] := 'Physical radius (AU)';
     if not InputQuery('Central star properties', BasicPrompts,
       BasicValues) then
@@ -1017,7 +1023,7 @@ begin
     Body := FScenario.Bodies[BodyIndex];
     Orbit := Body.Orbit;
     Values[0] := Body.Name;
-    Values[1] := DoubleToStringRoundTrip(Body.MassSolar, FS);
+    Values[1] := DoubleToStringRoundTrip(Body.MassSolar / SolarMassPerEarthMass, FS);
     Values[2] := DoubleToStringRoundTrip(Body.PhysicalRadiusAU, FS);
     if Orbit.Mode = somKeplerianElements then
       ModeValue := 0
@@ -1025,15 +1031,15 @@ begin
       ModeValue := 1;
     Values[3] := IntToStr(ModeValue);
     Values[4] := IntToStr(Ord(Orbit.SizeMode));
-    Values[5] := DoubleToStringRoundTrip(Orbit.SemiMajorAxisAU, FS);
+    Values[5] := DoubleToStringRoundTrip(Orbit.SemiMajorAxisAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
     Values[6] := DoubleToStringRoundTrip(Orbit.PeriodDays, FS);
-    Values[7] := DoubleToStringRoundTrip(Orbit.PeriapsisAU, FS);
-    Values[8] := DoubleToStringRoundTrip(Orbit.ApoapsisAU, FS);
+    Values[7] := DoubleToStringRoundTrip(Orbit.PeriapsisAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
+    Values[8] := DoubleToStringRoundTrip(Orbit.ApoapsisAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
     Values[9] := DoubleToStringRoundTrip(Orbit.Eccentricity, FS);
     Values[10] := DoubleToStringRoundTrip(RadToDeg(Orbit.InclinationRad), FS);
     Values[11] := DoubleToStringRoundTrip(RadToDeg(Orbit.ArgumentPeriapsisRad), FS);
     Values[12] := DoubleToStringRoundTrip(RadToDeg(Orbit.TrueAnomalyRad), FS);
-    Values[13] := DoubleToStringRoundTrip(Orbit.InitialRadiusAU, FS);
+    Values[13] := DoubleToStringRoundTrip(Orbit.InitialRadiusAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
     Values[14] := DoubleToStringRoundTrip(Orbit.InitialSpeedAUPerDay, FS);
     Values[15] := DoubleToStringRoundTrip(Orbit.DirectionAngleDeg, FS);
     if Orbit.Prograde then
@@ -1046,15 +1052,27 @@ begin
     Prompts[2] := 'Physical radius (AU)';
     Prompts[3] := 'Orbit mode (0=Keplerian, 1=initial velocity)';
     Prompts[4] := 'Size mode (0=a, 1=period, 2=periapsis, 3=apoapsis, 4=both)';
-    Prompts[5] := 'Semi-major axis (AU; negative for hyperbolic)';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[5] := 'Semi-major axis (million km; negative for hyperbolic)'
+    else
+      Prompts[5] := 'Semi-major axis (AU; negative for hyperbolic)';
     Prompts[6] := 'Orbital period (days; elliptic only)';
-    Prompts[7] := 'Periapsis distance (AU)';
-    Prompts[8] := 'Apoapsis distance (AU; elliptic only)';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[7] := 'Periapsis distance (million km)'
+    else
+      Prompts[7] := 'Periapsis distance (AU)';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[8] := 'Apoapsis distance (million km; elliptic only)'
+    else
+      Prompts[8] := 'Apoapsis distance (AU; elliptic only)';
     Prompts[9] := 'Eccentricity (e >= 0; e <> 1 for semi-major axis)';
     Prompts[10] := 'Inclination (degrees, 0..180)';
     Prompts[11] := 'Argument of periapsis (degrees)';
     Prompts[12] := 'True anomaly (degrees)';
-    Prompts[13] := 'Initial radius from parent (AU)';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[13] := 'Initial radius from parent (million km)'
+    else
+      Prompts[13] := 'Initial radius from parent (AU)';
     Prompts[14] := 'Initial speed (AU/day)';
     Prompts[15] := 'Direction angle (degrees: 0 outward, 90 tangential, 180 inward)';
     Prompts[16] := 'Prograde (1) / retrograde (0)';
@@ -1137,7 +1155,7 @@ begin
             Exit;
           end
           else
-            Orbit.PeriapsisAU := PeriapsisAU;
+            Orbit.PeriapsisAU := PeriapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
         osmApoapsis:
           if not TryStrToFloat(Trim(Values[8]), ApoapsisAU, FS) or
              IsNan(ApoapsisAU) or IsInfinite(ApoapsisAU) then
@@ -1146,7 +1164,7 @@ begin
             Exit;
           end
           else
-            Orbit.ApoapsisAU := ApoapsisAU;
+            Orbit.ApoapsisAU := ApoapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
         osmPeriapsisAndApoapsis:
           begin
             if not TryStrToFloat(Trim(Values[7]), PeriapsisAU, FS) or
@@ -1181,7 +1199,7 @@ begin
           mtError, [mbOK], 0);
         Exit;
       end;
-      Orbit.InitialRadiusAU := InitialRadiusAU;
+      Orbit.InitialRadiusAU := InitialRadiusAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
       Orbit.InitialSpeedAUPerDay := InitialSpeedAUPerDay;
       Orbit.DirectionAngleDeg := DirectionAngleDeg;
       Orbit.Prograde := ProgradeValue = 1;
@@ -1196,7 +1214,7 @@ begin
     if IsStar then
     begin
       Body.Name := Trim(BasicValues[0]);
-      Body.MassSolar := MassSolar;
+      Body.MassSolar := MassSolar * SolarMassPerEarthMass;
       Body.PhysicalRadiusAU := PhysicalRadiusAU;
     end
     else
@@ -1292,14 +1310,14 @@ begin
 
   FS := TFormatSettings.Invariant;
   Values[0] := 'Moon';
-  Values[1] := '0.00000003694';
+  Values[1] := '0.0123';
   Values[2] := '0.000011614';
-  Values[3] := DoubleToStringRoundTrip(ClickDistanceAU, FS);
+  Values[3] := DoubleToStringRoundTrip(ClickDistanceAU * AUInMillionKilometers, FS);
   Values[4] := '0.0549';
   Values[5] := '5.145';
   Values[6] := '0.0';
   if not ShowBodyCreationDialog('Create natural satellite',
-    'Initial distance from planet (AU)', Values) then
+    'Initial distance from planet (million km)', Values) then
     Exit;
 
   if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
@@ -1323,6 +1341,9 @@ begin
       mtError, [mbOK], 0);
     Exit;
   end;
+
+  InitialDistanceAU := InitialDistanceAU / AUInMillionKilometers;
+  MassSolar := MassSolar * SolarMassPerEarthMass;
 
   TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
     DegToRad(ArgumentPeriapsisDeg);
