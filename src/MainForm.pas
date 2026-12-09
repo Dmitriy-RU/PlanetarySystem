@@ -151,6 +151,7 @@ var
   SizeMode: Integer;
   I: Integer;
   RowTop: Integer;
+  SectionAdded: Boolean;
 
   procedure AddSection(const AIndex: Integer; const ACaption: string);
   begin
@@ -191,16 +192,22 @@ begin
   // Rebuild the card by logical sections; hidden fields leave no empty rows.
   RowTop := 10;
   AddSection(0, 'General properties');
+  SectionAdded := False;
   for I := 0 to 16 do
     if FLabels[I].Visible then
     begin
       if I = 3 then
         AddSection(1, 'Orbit definition')
-      else if (I = 5) or (I = 13) then
+      else if not SectionAdded and
+        (((IsKeplerian) and (I >= 5) and (I <= 12)) or
+         ((not IsKeplerian) and (I = 13))) then
+      begin
         if IsKeplerian then
           AddSection(2, 'Keplerian orbital elements')
         else
           AddSection(2, 'Initial position and velocity');
+        SectionAdded := True;
+      end;
 
       FLabels[I].SetBounds(FLabels[I].Left, RowTop + 2,
         FLabels[I].Width, FLabels[I].Height);
