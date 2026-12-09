@@ -604,7 +604,7 @@ begin
   Values[1] := '1.0';
   Values[2] := '0.00465047';
   if not InputQuery('Create central star',
-    ['Name', 'Mass (Earth masses)', 'Physical radius (AU)'], Values) then
+    ['Name', 'Mass (solar masses)', 'Physical radius (AU)'], Values) then
     Exit;
 
   FormatSettings := TFormatSettings.Invariant;
@@ -649,7 +649,7 @@ function TForm1.ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
   var AValues: array of string): Boolean;
 const
   Prompts: array[0..6] of string = (
-    'Name', 'Mass (solar masses)', 'Physical radius (AU)',
+    'Name', 'Mass (Earth masses)', 'Physical radius (AU)',
     '', 'Eccentricity (0 to less than 1)', 'Inclination (degrees)',
     'Argument of periapsis (degrees)');
 var
@@ -1048,11 +1048,14 @@ begin
       Values[16] := '0';
 
     Prompts[0] := 'Name';
-    Prompts[1] := 'Mass (solar masses)';
+    Prompts[1] := 'Mass (Earth masses)';
     Prompts[2] := 'Physical radius (AU)';
     Prompts[3] := 'Orbit mode (0=Keplerian, 1=initial velocity)';
     Prompts[4] := 'Size mode (0=a, 1=period, 2=periapsis, 3=apoapsis, 4=both)';
     if Body.Kind = bkNaturalSatellite then
+      Prompts[5] := 'Semi-major axis (million km; negative for hyperbolic)'
+    else
+      if Body.Kind = bkNaturalSatellite then
       Prompts[5] := 'Semi-major axis (million km; negative for hyperbolic)'
     else
       Prompts[5] := 'Semi-major axis (AU; negative for hyperbolic)';
@@ -1060,8 +1063,14 @@ begin
     if Body.Kind = bkNaturalSatellite then
       Prompts[7] := 'Periapsis distance (million km)'
     else
+      if Body.Kind = bkNaturalSatellite then
+      Prompts[7] := 'Periapsis distance (million km)'
+    else
       Prompts[7] := 'Periapsis distance (AU)';
     if Body.Kind = bkNaturalSatellite then
+      Prompts[8] := 'Apoapsis distance (million km; elliptic only)'
+    else
+      if Body.Kind = bkNaturalSatellite then
       Prompts[8] := 'Apoapsis distance (million km; elliptic only)'
     else
       Prompts[8] := 'Apoapsis distance (AU; elliptic only)';
@@ -1070,6 +1079,9 @@ begin
     Prompts[11] := 'Argument of periapsis (degrees)';
     Prompts[12] := 'True anomaly (degrees)';
     if Body.Kind = bkNaturalSatellite then
+      Prompts[13] := 'Initial radius from parent (million km)'
+    else
+      if Body.Kind = bkNaturalSatellite then
       Prompts[13] := 'Initial radius from parent (million km)'
     else
       Prompts[13] := 'Initial radius from parent (AU)';
@@ -1109,6 +1121,7 @@ begin
       Exit;
     end;
 
+    MassSolar := MassSolar * SolarMassPerEarthMass;
     Orbit := Body.Orbit;
     Orbit.Mode := TScenarioOrbitMode(ModeValue);
     Orbit.InclinationRad := DegToRad(InclinationDeg);
@@ -1214,7 +1227,7 @@ begin
     if IsStar then
     begin
       Body.Name := Trim(BasicValues[0]);
-      Body.MassSolar := MassSolar * SolarMassPerEarthMass;
+      Body.MassSolar := MassSolar;
       Body.PhysicalRadiusAU := PhysicalRadiusAU;
     end
     else
