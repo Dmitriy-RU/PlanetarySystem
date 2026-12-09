@@ -129,6 +129,147 @@ const
   SolarMassPerEarthMass = 3.0034896149156E-6;
   AUInMillionKilometers = 149.5978707;
 
+type
+  TBodyPropertiesDialog = class(TForm)
+  private
+    FLabels: array[0..16] of TLabel;
+    FEdits: array[0..16] of TEdit;
+    FOrbitMode: TComboBox;
+    FSizeMode: TComboBox;
+    procedure UpdateVisibility(Sender: TObject);
+  public
+    class function Execute(AOwner: TComponent; var AValues: array of string;
+      const APrompts: array of string): Boolean; static;
+  end;
+
+procedure TBodyPropertiesDialog.UpdateVisibility(Sender: TObject);
+var
+  IsKeplerian: Boolean;
+  SizeMode: Integer;
+  I: Integer;
+begin
+  IsKeplerian := FOrbitMode.ItemIndex = 0;
+  SizeMode := FSizeMode.ItemIndex;
+
+  FLabels[4].Visible := IsKeplerian;
+  FSizeMode.Visible := IsKeplerian;
+
+  for I := 5 to 8 do
+  begin
+    FLabels[I].Visible := IsKeplerian and
+      (((I = 5) and (SizeMode = 0)) or
+       ((I = 6) and (SizeMode = 1)) or
+       ((I = 7) and ((SizeMode = 2) or (SizeMode = 4))) or
+       ((I = 8) and ((SizeMode = 3) or (SizeMode = 4))));
+    FEdits[I].Visible := FLabels[I].Visible;
+  end;
+
+  FLabels[9].Visible := IsKeplerian;
+  FEdits[9].Visible := IsKeplerian;
+  for I := 13 to 16 do
+  begin
+    FLabels[I].Visible := not IsKeplerian;
+    FEdits[I].Visible := not IsKeplerian;
+  end;
+end;
+
+class function TBodyPropertiesDialog.Execute(AOwner: TComponent;
+  var AValues: array of string; const APrompts: array of string): Boolean;
+var
+  Dialog: TBodyPropertiesDialog;
+  OkButton, CancelButton: TButton;
+  I: Integer;
+begin
+  Result := False;
+  if (Length(AValues) < 17) or (Length(APrompts) < 17) then
+    Exit;
+
+  Dialog := TBodyPropertiesDialog.Create(AOwner);
+  try
+    Dialog.BorderStyle := bsSizeable;
+    Dialog.Position := poOwnerFormCenter;
+    Dialog.Caption := 'Object properties and orbit';
+    Dialog.ClientWidth := 660;
+    Dialog.ClientHeight := 650;
+    Dialog.Constraints.MinWidth := 620;
+    Dialog.Constraints.MinHeight := 600;
+    Dialog.Font.Name := 'Segoe UI';
+    Dialog.Font.Size := 9;
+
+    for I := 0 to 16 do
+    begin
+      Dialog.FLabels[I] := TLabel.Create(Dialog);
+      Dialog.FLabels[I].Parent := Dialog;
+      Dialog.FLabels[I].SetBounds(12, 12 + I * 32, 310, 22);
+      Dialog.FLabels[I].Caption := APrompts[I];
+
+      if I = 3 then
+      begin
+        Dialog.FOrbitMode := TComboBox.Create(Dialog);
+        Dialog.FOrbitMode.Parent := Dialog;
+        Dialog.FOrbitMode.SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FOrbitMode.Style := csDropDownList;
+        Dialog.FOrbitMode.Items.Add('Keplerian elements');
+        Dialog.FOrbitMode.Items.Add('Initial position and velocity');
+        Dialog.FOrbitMode.ItemIndex := StrToIntDef(AValues[I], 0);
+        Dialog.FOrbitMode.OnChange := Dialog.UpdateVisibility;
+      end
+      else if I = 4 then
+      begin
+        Dialog.FSizeMode := TComboBox.Create(Dialog);
+        Dialog.FSizeMode.Parent := Dialog;
+        Dialog.FSizeMode.SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FSizeMode.Style := csDropDownList;
+        Dialog.FSizeMode.Items.Add('Semi-major axis');
+        Dialog.FSizeMode.Items.Add('Orbital period');
+        Dialog.FSizeMode.Items.Add('Periapsis distance');
+        Dialog.FSizeMode.Items.Add('Apoapsis distance');
+        Dialog.FSizeMode.Items.Add('Periapsis and apoapsis');
+        Dialog.FSizeMode.ItemIndex := StrToIntDef(AValues[I], 0);
+        Dialog.FSizeMode.OnChange := Dialog.UpdateVisibility;
+      end
+      else
+      begin
+        Dialog.FEdits[I] := TEdit.Create(Dialog);
+        Dialog.FEdits[I].Parent := Dialog;
+        Dialog.FEdits[I].SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FEdits[I].Text := AValues[I];
+      end;
+    end;
+
+    OkButton := TButton.Create(Dialog);
+    OkButton.Parent := Dialog;
+    OkButton.SetBounds(454, 600, 90, 30);
+    OkButton.Caption := 'OK';
+    OkButton.ModalResult := mrOk;
+    OkButton.Default := True;
+
+    CancelButton := TButton.Create(Dialog);
+    CancelButton.Parent := Dialog;
+    CancelButton.SetBounds(554, 600, 90, 30);
+    CancelButton.Caption := 'Cancel';
+    CancelButton.ModalResult := mrCancel;
+    CancelButton.Cancel := True;
+
+    Dialog.UpdateVisibility(nil);
+    Dialog.ActiveControl := Dialog.FEdits[0];
+    if Dialog.ShowModal = mrOk then
+    begin
+      for I := 0 to 16 do
+        if I = 3 then
+          AValues[I] := IntToStr(Dialog.FOrbitMode.ItemIndex)
+        else if I = 4 then
+          AValues[I] := IntToStr(Dialog.FSizeMode.ItemIndex)
+        else
+          AValues[I] := Dialog.FEdits[I].Text;
+      Result := True;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+
 destructor TForm1.Destroy;
 begin
   SaveWindowPlacement(Self, 'Main');
@@ -1076,7 +1217,7 @@ begin
     Prompts[14] := 'Initial speed (AU/day)';
     Prompts[15] := 'Direction angle (degrees: 0 outward, 90 tangential, 180 inward)';
     Prompts[16] := 'Prograde (1) / retrograde (0)';
-    if not InputQuery('Object properties and orbit', Prompts, Values) then
+    if not TBodyPropertiesDialog.Execute(Self, Values, Prompts) then
       Exit;
 
     if (Trim(Values[0]) = '') or
