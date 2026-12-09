@@ -263,7 +263,7 @@ var
   RX, RY, RZ, VX, VY, VZ: Double;
   HX, HY, HZ, H, EX, EY, EZ, E: Double;
   PX, PY, PZ, QX, QY, QZ: Double;
-  Mu, P, Radius, Nu, NuLimit, Denominator, Angle: Double;
+  Mu, P, R, Radius, Nu, NuLimit, Denominator, Angle: Double;
   CentralX, CentralY, CentralZ: Double;
   I, Count: Integer;
 begin
@@ -291,6 +291,10 @@ begin
   if (Mu <= 0.0) or IsNan(Mu) or IsInfinite(Mu) then
     Exit;
 
+  R := Sqrt(RX * RX + RY * RY + RZ * RZ);
+  if (R <= 0.0) or IsNan(R) or IsInfinite(R) then
+    Exit;
+
   HX := RY * VZ - RZ * VY;
   HY := RZ * VX - RX * VZ;
   HZ := RX * VY - RY * VX;
@@ -298,9 +302,9 @@ begin
   if (H <= 0.0) or IsNan(H) or IsInfinite(H) then
     Exit;
 
-  EX := (VY * HZ - VZ * HY) / Mu - RX / Sqrt(RX * RX + RY * RY + RZ * RZ);
-  EY := (VZ * HX - VX * HZ) / Mu - RY / Sqrt(RX * RX + RY * RY + RZ * RZ);
-  EZ := (VX * HY - VY * HX) / Mu - RZ / Sqrt(RX * RX + RY * RY + RZ * RZ);
+  EX := (VY * HZ - VZ * HY) / Mu - RX / R;
+  EY := (VZ * HX - VX * HZ) / Mu - RY / R;
+  EZ := (VX * HY - VY * HX) / Mu - RZ / R;
   E := Sqrt(EX * EX + EY * EY + EZ * EZ);
   if IsNan(E) or IsInfinite(E) then
     Exit;
@@ -313,9 +317,9 @@ begin
   end
   else
   begin
-    PX := RX / Sqrt(RX * RX + RY * RY + RZ * RZ);
-    PY := RY / Sqrt(RX * RX + RY * RY + RZ * RZ);
-    PZ := RZ / Sqrt(RX * RX + RY * RY + RZ * RZ);
+    PX := RX / R;
+    PY := RY / R;
+    PZ := RZ / R;
   end;
 
   QX := (HY * PZ - HZ * PY) / H;
