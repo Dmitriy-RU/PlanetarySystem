@@ -31,7 +31,9 @@ var
   Belt: TScenarioGroup;
   Orbit: TScenarioOrbitDefinition;
   JSONBefore: string;
+  ExpectedEccentricity: Double;
 begin
+  ExpectedEccentricity := 0.10000000000000002;
   Scenario := TScenario.Create;
   try
     Scenario.Notes := 'Scenario serialization regression test';
@@ -108,11 +110,13 @@ begin
         raise Exception.Create('Central star ID changed after JSON round-trip.');
 
       if Restored.FindBody(Planet.Id).Orbit.Eccentricity <>
-        0.10000000000000002 then
+        ExpectedEccentricity then
         raise Exception.CreateFmt(
           'Scenario JSON round-trip lost Double precision. ' +
-          'Expected 0.10000000000000002, got %s. JSON: %s',
-          [DoubleToStringRoundTrip(
+          'Expected %s, got %s. JSON: %s',
+          [DoubleToStringRoundTrip(ExpectedEccentricity,
+             TFormatSettings.Invariant),
+           DoubleToStringRoundTrip(
              Restored.FindBody(Planet.Id).Orbit.Eccentricity,
              TFormatSettings.Invariant),
            JSONBefore]);
@@ -149,37 +153,41 @@ var
   Scenario: TScenario;
   Checkpoint, Restored: TSimulationCheckpoint;
   FileName: string;
+  ExpectedValue, ExpectedMass, ExpectedRadius: Double;
 begin
+  ExpectedValue := 0.10000000000000002;
+  ExpectedMass := 1.0000000000000002;
+  ExpectedRadius := 0.010000000000000002;
   Scenario := TScenario.Create;
   try
     Scenario.AddCentralStar('Precision test star', 1.0, 0.01);
     Checkpoint := TSimulationCheckpoint.Create;
     try
       Checkpoint.ScenarioJSON := Scenario.ToJSON;
-      Checkpoint.TimeStepDays := 0.10000000000000002;
-      Checkpoint.State.TimeDays := 0.10000000000000002;
+      Checkpoint.TimeStepDays := ExpectedValue;
+      Checkpoint.State.TimeDays := ExpectedValue;
       Checkpoint.State.SetBodyCount(1);
       Checkpoint.State.BodyInfo[0].Id := 1;
       Checkpoint.State.BodyInfo[0].Name := 'Precision test star';
       Checkpoint.State.BodyInfo[0].Kind := bkStar;
-      Checkpoint.State.MassSolar[0] := 1.0000000000000002;
-      Checkpoint.State.RadiusAU[0] := 0.010000000000000002;
-      Checkpoint.State.PositionXAU[0] := 0.10000000000000002;
+      Checkpoint.State.MassSolar[0] := ExpectedMass;
+      Checkpoint.State.RadiusAU[0] := ExpectedRadius;
+      Checkpoint.State.PositionXAU[0] := ExpectedValue;
 
       FileName := TPath.GetTempFileName;
       try
         SaveCheckpointToFile(Checkpoint, FileName);
         Restored := LoadCheckpointFromFile(FileName);
         try
-          if Restored.TimeStepDays <> 0.10000000000000002 then
+          if Restored.TimeStepDays <> ExpectedValue then
             raise Exception.Create('Checkpoint time step lost Double precision.');
-          if Restored.State.TimeDays <> 0.10000000000000002 then
+          if Restored.State.TimeDays <> ExpectedValue then
             raise Exception.Create('Checkpoint time lost Double precision.');
-          if Restored.State.MassSolar[0] <> 1.0000000000000002 then
+          if Restored.State.MassSolar[0] <> ExpectedMass then
             raise Exception.Create('Checkpoint mass lost Double precision.');
-          if Restored.State.RadiusAU[0] <> 0.010000000000000002 then
+          if Restored.State.RadiusAU[0] <> ExpectedRadius then
             raise Exception.Create('Checkpoint radius lost Double precision.');
-          if Restored.State.PositionXAU[0] <> 0.10000000000000002 then
+          if Restored.State.PositionXAU[0] <> ExpectedValue then
             raise Exception.Create('Checkpoint position lost Double precision.');
         finally
           Restored.Free;
