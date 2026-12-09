@@ -1213,7 +1213,10 @@ begin
     if Body.Kind = bkNaturalSatellite then
       Prompts[13] := 'Initial radius from parent (million km)'
     else
-      Prompts[13] := 'Initial radius from parent (AU)';
+      if Body.Kind = bkNaturalSatellite then
+      Prompts[13] := 'Initial radius from parent (million km)'
+    else
+      Prompts[13] := 'Initial radius from star (AU)';
     Prompts[14] := 'Initial speed (AU/day)';
     Prompts[15] := 'Direction angle (degrees: 0 outward, 90 tangential, 180 inward)';
     Prompts[16] := 'Prograde (1) / retrograde (0)';
@@ -1513,9 +1516,10 @@ begin
        (HillRadiusAU > 0.0) and
        (SatelliteApoapsisAU > 0.5 * HillRadiusAU) then
       if MessageDlg(Format(
-        'The satellite apoapsis (%.6g AU) exceeds half the estimated Hill radius of the parent planet (%.6g AU). ' +
+        'The satellite apoapsis (%.6g million km) exceeds half the estimated Hill radius of the parent planet (%.6g million km). ' +
         'The orbit may be unstable under the star''s perturbations. Create it anyway?',
-        [SatelliteApoapsisAU, HillRadiusAU]),
+        [SatelliteApoapsisAU * AUInMillionKilometers,
+         HillRadiusAU * AUInMillionKilometers]),
         mtWarning, [mbYes, mbNo], 0) <> mrYes then
         Exit;
   end;
