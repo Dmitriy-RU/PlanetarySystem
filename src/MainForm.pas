@@ -128,6 +128,7 @@ uses
 const
   SolarMassPerEarthMass = 3.0034896149156E-6;
   AUInMillionKilometers = 149.5978707;
+  KilometersPerAU = 149597870.7;
 
 type
   TBodyPropertiesDialog = class(TForm)
@@ -136,6 +137,8 @@ type
     FEdits: array[0..16] of TEdit;
     FOrbitMode: TComboBox;
     FSizeMode: TComboBox;
+    FPrograde: TComboBox;
+    FSections: array[0..2] of TLabel;
     procedure UpdateVisibility(Sender: TObject);
   public
     class function Execute(AOwner: TComponent; var AValues: array of string;
@@ -148,6 +151,15 @@ var
   SizeMode: Integer;
   I: Integer;
   RowTop: Integer;
+
+  procedure AddSection(const AIndex: Integer; const ACaption: string);
+  begin
+    FSections[AIndex].Caption := ACaption;
+    FSections[AIndex].SetBounds(12, RowTop, 634, 20);
+    FSections[AIndex].Visible := True;
+    Inc(RowTop, 25);
+  end;
+
 begin
   IsKeplerian := FOrbitMode.ItemIndex = 0;
   SizeMode := FSizeMode.ItemIndex;
@@ -168,16 +180,28 @@ begin
   FLabels[9].Visible := IsKeplerian;
   FEdits[9].Visible := IsKeplerian;
   for I := 13 to 16 do
-  begin
     FLabels[I].Visible := not IsKeplerian;
+  for I := 13 to 15 do
     FEdits[I].Visible := not IsKeplerian;
-  end;
+  FPrograde.Visible := not IsKeplerian;
 
-  // Reflow visible rows so hidden fields do not leave empty vertical gaps.
-  RowTop := 12;
+  for I := 0 to 2 do
+    FSections[I].Visible := False;
+
+  // Rebuild the card by logical sections; hidden fields leave no empty rows.
+  RowTop := 10;
+  AddSection(0, 'General properties');
   for I := 0 to 16 do
     if FLabels[I].Visible then
     begin
+      if I = 3 then
+        AddSection(1, 'Orbit definition')
+      else if (I = 5) or (I = 13) then
+        if IsKeplerian then
+          AddSection(2, 'Keplerian orbital elements')
+        else
+          AddSection(2, 'Initial position and velocity');
+
       FLabels[I].SetBounds(FLabels[I].Left, RowTop + 2,
         FLabels[I].Width, FLabels[I].Height);
 
@@ -187,6 +211,9 @@ begin
       else if I = 4 then
         FSizeMode.SetBounds(FSizeMode.Left, RowTop,
           FSizeMode.Width, FSizeMode.Height)
+      else if I = 16 then
+        FPrograde.SetBounds(FPrograde.Left, RowTop,
+          FPrograde.Width, FPrograde.Height)
       else
         FEdits[I].SetBounds(FEdits[I].Left, RowTop,
           FEdits[I].Width, FEdits[I].Height);
@@ -212,11 +239,20 @@ begin
     Dialog.Position := poOwnerFormCenter;
     Dialog.Caption := 'Object properties and orbit';
     Dialog.ClientWidth := 660;
-    Dialog.ClientHeight := 650;
+    Dialog.ClientHeight := 500;
     Dialog.Constraints.MinWidth := 690;
-    Dialog.Constraints.MinHeight := 680;
+    Dialog.Constraints.MinHeight := 520;
     Dialog.Font.Name := 'Segoe UI';
     Dialog.Font.Size := 9;
+
+    for I := 0 to 2 do
+    begin
+      Dialog.FSections[I] := TLabel.Create(Dialog);
+      Dialog.FSections[I].Parent := Dialog;
+      Dialog.FSections[I].Font.Style := [fsBold];
+      Dialog.FSections[I].SetBounds(12, 10, 634, 20);
+      Dialog.FSections[I].Visible := False;
+    end;
 
     for I := 0 to 16 do
     begin
@@ -252,6 +288,20 @@ begin
         Dialog.FSizeMode.ItemIndex := StrToIntDef(AValues[I], 0);
         Dialog.FSizeMode.OnChange := Dialog.UpdateVisibility;
       end
+      else if I = 16 then
+      begin
+        Dialog.FPrograde := TComboBox.Create(Dialog);
+        Dialog.FPrograde.Parent := Dialog;
+        Dialog.FPrograde.SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FPrograde.Anchors := [akLeft, akTop, akRight];
+        Dialog.FPrograde.Style := csDropDownList;
+        Dialog.FPrograde.Items.Add('Prograde');
+        Dialog.FPrograde.Items.Add('Retrograde');
+        if StrToIntDef(AValues[I], 1) = 0 then
+          Dialog.FPrograde.ItemIndex := 1
+        else
+          Dialog.FPrograde.ItemIndex := 0;
+      end
       else
       begin
         Dialog.FEdits[I] := TEdit.Create(Dialog);
@@ -264,7 +314,7 @@ begin
 
     OkButton := TButton.Create(Dialog);
     OkButton.Parent := Dialog;
-    OkButton.SetBounds(454, 600, 90, 30);
+    OkButton.SetBounds(454, 450, 90, 30);
     OkButton.Anchors := [akRight, akBottom];
     OkButton.Caption := 'OK';
     OkButton.ModalResult := mrOk;
@@ -272,7 +322,7 @@ begin
 
     CancelButton := TButton.Create(Dialog);
     CancelButton.Parent := Dialog;
-    CancelButton.SetBounds(554, 600, 90, 30);
+    CancelButton.SetBounds(554, 450, 90, 30);
     CancelButton.Anchors := [akRight, akBottom];
     CancelButton.Caption := 'Cancel';
     CancelButton.ModalResult := mrCancel;
@@ -287,6 +337,13 @@ begin
           AValues[I] := IntToStr(Dialog.FOrbitMode.ItemIndex)
         else if I = 4 then
           AValues[I] := IntToStr(Dialog.FSizeMode.ItemIndex)
+        else if I = 16 then
+        begin
+          if Dialog.FPrograde.ItemIndex = 0 then
+            AValues[I] := '1'
+          else
+            AValues[I] := '0';
+        end
         else
           AValues[I] := Dialog.FEdits[I].Text;
       Result := True;
@@ -770,20 +827,24 @@ begin
 
   Values[0] := 'Sun';
   Values[1] := '1.0';
-  Values[2] := '0.00465047';
+  Values[2] := '695700';
   if not InputQuery('Create central star',
-    ['Name', 'Mass (solar masses)', 'Physical radius (AU)'], Values) then
+    ['Name', 'Mass (solar masses)', 'Physical radius (km)'], Values) then
     Exit;
 
   FormatSettings := TFormatSettings.Invariant;
   if not TryStrToFloat(Trim(Values[1]), MassSolar, FormatSettings) or
-     not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FormatSettings) then
+     not TryStrToFloat(Trim(Values[2]), PhysicalRadiusAU, FormatSettings) or
+     IsNan(MassSolar) or IsInfinite(MassSolar) or
+     IsNan(PhysicalRadiusAU) or IsInfinite(PhysicalRadiusAU) or
+     (MassSolar <= 0.0) or (PhysicalRadiusAU <= 0.0) then
   begin
-    MessageDlg('Mass and physical radius must be valid numbers. Use a dot as the decimal separator.',
+    MessageDlg('Mass and physical radius must be positive finite numbers. Use a dot as the decimal separator.',
       mtError, [mbOK], 0);
     Exit;
   end;
 
+  PhysicalRadiusAU := PhysicalRadiusAU / KilometersPerAU;
   try
     FScenario.AddCentralStar(Trim(Values[0]), MassSolar, PhysicalRadiusAU);
     RebuildEditorStateFromScenario;
@@ -817,7 +878,7 @@ function TForm1.ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
   var AValues: array of string): Boolean;
 const
   Prompts: array[0..6] of string = (
-    'Name', 'Mass (Earth masses)', 'Physical radius (AU)',
+    'Name', 'Mass (Earth masses)', 'Physical radius (km)',
     '', 'Eccentricity (0 to less than 1)', 'Inclination (degrees)',
     'Argument of periapsis (degrees)');
 var
@@ -966,7 +1027,7 @@ begin
   FS := TFormatSettings.Invariant;
   Values[0] := 'Earth';
   Values[1] := '1.0';
-  Values[2] := '0.0000426';
+  Values[2] := '6371';
   Values[3] := DoubleToStringRoundTrip(ClickDistanceAU, FS);
   Values[4] := '0.0167';
   Values[5] := '0.0';
@@ -998,6 +1059,7 @@ begin
   end;
 
   MassSolar := MassSolar * SolarMassPerEarthMass;
+  PhysicalRadiusAU := PhysicalRadiusAU / KilometersPerAU;
 
   TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
     DegToRad(ArgumentPeriapsisDeg);
@@ -1166,10 +1228,10 @@ begin
     BasicValues[0] := FScenario.Bodies[BodyIndex].Name;
     BasicValues[1] := DoubleToStringRoundTrip(FScenario.Bodies[BodyIndex].MassSolar, FS);
     BasicValues[2] := DoubleToStringRoundTrip(
-      FScenario.Bodies[BodyIndex].PhysicalRadiusAU, FS);
+      FScenario.Bodies[BodyIndex].PhysicalRadiusAU * KilometersPerAU, FS);
     BasicPrompts[0] := 'Name';
     BasicPrompts[1] := 'Mass (solar masses)';
-    BasicPrompts[2] := 'Physical radius (AU)';
+    BasicPrompts[2] := 'Physical radius (km)';
     if not InputQuery('Central star properties', BasicPrompts,
       BasicValues) then
       Exit;
@@ -1185,6 +1247,7 @@ begin
         mtError, [mbOK], 0);
       Exit;
     end;
+    PhysicalRadiusAU := PhysicalRadiusAU / KilometersPerAU;
   end
   else
   begin
@@ -1192,7 +1255,7 @@ begin
     Orbit := Body.Orbit;
     Values[0] := Body.Name;
     Values[1] := DoubleToStringRoundTrip(Body.MassSolar / SolarMassPerEarthMass, FS);
-    Values[2] := DoubleToStringRoundTrip(Body.PhysicalRadiusAU, FS);
+    Values[2] := DoubleToStringRoundTrip(Body.PhysicalRadiusAU * KilometersPerAU, FS);
     if Orbit.Mode = somKeplerianElements then
       ModeValue := 0
     else
@@ -1217,7 +1280,7 @@ begin
 
     Prompts[0] := 'Name';
     Prompts[1] := 'Mass (Earth masses)';
-    Prompts[2] := 'Physical radius (AU)';
+    Prompts[2] := 'Physical radius (km)';
     Prompts[3] := 'Orbit definition';
     Prompts[4] := 'Define orbit size by';
     if Body.Kind = bkNaturalSatellite then
@@ -1243,7 +1306,7 @@ begin
       Prompts[13] := 'Initial radius from star (AU)';
     Prompts[14] := 'Initial speed (AU/day)';
     Prompts[15] := 'Direction angle (degrees: 0 outward, 90 tangential, 180 inward)';
-    Prompts[16] := 'Prograde (1) / retrograde (0)';
+    Prompts[16] := 'Orbital direction';
     if not TBodyPropertiesDialog.Execute(Self, Values, Prompts) then
       Exit;
 
@@ -1278,6 +1341,7 @@ begin
     end;
 
     MassSolar := MassSolar * SolarMassPerEarthMass;
+    PhysicalRadiusAU := PhysicalRadiusAU / KilometersPerAU;
     Orbit := Body.Orbit;
     Orbit.Mode := TScenarioOrbitMode(ModeValue);
     Orbit.InclinationRad := DegToRad(InclinationDeg);
@@ -1480,7 +1544,7 @@ begin
   FS := TFormatSettings.Invariant;
   Values[0] := 'Moon';
   Values[1] := '0.0123';
-  Values[2] := '0.000011614';
+  Values[2] := '1737.4';
   Values[3] := DoubleToStringRoundTrip(ClickDistanceAU * AUInMillionKilometers, FS);
   Values[4] := '0.0549';
   Values[5] := '5.145';
@@ -1513,6 +1577,7 @@ begin
 
   InitialDistanceAU := InitialDistanceAU / AUInMillionKilometers;
   MassSolar := MassSolar * SolarMassPerEarthMass;
+  PhysicalRadiusAU := PhysicalRadiusAU / KilometersPerAU;
 
   TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
     DegToRad(ArgumentPeriapsisDeg);
