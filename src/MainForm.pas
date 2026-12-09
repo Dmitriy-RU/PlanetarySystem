@@ -1000,7 +1000,7 @@ begin
     BasicValues[2] := DoubleToStringRoundTrip(
       FScenario.Bodies[BodyIndex].PhysicalRadiusAU, FS);
     BasicPrompts[0] := 'Name';
-    BasicPrompts[1] := 'Mass (Earth masses)';
+    BasicPrompts[1] := 'Mass (solar masses)';
     BasicPrompts[2] := 'Physical radius (AU)';
     if not InputQuery('Central star properties', BasicPrompts,
       BasicValues) then
@@ -1055,22 +1055,13 @@ begin
     if Body.Kind = bkNaturalSatellite then
       Prompts[5] := 'Semi-major axis (million km; negative for hyperbolic)'
     else
-      if Body.Kind = bkNaturalSatellite then
-      Prompts[5] := 'Semi-major axis (million km; negative for hyperbolic)'
-    else
       Prompts[5] := 'Semi-major axis (AU; negative for hyperbolic)';
     Prompts[6] := 'Orbital period (days; elliptic only)';
     if Body.Kind = bkNaturalSatellite then
       Prompts[7] := 'Periapsis distance (million km)'
     else
-      if Body.Kind = bkNaturalSatellite then
-      Prompts[7] := 'Periapsis distance (million km)'
-    else
       Prompts[7] := 'Periapsis distance (AU)';
     if Body.Kind = bkNaturalSatellite then
-      Prompts[8] := 'Apoapsis distance (million km; elliptic only)'
-    else
-      if Body.Kind = bkNaturalSatellite then
       Prompts[8] := 'Apoapsis distance (million km; elliptic only)'
     else
       Prompts[8] := 'Apoapsis distance (AU; elliptic only)';
@@ -1079,9 +1070,6 @@ begin
     Prompts[11] := 'Argument of periapsis (degrees)';
     Prompts[12] := 'True anomaly (degrees)';
     if Body.Kind = bkNaturalSatellite then
-      Prompts[13] := 'Initial radius from parent (million km)'
-    else
-      if Body.Kind = bkNaturalSatellite then
       Prompts[13] := 'Initial radius from parent (million km)'
     else
       Prompts[13] := 'Initial radius from parent (AU)';
@@ -1150,7 +1138,7 @@ begin
             Exit;
           end
           else
-            Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
+            Orbit.SemiMajorAxisAU := SemiMajorAxisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
         osmPeriod:
           if not TryStrToFloat(Trim(Values[6]), PeriodDays, FS) or
              IsNan(PeriodDays) or IsInfinite(PeriodDays) then
@@ -1190,8 +1178,8 @@ begin
                 mtError, [mbOK], 0);
               Exit;
             end;
-            Orbit.PeriapsisAU := PeriapsisAU;
-            Orbit.ApoapsisAU := ApoapsisAU;
+            Orbit.PeriapsisAU := PeriapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
+            Orbit.ApoapsisAU := ApoapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
             Orbit.Eccentricity :=
               (ApoapsisAU - PeriapsisAU) / (ApoapsisAU + PeriapsisAU);
           end;
