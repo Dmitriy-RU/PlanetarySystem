@@ -127,7 +127,8 @@ implementation
 uses
   System.SysUtils,
   System.Math,
-  System.JSON;
+  System.JSON,
+  PlanetarySystem.Core.NumericFormat;
 
 function DefaultOrbitDefinition: TScenarioOrbitDefinition;
 begin
@@ -394,7 +395,8 @@ end;
 
 procedure AddJSONDouble(const AObject: TJSONObject; const AName: string; const AValue: Double);
 begin
-  AObject.AddPair(AName, TJSONNumber.Create(AValue));
+  AObject.AddPair(AName, TJSONNumber.Create(
+    DoubleToStringRoundTrip(AValue, TFormatSettings.Invariant)));
 end;
 
 function TScenario.ToJSON: string;
