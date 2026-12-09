@@ -335,17 +335,8 @@ begin
     Count := 161;
   SetLength(Result.Points, Count);
 
-  if E < 1.0 then
-  begin
-    for I := 0 to Count - 1 do
-      Nu := 2.0 * Pi * I / (Count - 1);
-  end
-  else
-  begin
+  if E >= 1.0 then
     NuLimit := ArcCos(-1.0 / E) - 0.01;
-    for I := 0 to Count - 1 do
-      Nu := -NuLimit + 2.0 * NuLimit * I / (Count - 1);
-  end;
 
   for I := 0 to Count - 1 do
   begin
@@ -390,8 +381,10 @@ begin
       for CentralIndex := 0 to AState.BodyCount - 1 do
         if AState.BodyInfo[CentralIndex].Id = AState.BodyInfo[I].ParentBodyId then
           Break;
-      if (CentralIndex >= AState.BodyCount) or
-         (AState.BodyInfo[CentralIndex].Id <> AState.BodyInfo[I].ParentBodyId) then
+      if CentralIndex >= AState.BodyCount then
+        CentralIndex := -1
+      else if AState.BodyInfo[CentralIndex].Id <>
+        AState.BodyInfo[I].ParentBodyId then
         CentralIndex := -1;
     end
     else if AState.BodyInfo[I].Kind <> bkStar then
