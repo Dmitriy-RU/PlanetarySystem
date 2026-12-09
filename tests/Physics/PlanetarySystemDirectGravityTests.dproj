@@ -67,6 +67,7 @@
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
         <DCCReference Include="..\..\src\Core\PlanetarySystem.Core.Types.pas"/>
+        <DCCReference Include="..\..\src\Core\PlanetarySystem.Core.NumericFormat.pas"/>
         <DCCReference Include="..\..\src\Core\PlanetarySystem.Core.State.pas"/>
         <DCCReference Include="..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas"/>
         <DCCReference Include="..\..\src\Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas"/>
