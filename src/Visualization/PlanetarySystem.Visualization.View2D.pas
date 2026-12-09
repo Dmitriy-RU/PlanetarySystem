@@ -40,6 +40,11 @@ type
     FOnWorkspaceContextMenu: TWorkspaceContextEvent;
     FOnWorkspaceClick: TWorkspaceClickEvent;
     FLastMouse: TPoint;
+    FPlacementMode: Boolean;
+    FPlacementPreviewVisible: Boolean;
+    FPlacementWorldX: Double;
+    FPlacementWorldY: Double;
+    procedure ScreenToWorld(const X, Y: Integer; out AX, AY: Double);
     function ReferencePositionAtTime(const ATimeDays: Double;
       out AX, AY: Double): Boolean;
     function WorldToScreen(const AX, AY: Double): TPoint;
@@ -60,6 +65,8 @@ type
       const ATrajectories: TTrajectorySnapshot;
       const AHistoryDays: Double);
     procedure ResetCamera;
+    procedure SetPlacementMode(const AEnabled: Boolean);
+    procedure SetPlacementPreview(const AX, AY: Double);
     procedure SetReferenceBodyIndex(const ABodyIndex: Integer);
     procedure SelectBodyByIndex(const ABodyIndex: Integer);
     procedure SetBodyVisible(const ABodyIndex: Integer; const AVisible: Boolean);
@@ -93,6 +100,8 @@ begin
   FReferenceTrajectoryIndex := -1;
   FCameraX := 0.0;
   FCameraY := 0.0;
+  FPlacementMode := False;
+  FPlacementPreviewVisible := False;
   Cursor := crCross;
 end;
 
@@ -122,6 +131,27 @@ begin
     FCameraX := FCameraX + (P.X - TargetX) / FZoom;
     FCameraY := FCameraY - (P.Y - TargetY) / FZoom;
   end;
+  Invalidate;
+end;
+
+procedure TSystemView.SetPlacementMode(const AEnabled: Boolean);
+begin
+  FPlacementMode := AEnabled;
+  FPlacementPreviewVisible := False;
+  if AEnabled then
+    Cursor := crCross
+  else if not FDragging then
+    Cursor := crCross;
+  Invalidate;
+end;
+
+procedure TSystemView.SetPlacementPreview(const AX, AY: Double);
+begin
+  if not FPlacementMode then
+    Exit;
+  FPlacementWorldX := AX;
+  FPlacementWorldY := AY;
+  FPlacementPreviewVisible := True;
   Invalidate;
 end;
 
@@ -323,6 +353,15 @@ begin
     Ratio * (Points[HighIndex].XAU - Points[LowIndex].XAU);
   AY := Points[LowIndex].YAU +
     Ratio * (Points[HighIndex].YAU - Points[LowIndex].YAU);
+end;
+
+procedure TSystemView.ScreenToWorld(const X, Y: Integer; out AX, AY: Double);
+var
+  ReferenceX, ReferenceY: Double;
+begin
+  ReferencePositionAtTime(FCurrentTimeDays, ReferenceX, ReferenceY);
+  AX := ReferenceX + FCameraX + (X - ClientWidth * 0.5) / FZoom;
+  AY := ReferenceY + FCameraY - (Y - ClientHeight * 0.5) / FZoom;
 end;
 
 function TSystemView.WorldToScreen(const AX, AY: Double): TPoint;
@@ -547,6 +586,25 @@ begin
     end;
   end;
 
+  if FPlacementMode and FPlacementPreviewVisible then
+  begin
+    LCenter := WorldToScreen(FPlacementWorldX - LReferenceX,
+      FPlacementWorldY - LReferenceY);
+    Canvas.Pen.Color := clAqua;
+    Canvas.Pen.Width := 2;
+    Canvas.Pen.Style := psDash;
+    Canvas.Brush.Style := bsClear;
+    Canvas.Ellipse(LCenter.X - 8, LCenter.Y - 8,
+      LCenter.X + 9, LCenter.Y + 9);
+    Canvas.MoveTo(LCenter.X - 13, LCenter.Y);
+    Canvas.LineTo(LCenter.X + 14, LCenter.Y);
+    Canvas.MoveTo(LCenter.X, LCenter.Y - 13);
+    Canvas.LineTo(LCenter.X, LCenter.Y + 14);
+    Canvas.Brush.Style := bsSolid;
+    Canvas.Pen.Style := psSolid;
+    Canvas.Pen.Width := 1;
+  end;
+
   Canvas.Font.Color := RGB(150, 160, 175);
   Canvas.Font.Size := 8;
   Canvas.TextOut(12, 10, 'Left-drag: pan   Mouse wheel: zoom');
@@ -556,6 +614,8 @@ procedure TSystemView.MouseDown(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
 begin
   inherited;
+  if FPlacementMode and (Button = mbLeft) then
+    Exit;
   if (Button = mbRight) and Assigned(FOnWorkspaceContextMenu) then
     FOnWorkspaceContextMenu(Self, X, Y);
   if Button = mbLeft then
@@ -572,6 +632,13 @@ end;
 procedure TSystemView.MouseMove(Shift: TShiftState; X, Y: Integer);
 begin
   inherited;
+  if FPlacementMode then
+  begin
+    ScreenToWorld(X, Y, FPlacementWorldX, FPlacementWorldY);
+    FPlacementPreviewVisible := True;
+    Invalidate;
+    Exit;
+  end;
   if FDragging then
   begin
     if (Abs(X - FMouseDownPoint.X) > 3) or
@@ -593,6 +660,17 @@ var
   WorldX, WorldY, ReferenceX, ReferenceY: Double;
 begin
   inherited;
+  if (Button = mbLeft) and FPlacementMode then
+  begin
+    FDragging := False;
+    MouseCapture := False;
+    ScreenToWorld(X, Y, WorldX, WorldY);
+    FPlacementPreviewVisible := False;
+    Invalidate;
+    if Assigned(FOnWorkspaceClick) then
+      FOnWorkspaceClick(Self, WorldX, WorldY);
+    Exit;
+  end;
   if Button = mbLeft then
   begin
     FDragging := False;
