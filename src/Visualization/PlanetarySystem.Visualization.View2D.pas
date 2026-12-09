@@ -552,9 +552,10 @@ begin
     LCenter := WorldToScreen(
       FPositionX[FHillOverlayBodyIndex] - LReferenceX,
       FPositionY[FHillOverlayBodyIndex] - LReferenceY);
-    LScalePixels := Round(FHillOverlayRadiusAU * FZoom);
-    if (LScalePixels > 1) and (LScalePixels < 1000000) then
+    if (FHillOverlayRadiusAU * FZoom > 1.0) and
+       (FHillOverlayRadiusAU * FZoom < 1000000.0) then
     begin
+      LScalePixels := Round(FHillOverlayRadiusAU * FZoom);
       Canvas.Pen.Color := RGB(255, 170, 70);
       Canvas.Pen.Width := 2;
       Canvas.Pen.Style := psDash;
