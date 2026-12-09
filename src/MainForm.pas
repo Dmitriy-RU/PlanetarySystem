@@ -67,8 +67,12 @@ type
     FUpdatingObjectSelection: Boolean;
     FResetViewButton: TButton;
     FCreatePlanetButton: TButton;
+    FCreateSatelliteButton: TButton;
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    function ShowPlanetPropertiesDialog(var AValues: array of string): Boolean;
+    function ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
+      var AValues: array of string): Boolean;
+    procedure UpdateCreateSatelliteButton;
+    function CalculateParentHillRadiusAU(const AParentIndex: Integer): Double;
     procedure ResetViewButtonClick(Sender: TObject);
     procedure NewScenarioClick(Sender: TObject);
     procedure OpenScenarioClick(Sender: TObject);
@@ -267,6 +271,13 @@ begin
   FCreatePlanetButton.Enabled := False;
   FCreatePlanetButton.OnClick := WorkspaceCreatePlanetClick;
 
+  FCreateSatelliteButton := TButton.Create(Self);
+  FCreateSatelliteButton.Parent := FToolbar;
+  FCreateSatelliteButton.SetBounds(226, 6, 126, 30);
+  FCreateSatelliteButton.Caption := 'Create satellite';
+  FCreateSatelliteButton.Enabled := False;
+  FCreateSatelliteButton.OnClick := WorkspaceCreateSatelliteClick;
+
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := Self;
   FStatusBar.Align := alBottom;
@@ -384,6 +395,24 @@ begin
 
   LBodyIndex := NativeInt(Node.Data) - 1;
   FView.SelectBodyByIndex(LBodyIndex);
+  UpdateCreateSatelliteButton;
+end;
+
+procedure TForm1.UpdateCreateSatelliteButton;
+var
+  Node: TTreeNode;
+  BodyIndex: Integer;
+begin
+  FCreateSatelliteButton.Enabled := False;
+  if not Assigned(FScenario) then
+    Exit;
+  Node := FObjectTree.Selected;
+  if (Node = nil) or (Node.Data = nil) then
+    Exit;
+  BodyIndex := NativeInt(Node.Data) - 1;
+  FCreateSatelliteButton.Enabled := (BodyIndex >= 0) and
+    (BodyIndex < FScenario.BodyCount) and
+    (FScenario.Bodies[BodyIndex].Kind = bkPlanet);
 end;
 
 procedure TForm1.ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
@@ -473,6 +502,7 @@ begin
     FSatelliteParentIndex := -1;
     FView.SetPlacementMode(False);
     FCreatePlanetButton.Caption := 'Create planet';
+    FCreateSatelliteButton.Caption := 'Create satellite';
     SetStatusMessage('Object placement cancelled');
     Exit;
   end;
@@ -597,22 +627,26 @@ end;
 procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if (Key = VK_ESCAPE) and FCreatePlanetMode then
+  if (Key = VK_ESCAPE) and (FCreatePlanetMode or FCreateSatelliteMode) then
   begin
     FCreatePlanetMode := False;
+    FCreateSatelliteMode := False;
+    FSatelliteParentIndex := -1;
     FView.SetPlacementMode(False);
     FCreatePlanetButton.Caption := 'Create planet';
-    SetStatusMessage('Planet placement cancelled');
+    FCreateSatelliteButton.Caption := 'Create satellite';
+    SetStatusMessage('Object placement cancelled');
     Key := 0;
   end;
 end;
 
-function TForm1.ShowPlanetPropertiesDialog(var AValues: array of string): Boolean;
+function TForm1.ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
+  var AValues: array of string): Boolean;
 const
   Prompts: array[0..6] of string = (
     'Name', 'Mass (solar masses)', 'Physical radius (AU)',
-    'Initial distance from star (AU)', 'Eccentricity (0 to less than 1)',
-    'Inclination (degrees)', 'Argument of periapsis (degrees)');
+    '', 'Eccentricity (0 to less than 1)', 'Inclination (degrees)',
+    'Argument of periapsis (degrees)');
 var
   Dialog: TForm;
   Labels: array[0..6] of TLabel;
@@ -628,7 +662,7 @@ begin
   try
     Dialog.BorderStyle := bsDialog;
     Dialog.Position := poOwnerFormCenter;
-    Dialog.Caption := 'Create planet';
+    Dialog.Caption := ATitle;
     Dialog.ClientWidth := 470;
     Dialog.ClientHeight := 330;
     Dialog.Font.Name := 'Segoe UI';
@@ -639,7 +673,10 @@ begin
       Labels[I] := TLabel.Create(Dialog);
       Labels[I].Parent := Dialog;
       Labels[I].SetBounds(12, 14 + I * 38, 210, 22);
-      Labels[I].Caption := Prompts[I];
+      if I = 3 then
+        Labels[I].Caption := ADistancePrompt
+      else
+        Labels[I].Caption := Prompts[I];
 
       Edits[I] := TEdit.Create(Dialog);
       Edits[I].Parent := Dialog;
@@ -697,7 +734,12 @@ begin
   if FCreateSatelliteMode then
   begin
     FCreateSatelliteMode := False;
+    FView.SetPlacementMode(False);
+    FView.SetHillRadiusOverlay(FSatelliteParentIndex,
+      CalculateParentHillRadiusAU(FSatelliteParentIndex));
+    FCreateSatelliteButton.Caption := 'Create satellite';
     CreateSatelliteAt(AWorldX, AWorldY);
+    FView.SetHillRadiusOverlay(-1, 0.0);
     Exit;
   end;
   if not FCreatePlanetMode then
@@ -756,7 +798,8 @@ begin
   Values[4] := '0.0167';
   Values[5] := '0.0';
   Values[6] := '0.0';
-  if not ShowPlanetPropertiesDialog(Values) then
+  if not ShowBodyCreationDialog('Create planet',
+    'Initial distance from star (AU)', Values) then
     Exit;
 
   if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
@@ -831,10 +874,63 @@ begin
   Candidate.Free;
 end;
 
+function TForm1.CalculateParentHillRadiusAU(
+  const AParentIndex: Integer): Double;
+var
+  CentralStarIndex, I: Integer;
+  ParentElements: TOrbitalElements;
+  ParentPeriapsisAU, ParentMassSolar, CentralStarMassSolar: Double;
+begin
+  Result := 0.0;
+  if not Assigned(FEditorState) or not Assigned(FScenario) or
+     (AParentIndex < 0) or (AParentIndex >= FEditorState.BodyCount) then
+    Exit;
+
+  CentralStarIndex := -1;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if FScenario.Bodies[I].Kind = bkStar then
+    begin
+      CentralStarIndex := I;
+      Break;
+    end;
+  if CentralStarIndex < 0 then
+    Exit;
+
+  ParentMassSolar := FEditorState.MassSolar[AParentIndex];
+  CentralStarMassSolar := FEditorState.MassSolar[CentralStarIndex];
+  if (ParentMassSolar <= 0.0) or (CentralStarMassSolar <= 0.0) then
+    Exit;
+
+  ParentElements := TOrbitalElementsCalculator.Calculate(
+    FEditorState, CentralStarIndex, AParentIndex);
+  if (ParentElements.Regime <> ortElliptic) or
+     not ParentElements.HasSemiMajorAxis then
+    Exit;
+
+  ParentPeriapsisAU := ParentElements.PeriapsisDistanceAU;
+  if ParentPeriapsisAU <= 0.0 then
+    Exit;
+
+  Result := ParentPeriapsisAU *
+    Power(ParentMassSolar / (3.0 * CentralStarMassSolar), 1.0 / 3.0);
+  if IsNan(Result) or IsInfinite(Result) or (Result <= 0.0) then
+    Result := 0.0;
+end;
+
 procedure TForm1.WorkspaceCreateSatelliteClick(Sender: TObject);
 var
   Node: TTreeNode;
+  HillRadiusAU: Double;
 begin
+  if FCreateSatelliteMode then
+  begin
+    FCreateSatelliteMode := False;
+    FSatelliteParentIndex := -1;
+    FView.SetPlacementMode(False);
+    FCreateSatelliteButton.Caption := 'Create satellite';
+    SetStatusMessage('Satellite placement cancelled');
+    Exit;
+  end;
   if not Assigned(FScenario) then
     Exit;
   Node := FObjectTree.Selected;
@@ -845,8 +941,13 @@ begin
      (FSatelliteParentIndex >= FScenario.BodyCount) or
      (FScenario.Bodies[FSatelliteParentIndex].Kind <> bkPlanet) then
     Exit;
+  FCreatePlanetMode := False;
   FCreateSatelliteMode := True;
-  SetStatusMessage('Click the workspace to set the satellite initial position; right-click to cancel');
+  HillRadiusAU := CalculateParentHillRadiusAU(FSatelliteParentIndex);
+  FView.SetHillRadiusOverlay(FSatelliteParentIndex, HillRadiusAU);
+  FView.SetPlacementMode(True);
+  FCreateSatelliteButton.Caption := 'Cancel placement';
+  SetStatusMessage('Move the pointer and click to place the satellite; Esc cancels');
 end;
 
 procedure TForm1.EditBodyPropertiesClick(Sender: TObject);
@@ -1131,7 +1232,6 @@ end;
 procedure TForm1.CreateSatelliteAt(const AWorldX, AWorldY: Double);
 var
   Values: array[0..6] of string;
-  Prompts: array[0..6] of string;
   FS: TFormatSettings;
   MassSolar, PhysicalRadiusAU, InitialDistanceAU, SemiMajorAxisAU,
     Eccentricity: Double;
@@ -1197,14 +1297,8 @@ begin
   Values[4] := '0.0549';
   Values[5] := '5.145';
   Values[6] := '0.0';
-  Prompts[0] := 'Name';
-  Prompts[1] := 'Mass (solar masses)';
-  Prompts[2] := 'Physical radius (AU)';
-  Prompts[3] := 'Initial distance from planet (AU)';
-  Prompts[4] := 'Eccentricity (0 to less than 1)';
-  Prompts[5] := 'Inclination (degrees)';
-  Prompts[6] := 'Argument of periapsis (degrees)';
-  if not InputQuery('Create natural satellite', Prompts, Values) then
+  if not ShowBodyCreationDialog('Create natural satellite',
+    'Initial distance from planet (AU)', Values) then
     Exit;
 
   if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
@@ -1287,6 +1381,7 @@ begin
       Candidate := nil;
       PreviousScenario.Free;
       FSatelliteParentIndex := -1;
+      UpdateCreateSatelliteButton;
       MarkScenarioModified;
       SetStatusMessage('Natural satellite created');
     except
@@ -1337,6 +1432,7 @@ begin
   finally
     FUpdatingObjectSelection := False;
   end;
+  UpdateCreateSatelliteButton;
 end;
 
 procedure TForm1.FormShow(Sender: TObject);
@@ -1456,7 +1552,9 @@ begin
   FSatelliteParentIndex := -1;
   FView.SetPlacementMode(False);
   FCreatePlanetButton.Caption := 'Create planet';
+  FCreateSatelliteButton.Caption := 'Create satellite';
   FCreatePlanetButton.Enabled := FScenario.CentralStarId <> 0;
+  UpdateCreateSatelliteButton;
   UpdateScenarioDocumentCaption;
 end;
 
