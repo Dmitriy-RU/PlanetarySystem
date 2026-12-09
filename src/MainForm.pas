@@ -191,8 +191,8 @@ begin
     Dialog.Caption := 'Object properties and orbit';
     Dialog.ClientWidth := 660;
     Dialog.ClientHeight := 650;
-    Dialog.Constraints.MinWidth := 620;
-    Dialog.Constraints.MinHeight := 600;
+    Dialog.Constraints.MinWidth := 690;
+    Dialog.Constraints.MinHeight := 680;
     Dialog.Font.Name := 'Segoe UI';
     Dialog.Font.Size := 9;
 
@@ -208,6 +208,7 @@ begin
         Dialog.FOrbitMode := TComboBox.Create(Dialog);
         Dialog.FOrbitMode.Parent := Dialog;
         Dialog.FOrbitMode.SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FOrbitMode.Anchors := [akLeft, akTop, akRight];
         Dialog.FOrbitMode.Style := csDropDownList;
         Dialog.FOrbitMode.Items.Add('Keplerian elements');
         Dialog.FOrbitMode.Items.Add('Initial position and velocity');
@@ -219,6 +220,7 @@ begin
         Dialog.FSizeMode := TComboBox.Create(Dialog);
         Dialog.FSizeMode.Parent := Dialog;
         Dialog.FSizeMode.SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FSizeMode.Anchors := [akLeft, akTop, akRight];
         Dialog.FSizeMode.Style := csDropDownList;
         Dialog.FSizeMode.Items.Add('Semi-major axis');
         Dialog.FSizeMode.Items.Add('Orbital period');
@@ -233,6 +235,7 @@ begin
         Dialog.FEdits[I] := TEdit.Create(Dialog);
         Dialog.FEdits[I].Parent := Dialog;
         Dialog.FEdits[I].SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FEdits[I].Anchors := [akLeft, akTop, akRight];
         Dialog.FEdits[I].Text := AValues[I];
       end;
     end;
@@ -240,6 +243,7 @@ begin
     OkButton := TButton.Create(Dialog);
     OkButton.Parent := Dialog;
     OkButton.SetBounds(454, 600, 90, 30);
+    OkButton.Anchors := [akRight, akBottom];
     OkButton.Caption := 'OK';
     OkButton.ModalResult := mrOk;
     OkButton.Default := True;
@@ -247,6 +251,7 @@ begin
     CancelButton := TButton.Create(Dialog);
     CancelButton.Parent := Dialog;
     CancelButton.SetBounds(554, 600, 90, 30);
+    CancelButton.Anchors := [akRight, akBottom];
     CancelButton.Caption := 'Cancel';
     CancelButton.ModalResult := mrCancel;
     CancelButton.Cancel := True;
