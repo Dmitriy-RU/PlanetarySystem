@@ -10,7 +10,12 @@ implementation
 
 uses
   System.SysUtils,
+  System.IOUtils,
   PlanetarySystem.Core.Types,
+  PlanetarySystem.Core.NumericFormat,
+  PlanetarySystem.Core.State,
+  PlanetarySystem.Simulation.Checkpoint,
+  PlanetarySystem.Simulation.Persistence,
   PlanetarySystem.Simulation.Scenario;
 
 type
@@ -42,7 +47,7 @@ begin
     Orbit.PeriodDays := 456.7;
     Orbit.PeriapsisAU := 0.81;
     Orbit.ApoapsisAU := 1.47;
-    Orbit.Eccentricity := 0.289;
+    Orbit.Eccentricity := 0.10000000000000002;
     Orbit.InclinationRad := 0.321;
     Orbit.ArgumentPeriapsisRad := 0.432;
     Orbit.TrueAnomalyRad := 0.543;
@@ -102,12 +107,83 @@ begin
       if Restored.CentralStarId <> Star.Id then
         raise Exception.Create('Central star ID changed after JSON round-trip.');
 
+       if Restored.FindBody(Planet.Id).Orbit.Eccentricity <>
+          0.10000000000000002 then
+         raise Exception.Create('Scenario JSON round-trip lost Double precision.');
+
       if Restored.ToJSON <> JSONBefore then
         raise Exception.Create(
           'Scenario JSON changed after serialization and deserialization. ' +
           'At least one scenario, relationship, or orbital field was not preserved.');
     finally
       Restored.Free;
+    end;
+  finally
+    Scenario.Free;
+  end;
+end;
+
+procedure TestDoubleTextRoundTrip;
+var
+  Value, ParsedValue: Double;
+  TextValue: string;
+  FS: TFormatSettings;
+begin
+  Value := 0.10000000000000002;
+  FS := TFormatSettings.Invariant;
+  TextValue := DoubleToStringRoundTrip(Value, FS);
+  if not TryStrToFloat(TextValue, ParsedValue, FS) then
+    raise Exception.Create('Double round-trip text could not be parsed.');
+  if ParsedValue <> Value then
+    raise Exception.Create('Double text formatting did not preserve all bits.');
+end;
+
+procedure TestCheckpointJSONRoundTripPreservesDoublePrecision;
+var
+  Scenario: TScenario;
+  Checkpoint, Restored: TSimulationCheckpoint;
+  FileName: string;
+begin
+  Scenario := TScenario.Create;
+  try
+    Scenario.AddCentralStar('Precision test star', 1.0, 0.01);
+    Checkpoint := TSimulationCheckpoint.Create;
+    try
+      Checkpoint.ScenarioJSON := Scenario.ToJSON;
+      Checkpoint.TimeStepDays := 0.10000000000000002;
+      Checkpoint.State.TimeDays := 0.10000000000000002;
+      Checkpoint.State.SetBodyCount(1);
+      Checkpoint.State.BodyInfo[0].Id := 1;
+      Checkpoint.State.BodyInfo[0].Name := 'Precision test star';
+      Checkpoint.State.BodyInfo[0].Kind := bkStar;
+      Checkpoint.State.MassSolar[0] := 1.0000000000000002;
+      Checkpoint.State.RadiusAU[0] := 0.010000000000000002;
+      Checkpoint.State.PositionXAU[0] := 0.10000000000000002;
+
+      FileName := TPath.GetTempFileName;
+      try
+        SaveCheckpointToFile(Checkpoint, FileName);
+        Restored := LoadCheckpointFromFile(FileName);
+        try
+          if Restored.TimeStepDays <> 0.10000000000000002 then
+            raise Exception.Create('Checkpoint time step lost Double precision.');
+          if Restored.State.TimeDays <> 0.10000000000000002 then
+            raise Exception.Create('Checkpoint time lost Double precision.');
+          if Restored.State.MassSolar[0] <> 1.0000000000000002 then
+            raise Exception.Create('Checkpoint mass lost Double precision.');
+          if Restored.State.RadiusAU[0] <> 0.010000000000000002 then
+            raise Exception.Create('Checkpoint radius lost Double precision.');
+          if Restored.State.PositionXAU[0] <> 0.10000000000000002 then
+            raise Exception.Create('Checkpoint position lost Double precision.');
+        finally
+          Restored.Free;
+        end;
+      finally
+        if TFile.Exists(FileName) then
+          TFile.Delete(FileName);
+      end;
+    finally
+      Checkpoint.Free;
     end;
   finally
     Scenario.Free;
@@ -486,7 +562,9 @@ end;
 
 procedure RunScenarioSerializationTests;
 begin
+  TestDoubleTextRoundTrip;
   TestScenarioJSONRoundTripPreservesAllData;
+  TestCheckpointJSONRoundTripPreservesDoublePrecision;
 end;
 
 procedure RunScenarioValidationTests;
