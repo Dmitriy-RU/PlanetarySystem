@@ -31,6 +31,7 @@ uses
   System.UITypes,
   System.JSON,
   System.Math,
+  PlanetarySystem.Core.NumericFormat,
   Vcl.Forms,
   Vcl.StdCtrls,
   Vcl.Controls,
@@ -74,7 +75,7 @@ begin
         Value := Value * 86400.0
       else if (FPreviousIndex = 1) and (FCombo.ItemIndex = 0) then
         Value := Value / 86400.0;
-      FEdit.Text := FloatToStr(Value, FS);
+      FEdit.Text := DoubleToStringRoundTrip(Value, FS);
     end;
   end;
   FPreviousIndex := FCombo.ItemIndex;
@@ -149,8 +150,8 @@ begin
     Root := TJSONObject.Create;
   try
     Settings := TJSONObject.Create;
-    Settings.AddPair('HistoryDays', TJSONNumber.Create(AHistoryDays));
-    Settings.AddPair('DistanceAU', TJSONNumber.Create(ADistanceAU));
+    Settings.AddPair('HistoryDays', TJSONNumber.Create(DoubleToStringRoundTrip(AHistoryDays, TFormatSettings.Invariant)));
+    Settings.AddPair('DistanceAU', TJSONNumber.Create(DoubleToStringRoundTrip(ADistanceAU, TFormatSettings.Invariant)));
     Settings.AddPair('AdaptiveRecording', TJSONBool.Create(AAdaptiveRecording));
     Pair := Root.RemovePair('TrajectorySettings');
     Pair.Free;
@@ -245,7 +246,7 @@ begin
     Pair.Free;
     Pair := Settings.RemovePair('TimeStepUnit');
     Pair.Free;
-    Settings.AddPair('TimeStepDays', TJSONNumber.Create(ATimeStepDays));
+    Settings.AddPair('TimeStepDays', TJSONNumber.Create(DoubleToStringRoundTrip(ATimeStepDays, TFormatSettings.Invariant)));
     Settings.AddPair('TimeStepUnit', UnitText);
     TFile.WriteAllText(SettingsFileName, Root.Format(2), TEncoding.UTF8);
   finally
@@ -329,9 +330,9 @@ begin
     Pair := Settings.RemovePair('EncounterPredictionHorizonDays');
     Pair.Free;
     Settings.AddPair('EncounterInfluenceThreshold',
-      TJSONNumber.Create(AInfluenceThreshold));
+      TJSONNumber.Create(DoubleToStringRoundTrip(AInfluenceThreshold, TFormatSettings.Invariant)));
     Settings.AddPair('EncounterPredictionHorizonDays',
-      TJSONNumber.Create(APredictionHorizonDays));
+      TJSONNumber.Create(DoubleToStringRoundTrip(APredictionHorizonDays, TFormatSettings.Invariant)));
     TFile.WriteAllText(SettingsFileName, Root.Format(2), TEncoding.UTF8);
   finally
     Root.Free;
@@ -377,9 +378,9 @@ begin
     TimeStepEdit.Parent := Dialog;
     TimeStepEdit.SetBounds(214, 14, 132, 26);
     if ATimeStepUnit = tsduSeconds then
-      TimeStepEdit.Text := FloatToStr(ATimeStepDays * 86400.0, FS)
+      TimeStepEdit.Text := DoubleToStringRoundTrip(ATimeStepDays * 86400.0, FS)
     else
-      TimeStepEdit.Text := FloatToStr(ATimeStepDays, FS);
+      TimeStepEdit.Text := DoubleToStringRoundTrip(ATimeStepDays, FS);
 
     TimeStepUnitCombo := TComboBox.Create(Dialog);
     TimeStepUnitCombo.Parent := Dialog;
@@ -402,7 +403,7 @@ begin
     HistoryEdit := TEdit.Create(Dialog);
     HistoryEdit.Parent := Dialog;
     HistoryEdit.SetBounds(214, 54, 220, 26);
-    HistoryEdit.Text := FloatToStr(AHistoryDays, FS);
+    HistoryEdit.Text := DoubleToStringRoundTrip(AHistoryDays, FS);
 
     DistanceLabel := TLabel.Create(Dialog);
     DistanceLabel.Parent := Dialog;
@@ -412,7 +413,7 @@ begin
     DistanceEdit := TEdit.Create(Dialog);
     DistanceEdit.Parent := Dialog;
     DistanceEdit.SetBounds(214, 90, 220, 26);
-    DistanceEdit.Text := FloatToStr(ADistanceAU, FS);
+    DistanceEdit.Text := DoubleToStringRoundTrip(ADistanceAU, FS);
 
     InfluenceLabel := TLabel.Create(Dialog);
     InfluenceLabel.Parent := Dialog;
@@ -422,7 +423,7 @@ begin
     InfluenceEdit := TEdit.Create(Dialog);
     InfluenceEdit.Parent := Dialog;
     InfluenceEdit.SetBounds(214, 126, 220, 26);
-    InfluenceEdit.Text := FloatToStr(AInfluenceThreshold, FS);
+    InfluenceEdit.Text := DoubleToStringRoundTrip(AInfluenceThreshold, FS);
 
     HorizonLabel := TLabel.Create(Dialog);
     HorizonLabel.Parent := Dialog;
@@ -432,7 +433,7 @@ begin
     HorizonEdit := TEdit.Create(Dialog);
     HorizonEdit.Parent := Dialog;
     HorizonEdit.SetBounds(214, 162, 220, 26);
-    HorizonEdit.Text := FloatToStr(APredictionHorizonDays, FS);
+    HorizonEdit.Text := DoubleToStringRoundTrip(APredictionHorizonDays, FS);
     HorizonEdit.Enabled := False;
 
     AdaptiveRecordingCheckBox := TCheckBox.Create(Dialog);
