@@ -17,8 +17,13 @@ type
   TWorkspaceContextEvent = procedure(Sender: TObject; X, Y: Integer) of object;
   TWorkspaceClickEvent = procedure(Sender: TObject; AWorldX, AWorldY: Double) of object;
 
+  TOrbitDisplayMode = (odmAll, odmSelected, odmHidden);
+
   TOrbitPath = record
     Points: TArray<TVector3D>;
+    Periapsis: TVector3D;
+    Apoapsis: TVector3D;
+    HasApoapsis: Boolean;
   end;
 
   TSystemView = class(TCustomControl)
@@ -28,7 +33,9 @@ type
     FPositionY: TArray<TDistanceAU>;
     FTrajectories: TTrajectorySnapshot;
     FOrbitPaths: TArray<TOrbitPath>;
-    FShowOrbitPaths: Boolean;
+    FOrbitDisplayMode: TOrbitDisplayMode;
+    FShowSatelliteOrbitPaths: Boolean;
+    FShowApsisMarkers: Boolean;
     FCurrentTimeDays: Double;
     FHistoryDays: Double;
     FCameraX: Double;
@@ -74,7 +81,9 @@ type
       const AHistoryDays: Double);
     procedure ResetCamera;
     procedure SetPlacementMode(const AEnabled: Boolean);
-    procedure SetOrbitPathsVisible(const AVisible: Boolean);
+    procedure SetOrbitDisplayMode(const AMode: TOrbitDisplayMode);
+    procedure SetSatelliteOrbitPathsVisible(const AVisible: Boolean);
+    procedure SetApsisMarkersVisible(const AVisible: Boolean);
     procedure SetHillRadiusOverlay(const ABodyIndex: Integer;
       const ARadiusAU: Double);
     procedure SetReferenceBodyIndex(const ABodyIndex: Integer);
@@ -112,7 +121,9 @@ begin
   FCameraY := 0.0;
   FPlacementMode := False;
   FPlacementPreviewVisible := False;
-  FShowOrbitPaths := False;
+  FOrbitDisplayMode := odmHidden;
+  FShowSatelliteOrbitPaths := True;
+  FShowApsisMarkers := True;
   FHillOverlayBodyIndex := -1;
   FHillOverlayRadiusAU := 0.0;
   Cursor := crCross;
@@ -163,9 +174,21 @@ begin
   Invalidate;
 end;
 
-procedure TSystemView.SetOrbitPathsVisible(const AVisible: Boolean);
+procedure TSystemView.SetOrbitDisplayMode(const AMode: TOrbitDisplayMode);
 begin
-  FShowOrbitPaths := AVisible;
+  FOrbitDisplayMode := AMode;
+  Invalidate;
+end;
+
+procedure TSystemView.SetSatelliteOrbitPathsVisible(const AVisible: Boolean);
+begin
+  FShowSatelliteOrbitPaths := AVisible;
+  Invalidate;
+end;
+
+procedure TSystemView.SetApsisMarkersVisible(const AVisible: Boolean);
+begin
+  FShowApsisMarkers := AVisible;
   Invalidate;
 end;
 
@@ -339,6 +362,17 @@ begin
     Count := 161;
   SetLength(Result.Points, Count);
 
+  Result.Periapsis.X := CentralX + PX * P / (1.0 + E);
+  Result.Periapsis.Y := CentralY + PY * P / (1.0 + E);
+  Result.Periapsis.Z := CentralZ + PZ * P / (1.0 + E);
+  Result.HasApoapsis := E < 1.0;
+  if Result.HasApoapsis then
+  begin
+    Result.Apoapsis.X := CentralX - PX * P / (1.0 - E);
+    Result.Apoapsis.Y := CentralY - PY * P / (1.0 - E);
+    Result.Apoapsis.Z := CentralZ - PZ * P / (1.0 - E);
+  end;
+
   if E >= 1.0 then
     NuLimit := ArcCos(-1.0 / E) - 0.01;
 
@@ -376,7 +410,6 @@ begin
       FBodyVisible[I] := True;
   end;
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
-  if FShowOrbitPaths then
   begin
     SetLength(FOrbitPaths, AState.BodyCount);
     for I := 0 to AState.BodyCount - 1 do
@@ -404,11 +437,12 @@ begin
       if (CentralIndex >= 0) and (CentralIndex <> I) then
         FOrbitPaths[I] := BuildOrbitPath(AState, CentralIndex, I)
       else
+      begin
         FOrbitPaths[I].Points := nil;
+        FOrbitPaths[I].HasApoapsis := False;
+      end;
     end;
-  end
-  else
-    FOrbitPaths := nil;
+  end;
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
   FTrajectories := Copy(ATrajectories, 0, Length(ATrajectories));
@@ -612,10 +646,16 @@ begin
     Canvas.LineTo(ClientWidth, LCenter.Y);
   end;
 
-  if FShowOrbitPaths then
+  if FOrbitDisplayMode <> odmHidden then
     for I := 0 to High(FOrbitPaths) do
     begin
       if not IsBodyVisible(I) or (Length(FOrbitPaths[I].Points) < 2) then
+        Continue;
+      if (FBodyInfo[I].Kind = bkNaturalSatellite) and
+         not FShowSatelliteOrbitPaths then
+        Continue;
+      if (FOrbitDisplayMode = odmSelected) and
+         (I <> FSelectedBodyIndex) then
         Continue;
       SetLength(LOrbitPoints, Length(FOrbitPaths[I].Points));
       for J := 0 to High(FOrbitPaths[I].Points) do
@@ -657,6 +697,43 @@ begin
       else
         Canvas.Polyline(LOrbitPoints);
     end;
+
+  if FShowApsisMarkers and (FOrbitDisplayMode <> odmHidden) and
+     (FSelectedBodyIndex >= 0) and
+     (FSelectedBodyIndex < Length(FOrbitPaths)) and
+     (Length(FOrbitPaths[FSelectedBodyIndex].Points) >= 2) and
+     IsBodyVisible(FSelectedBodyIndex) and
+     ((FBodyInfo[FSelectedBodyIndex].Kind <> bkNaturalSatellite) or
+      FShowSatelliteOrbitPaths) then
+  begin
+    LCenter := WorldToScreen(
+      FOrbitPaths[FSelectedBodyIndex].Periapsis.X - LReferenceX,
+      FOrbitPaths[FSelectedBodyIndex].Periapsis.Y - LReferenceY);
+    Canvas.Pen.Color := RGB(80, 255, 150);
+    Canvas.Brush.Color := RGB(80, 255, 150);
+    Canvas.Pen.Width := 1;
+    Canvas.Ellipse(LCenter.X - 5, LCenter.Y - 5,
+      LCenter.X + 6, LCenter.Y + 6);
+    Canvas.Font.Color := RGB(120, 255, 175);
+    Canvas.Font.Size := 8;
+    Canvas.Brush.Style := bsClear;
+    Canvas.TextOut(LCenter.X + 8, LCenter.Y - 14, 'Periapsis');
+
+    if FOrbitPaths[FSelectedBodyIndex].HasApoapsis then
+    begin
+      LCenter := WorldToScreen(
+        FOrbitPaths[FSelectedBodyIndex].Apoapsis.X - LReferenceX,
+        FOrbitPaths[FSelectedBodyIndex].Apoapsis.Y - LReferenceY);
+      Canvas.Pen.Color := RGB(255, 170, 90);
+      Canvas.Brush.Color := RGB(255, 170, 90);
+      Canvas.Ellipse(LCenter.X - 5, LCenter.Y - 5,
+        LCenter.X + 6, LCenter.Y + 6);
+      Canvas.Font.Color := RGB(255, 190, 120);
+      Canvas.TextOut(LCenter.X + 8, LCenter.Y - 14, 'Apoapsis');
+    end;
+    Canvas.Brush.Style := bsSolid;
+    Canvas.Pen.Width := 1;
+  end;
 
   Canvas.Pen.Style := psSolid;
   Canvas.Pen.Width := 1;
