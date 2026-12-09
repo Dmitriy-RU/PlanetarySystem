@@ -107,9 +107,15 @@ begin
       if Restored.CentralStarId <> Star.Id then
         raise Exception.Create('Central star ID changed after JSON round-trip.');
 
-       if Restored.FindBody(Planet.Id).Orbit.Eccentricity <>
-          0.10000000000000002 then
-         raise Exception.Create('Scenario JSON round-trip lost Double precision.');
+      if Restored.FindBody(Planet.Id).Orbit.Eccentricity <>
+        0.10000000000000002 then
+        raise Exception.CreateFmt(
+          'Scenario JSON round-trip lost Double precision. ' +
+          'Expected 0.10000000000000002, got %s. JSON: %s',
+          [DoubleToStringRoundTrip(
+             Restored.FindBody(Planet.Id).Orbit.Eccentricity,
+             TFormatSettings.Invariant),
+           JSONBefore]);
 
       if Restored.ToJSON <> JSONBefore then
         raise Exception.Create(
