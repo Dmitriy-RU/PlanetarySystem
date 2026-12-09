@@ -69,6 +69,12 @@ type
     FResetViewButton: TButton;
     FCreatePlanetButton: TButton;
     FCreateSatelliteButton: TButton;
+    FOrbitDisplayCombo: TComboBox;
+    FShowSatelliteOrbitsCheck: TCheckBox;
+    FShowApsisMarkersCheck: TCheckBox;
+    procedure OrbitDisplayChange(Sender: TObject);
+    procedure ShowSatelliteOrbitsChange(Sender: TObject);
+    procedure ShowApsisMarkersChange(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
       var AValues: array of string): Boolean;
@@ -515,6 +521,30 @@ begin
   FCreateSatelliteButton.Enabled := False;
   FCreateSatelliteButton.OnClick := WorkspaceCreateSatelliteClick;
 
+  FOrbitDisplayCombo := TComboBox.Create(Self);
+  FOrbitDisplayCombo.Parent := FToolbar;
+  FOrbitDisplayCombo.SetBounds(362, 8, 142, 26);
+  FOrbitDisplayCombo.Style := csDropDownList;
+  FOrbitDisplayCombo.Items.Add('All orbits');
+  FOrbitDisplayCombo.Items.Add('Selected orbit');
+  FOrbitDisplayCombo.Items.Add('No orbits');
+  FOrbitDisplayCombo.ItemIndex := 0;
+  FOrbitDisplayCombo.OnChange := OrbitDisplayChange;
+
+  FShowSatelliteOrbitsCheck := TCheckBox.Create(Self);
+  FShowSatelliteOrbitsCheck.Parent := FToolbar;
+  FShowSatelliteOrbitsCheck.SetBounds(514, 10, 118, 22);
+  FShowSatelliteOrbitsCheck.Caption := 'Satellite orbits';
+  FShowSatelliteOrbitsCheck.Checked := True;
+  FShowSatelliteOrbitsCheck.OnClick := ShowSatelliteOrbitsChange;
+
+  FShowApsisMarkersCheck := TCheckBox.Create(Self);
+  FShowApsisMarkersCheck.Parent := FToolbar;
+  FShowApsisMarkersCheck.SetBounds(638, 10, 112, 22);
+  FShowApsisMarkersCheck.Caption := 'Apsis markers';
+  FShowApsisMarkersCheck.Checked := True;
+  FShowApsisMarkersCheck.OnClick := ShowApsisMarkersChange;
+
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := Self;
   FStatusBar.Align := alBottom;
@@ -578,7 +608,9 @@ begin
   FWorkspaceSplitter.ResizeStyle := rsUpdate;
 
   FView := TSystemView.Create(Self);
-  FView.SetOrbitPathsVisible(True);
+  FView.SetOrbitDisplayMode(odmAll);
+  FView.SetSatelliteOrbitPathsVisible(True);
+  FView.SetApsisMarkersVisible(True);
   FView.Parent := FMainContentPanel;
   FView.Align := alClient;
   FView.OnBodySelected := ViewBodySelected;
@@ -622,6 +654,26 @@ begin
   UpdateScenarioDocumentCaption;
 end;
 
+
+procedure TForm1.OrbitDisplayChange(Sender: TObject);
+begin
+  case FOrbitDisplayCombo.ItemIndex of
+    0: FView.SetOrbitDisplayMode(odmAll);
+    1: FView.SetOrbitDisplayMode(odmSelected);
+  else
+    FView.SetOrbitDisplayMode(odmHidden);
+  end;
+end;
+
+procedure TForm1.ShowSatelliteOrbitsChange(Sender: TObject);
+begin
+  FView.SetSatelliteOrbitPathsVisible(FShowSatelliteOrbitsCheck.Checked);
+end;
+
+procedure TForm1.ShowApsisMarkersChange(Sender: TObject);
+begin
+  FView.SetApsisMarkersVisible(FShowApsisMarkersCheck.Checked);
+end;
 
 procedure TForm1.ObjectTreeChange(Sender: TObject; Node: TTreeNode);
 var
