@@ -28,6 +28,7 @@ type
     FPositionY: TArray<TDistanceAU>;
     FTrajectories: TTrajectorySnapshot;
     FOrbitPaths: TArray<TOrbitPath>;
+    FShowOrbitPaths: Boolean;
     FCurrentTimeDays: Double;
     FHistoryDays: Double;
     FCameraX: Double;
@@ -73,6 +74,7 @@ type
       const AHistoryDays: Double);
     procedure ResetCamera;
     procedure SetPlacementMode(const AEnabled: Boolean);
+    procedure SetOrbitPathsVisible(const AVisible: Boolean);
     procedure SetHillRadiusOverlay(const ABodyIndex: Integer;
       const ARadiusAU: Double);
     procedure SetReferenceBodyIndex(const ABodyIndex: Integer);
@@ -110,6 +112,7 @@ begin
   FCameraY := 0.0;
   FPlacementMode := False;
   FPlacementPreviewVisible := False;
+  FShowOrbitPaths := False;
   FHillOverlayBodyIndex := -1;
   FHillOverlayRadiusAU := 0.0;
   Cursor := crCross;
@@ -157,6 +160,12 @@ begin
     Cursor := crCross
   else if not FDragging then
     Cursor := crCross;
+  Invalidate;
+end;
+
+procedure TSystemView.SetOrbitPathsVisible(const AVisible: Boolean);
+begin
+  FShowOrbitPaths := AVisible;
   Invalidate;
 end;
 
@@ -579,6 +588,8 @@ var
   LScalePixels: Integer;
   LScaleLabel: string;
   LReferenceX, LReferenceY: Double;
+  LOrbitIndex: Integer;
+  LOrbitPoints: TArray<TPoint>;
 begin
   Canvas.Brush.Color := clBlack;
   ReferencePositionAtTime(FCurrentTimeDays, LReferenceX, LReferenceY);
@@ -598,6 +609,55 @@ begin
     Canvas.MoveTo(0, LCenter.Y);
     Canvas.LineTo(ClientWidth, LCenter.Y);
   end;
+
+  if FShowOrbitPaths then
+    for I := 0 to High(FOrbitPaths) do
+    begin
+      if not IsBodyVisible(I) or (Length(FOrbitPaths[I].Points) < 2) then
+        Continue;
+      SetLength(LOrbitPoints, Length(FOrbitPaths[I].Points));
+      for J := 0 to High(FOrbitPaths[I].Points) do
+        LOrbitPoints[J] := WorldToScreen(
+          FOrbitPaths[I].Points[J].X - LReferenceX,
+          FOrbitPaths[I].Points[J].Y - LReferenceY);
+
+      if I = FSelectedBodyIndex then
+      begin
+        Canvas.Pen.Color := clYellow;
+        Canvas.Pen.Width := 2;
+        Canvas.Pen.Style := psSolid;
+      end
+      else
+      begin
+        Canvas.Pen.Color := BodyColor(FBodyInfo[I].Kind);
+        Canvas.Pen.Width := 1;
+        Canvas.Pen.Style := psDot;
+      end;
+
+      if FZoom > 10000.0 then
+      begin
+        for LOrbitIndex := 1 to High(LOrbitPoints) do
+          if (LOrbitPoints[LOrbitIndex - 1].X >= 0) and
+             (LOrbitPoints[LOrbitIndex - 1].X < ClientWidth) and
+             (LOrbitPoints[LOrbitIndex - 1].Y >= 0) and
+             (LOrbitPoints[LOrbitIndex - 1].Y < ClientHeight) and
+             (LOrbitPoints[LOrbitIndex].X >= 0) and
+             (LOrbitPoints[LOrbitIndex].X < ClientWidth) and
+             (LOrbitPoints[LOrbitIndex].Y >= 0) and
+             (LOrbitPoints[LOrbitIndex].Y < ClientHeight) then
+          begin
+            Canvas.MoveTo(LOrbitPoints[LOrbitIndex - 1].X,
+              LOrbitPoints[LOrbitIndex - 1].Y);
+            Canvas.LineTo(LOrbitPoints[LOrbitIndex].X,
+              LOrbitPoints[LOrbitIndex].Y);
+          end;
+      end
+      else
+        Canvas.Polyline(LOrbitPoints);
+    end;
+
+  Canvas.Pen.Style := psSolid;
+  Canvas.Pen.Width := 1;
 
   LCutoffTime := FCurrentTimeDays - FHistoryDays;
   for I := 0 to High(FTrajectories) do
