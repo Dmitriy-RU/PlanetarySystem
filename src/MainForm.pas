@@ -147,6 +147,7 @@ var
   IsKeplerian: Boolean;
   SizeMode: Integer;
   I: Integer;
+  RowTop: Integer;
 begin
   IsKeplerian := FOrbitMode.ItemIndex = 0;
   SizeMode := FSizeMode.ItemIndex;
@@ -171,6 +172,27 @@ begin
     FLabels[I].Visible := not IsKeplerian;
     FEdits[I].Visible := not IsKeplerian;
   end;
+
+  // Reflow visible rows so hidden fields do not leave empty vertical gaps.
+  RowTop := 12;
+  for I := 0 to 16 do
+    if FLabels[I].Visible then
+    begin
+      FLabels[I].SetBounds(FLabels[I].Left, RowTop + 2,
+        FLabels[I].Width, FLabels[I].Height);
+
+      if I = 3 then
+        FOrbitMode.SetBounds(FOrbitMode.Left, RowTop,
+          FOrbitMode.Width, FOrbitMode.Height)
+      else if I = 4 then
+        FSizeMode.SetBounds(FSizeMode.Left, RowTop,
+          FSizeMode.Width, FSizeMode.Height)
+      else
+        FEdits[I].SetBounds(FEdits[I].Left, RowTop,
+          FEdits[I].Width, FEdits[I].Height);
+
+      Inc(RowTop, 30);
+    end;
 end;
 
 class function TBodyPropertiesDialog.Execute(AOwner: TComponent;
