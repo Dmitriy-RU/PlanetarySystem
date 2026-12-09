@@ -372,34 +372,39 @@ begin
       FBodyVisible[I] := True;
   end;
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
-  SetLength(FOrbitPaths, AState.BodyCount);
-  for I := 0 to AState.BodyCount - 1 do
+  if FShowOrbitPaths then
   begin
-    CentralIndex := -1;
-    if AState.BodyInfo[I].ParentBodyId <> 0 then
+    SetLength(FOrbitPaths, AState.BodyCount);
+    for I := 0 to AState.BodyCount - 1 do
     begin
-      for CentralIndex := 0 to AState.BodyCount - 1 do
-        if AState.BodyInfo[CentralIndex].Id = AState.BodyInfo[I].ParentBodyId then
-          Break;
-      if CentralIndex >= AState.BodyCount then
-        CentralIndex := -1
-      else if AState.BodyInfo[CentralIndex].Id <>
-        AState.BodyInfo[I].ParentBodyId then
-        CentralIndex := -1;
-    end
-    else if AState.BodyInfo[I].Kind <> bkStar then
-    begin
-      for CentralIndex := 0 to AState.BodyCount - 1 do
-        if AState.BodyInfo[CentralIndex].Kind = bkStar then
-          Break;
-      if CentralIndex >= AState.BodyCount then
-        CentralIndex := -1;
+      CentralIndex := -1;
+      if AState.BodyInfo[I].ParentBodyId <> 0 then
+      begin
+        for CentralIndex := 0 to AState.BodyCount - 1 do
+          if AState.BodyInfo[CentralIndex].Id = AState.BodyInfo[I].ParentBodyId then
+            Break;
+        if CentralIndex >= AState.BodyCount then
+          CentralIndex := -1
+        else if AState.BodyInfo[CentralIndex].Id <>
+          AState.BodyInfo[I].ParentBodyId then
+          CentralIndex := -1;
+      end
+      else if AState.BodyInfo[I].Kind <> bkStar then
+      begin
+        for CentralIndex := 0 to AState.BodyCount - 1 do
+          if AState.BodyInfo[CentralIndex].Kind = bkStar then
+            Break;
+        if CentralIndex >= AState.BodyCount then
+          CentralIndex := -1;
+      end;
+      if (CentralIndex >= 0) and (CentralIndex <> I) then
+        FOrbitPaths[I] := BuildOrbitPath(AState, CentralIndex, I)
+      else
+        FOrbitPaths[I].Points := nil;
     end;
-    if (CentralIndex >= 0) and (CentralIndex <> I) then
-      FOrbitPaths[I] := BuildOrbitPath(AState, CentralIndex, I)
-    else
-      FOrbitPaths[I].Points := nil;
-  end;
+  end
+  else
+    FOrbitPaths := nil;
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
   FTrajectories := Copy(ATrajectories, 0, Length(ATrajectories));
