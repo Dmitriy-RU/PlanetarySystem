@@ -44,6 +44,8 @@ type
     FPlacementPreviewVisible: Boolean;
     FPlacementWorldX: Double;
     FPlacementWorldY: Double;
+    FHillOverlayBodyIndex: Integer;
+    FHillOverlayRadiusAU: Double;
     procedure ScreenToWorld(const X, Y: Integer; out AX, AY: Double);
     function ReferencePositionAtTime(const ATimeDays: Double;
       out AX, AY: Double): Boolean;
@@ -66,6 +68,8 @@ type
       const AHistoryDays: Double);
     procedure ResetCamera;
     procedure SetPlacementMode(const AEnabled: Boolean);
+    procedure SetHillRadiusOverlay(const ABodyIndex: Integer;
+      const ARadiusAU: Double);
     procedure SetReferenceBodyIndex(const ABodyIndex: Integer);
     procedure SelectBodyByIndex(const ABodyIndex: Integer);
     procedure SetBodyVisible(const ABodyIndex: Integer; const AVisible: Boolean);
@@ -101,6 +105,8 @@ begin
   FCameraY := 0.0;
   FPlacementMode := False;
   FPlacementPreviewVisible := False;
+  FHillOverlayBodyIndex := -1;
+  FHillOverlayRadiusAU := 0.0;
   Cursor := crCross;
 end;
 
@@ -137,10 +143,33 @@ procedure TSystemView.SetPlacementMode(const AEnabled: Boolean);
 begin
   FPlacementMode := AEnabled;
   FPlacementPreviewVisible := False;
+  if not AEnabled then
+  begin
+    FHillOverlayBodyIndex := -1;
+    FHillOverlayRadiusAU := 0.0;
+  end;
   if AEnabled then
     Cursor := crCross
   else if not FDragging then
     Cursor := crCross;
+  Invalidate;
+end;
+
+procedure TSystemView.SetHillRadiusOverlay(const ABodyIndex: Integer;
+  const ARadiusAU: Double);
+begin
+  if (ABodyIndex >= 0) and (ABodyIndex < Length(FBodyInfo)) and
+     (ARadiusAU > 0.0) and not IsNan(ARadiusAU) and
+     not IsInfinite(ARadiusAU) then
+  begin
+    FHillOverlayBodyIndex := ABodyIndex;
+    FHillOverlayRadiusAU := ARadiusAU;
+  end
+  else
+  begin
+    FHillOverlayBodyIndex := -1;
+    FHillOverlayRadiusAU := 0.0;
+  end;
   Invalidate;
 end;
 
@@ -514,6 +543,32 @@ begin
     end
     else
       Canvas.Polyline(LPoints);
+  end;
+
+  if (FHillOverlayBodyIndex >= 0) and
+     (FHillOverlayBodyIndex < Length(FBodyInfo)) and
+     (FHillOverlayRadiusAU > 0.0) then
+  begin
+    LCenter := WorldToScreen(
+      FPositionX[FHillOverlayBodyIndex] - LReferenceX,
+      FPositionY[FHillOverlayBodyIndex] - LReferenceY);
+    LScalePixels := Round(FHillOverlayRadiusAU * FZoom);
+    if (LScalePixels > 1) and (LScalePixels < 1000000) then
+    begin
+      Canvas.Pen.Color := RGB(255, 170, 70);
+      Canvas.Pen.Width := 2;
+      Canvas.Pen.Style := psDash;
+      Canvas.Brush.Style := bsClear;
+      Canvas.Ellipse(LCenter.X - LScalePixels, LCenter.Y - LScalePixels,
+        LCenter.X + LScalePixels, LCenter.Y + LScalePixels);
+      Canvas.Brush.Style := bsSolid;
+      Canvas.Pen.Style := psSolid;
+      Canvas.Pen.Width := 1;
+      Canvas.Font.Color := RGB(255, 190, 110);
+      Canvas.Font.Size := 8;
+      Canvas.TextOut(LCenter.X + LScalePixels + 5,
+        LCenter.Y - 10, 'Hill radius');
+    end;
   end;
 
   ReferencePositionAtTime(FCurrentTimeDays, LReferenceX, LReferenceY);
