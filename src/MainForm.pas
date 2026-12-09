@@ -125,6 +125,178 @@ uses
   System.Math,
   Winapi.Windows;
 
+const
+  SolarMassPerEarthMass = 3.0034896149156E-6;
+  AUInMillionKilometers = 149.5978707;
+
+type
+  TBodyPropertiesDialog = class(TForm)
+  private
+    FLabels: array[0..16] of TLabel;
+    FEdits: array[0..16] of TEdit;
+    FOrbitMode: TComboBox;
+    FSizeMode: TComboBox;
+    procedure UpdateVisibility(Sender: TObject);
+  public
+    class function Execute(AOwner: TComponent; var AValues: array of string;
+      const APrompts: array of string): Boolean; static;
+  end;
+
+procedure TBodyPropertiesDialog.UpdateVisibility(Sender: TObject);
+var
+  IsKeplerian: Boolean;
+  SizeMode: Integer;
+  I: Integer;
+  RowTop: Integer;
+begin
+  IsKeplerian := FOrbitMode.ItemIndex = 0;
+  SizeMode := FSizeMode.ItemIndex;
+
+  FLabels[4].Visible := IsKeplerian;
+  FSizeMode.Visible := IsKeplerian;
+
+  for I := 5 to 8 do
+  begin
+    FLabels[I].Visible := IsKeplerian and
+      (((I = 5) and (SizeMode = 0)) or
+       ((I = 6) and (SizeMode = 1)) or
+       ((I = 7) and ((SizeMode = 2) or (SizeMode = 4))) or
+       ((I = 8) and ((SizeMode = 3) or (SizeMode = 4))));
+    FEdits[I].Visible := FLabels[I].Visible;
+  end;
+
+  FLabels[9].Visible := IsKeplerian;
+  FEdits[9].Visible := IsKeplerian;
+  for I := 13 to 16 do
+  begin
+    FLabels[I].Visible := not IsKeplerian;
+    FEdits[I].Visible := not IsKeplerian;
+  end;
+
+  // Reflow visible rows so hidden fields do not leave empty vertical gaps.
+  RowTop := 12;
+  for I := 0 to 16 do
+    if FLabels[I].Visible then
+    begin
+      FLabels[I].SetBounds(FLabels[I].Left, RowTop + 2,
+        FLabels[I].Width, FLabels[I].Height);
+
+      if I = 3 then
+        FOrbitMode.SetBounds(FOrbitMode.Left, RowTop,
+          FOrbitMode.Width, FOrbitMode.Height)
+      else if I = 4 then
+        FSizeMode.SetBounds(FSizeMode.Left, RowTop,
+          FSizeMode.Width, FSizeMode.Height)
+      else
+        FEdits[I].SetBounds(FEdits[I].Left, RowTop,
+          FEdits[I].Width, FEdits[I].Height);
+
+      Inc(RowTop, 30);
+    end;
+end;
+
+class function TBodyPropertiesDialog.Execute(AOwner: TComponent;
+  var AValues: array of string; const APrompts: array of string): Boolean;
+var
+  Dialog: TBodyPropertiesDialog;
+  OkButton, CancelButton: TButton;
+  I: Integer;
+begin
+  Result := False;
+  if (Length(AValues) < 17) or (Length(APrompts) < 17) then
+    Exit;
+
+  Dialog := TBodyPropertiesDialog.CreateNew(AOwner);
+  try
+    Dialog.BorderStyle := bsSizeable;
+    Dialog.Position := poOwnerFormCenter;
+    Dialog.Caption := 'Object properties and orbit';
+    Dialog.ClientWidth := 660;
+    Dialog.ClientHeight := 650;
+    Dialog.Constraints.MinWidth := 690;
+    Dialog.Constraints.MinHeight := 680;
+    Dialog.Font.Name := 'Segoe UI';
+    Dialog.Font.Size := 9;
+
+    for I := 0 to 16 do
+    begin
+      Dialog.FLabels[I] := TLabel.Create(Dialog);
+      Dialog.FLabels[I].Parent := Dialog;
+      Dialog.FLabels[I].SetBounds(12, 12 + I * 32, 310, 22);
+      Dialog.FLabels[I].Caption := APrompts[I];
+
+      if I = 3 then
+      begin
+        Dialog.FOrbitMode := TComboBox.Create(Dialog);
+        Dialog.FOrbitMode.Parent := Dialog;
+        Dialog.FOrbitMode.SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FOrbitMode.Anchors := [akLeft, akTop, akRight];
+        Dialog.FOrbitMode.Style := csDropDownList;
+        Dialog.FOrbitMode.Items.Add('Keplerian elements');
+        Dialog.FOrbitMode.Items.Add('Initial position and velocity');
+        Dialog.FOrbitMode.ItemIndex := StrToIntDef(AValues[I], 0);
+        Dialog.FOrbitMode.OnChange := Dialog.UpdateVisibility;
+      end
+      else if I = 4 then
+      begin
+        Dialog.FSizeMode := TComboBox.Create(Dialog);
+        Dialog.FSizeMode.Parent := Dialog;
+        Dialog.FSizeMode.SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FSizeMode.Anchors := [akLeft, akTop, akRight];
+        Dialog.FSizeMode.Style := csDropDownList;
+        Dialog.FSizeMode.Items.Add('Semi-major axis');
+        Dialog.FSizeMode.Items.Add('Orbital period');
+        Dialog.FSizeMode.Items.Add('Periapsis distance');
+        Dialog.FSizeMode.Items.Add('Apoapsis distance');
+        Dialog.FSizeMode.Items.Add('Periapsis and apoapsis');
+        Dialog.FSizeMode.ItemIndex := StrToIntDef(AValues[I], 0);
+        Dialog.FSizeMode.OnChange := Dialog.UpdateVisibility;
+      end
+      else
+      begin
+        Dialog.FEdits[I] := TEdit.Create(Dialog);
+        Dialog.FEdits[I].Parent := Dialog;
+        Dialog.FEdits[I].SetBounds(330, 8 + I * 32, 316, 26);
+        Dialog.FEdits[I].Anchors := [akLeft, akTop, akRight];
+        Dialog.FEdits[I].Text := AValues[I];
+      end;
+    end;
+
+    OkButton := TButton.Create(Dialog);
+    OkButton.Parent := Dialog;
+    OkButton.SetBounds(454, 600, 90, 30);
+    OkButton.Anchors := [akRight, akBottom];
+    OkButton.Caption := 'OK';
+    OkButton.ModalResult := mrOk;
+    OkButton.Default := True;
+
+    CancelButton := TButton.Create(Dialog);
+    CancelButton.Parent := Dialog;
+    CancelButton.SetBounds(554, 600, 90, 30);
+    CancelButton.Anchors := [akRight, akBottom];
+    CancelButton.Caption := 'Cancel';
+    CancelButton.ModalResult := mrCancel;
+    CancelButton.Cancel := True;
+
+    Dialog.UpdateVisibility(nil);
+    Dialog.ActiveControl := Dialog.FEdits[0];
+    if Dialog.ShowModal = mrOk then
+    begin
+      for I := 0 to 16 do
+        if I = 3 then
+          AValues[I] := IntToStr(Dialog.FOrbitMode.ItemIndex)
+        else if I = 4 then
+          AValues[I] := IntToStr(Dialog.FSizeMode.ItemIndex)
+        else
+          AValues[I] := Dialog.FEdits[I].Text;
+      Result := True;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+
 destructor TForm1.Destroy;
 begin
   SaveWindowPlacement(Self, 'Main');
@@ -645,7 +817,7 @@ function TForm1.ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
   var AValues: array of string): Boolean;
 const
   Prompts: array[0..6] of string = (
-    'Name', 'Mass (solar masses)', 'Physical radius (AU)',
+    'Name', 'Mass (Earth masses)', 'Physical radius (AU)',
     '', 'Eccentricity (0 to less than 1)', 'Inclination (degrees)',
     'Argument of periapsis (degrees)');
 var
@@ -793,7 +965,7 @@ begin
   end;
   FS := TFormatSettings.Invariant;
   Values[0] := 'Earth';
-  Values[1] := '0.000003003';
+  Values[1] := '1.0';
   Values[2] := '0.0000426';
   Values[3] := DoubleToStringRoundTrip(ClickDistanceAU, FS);
   Values[4] := '0.0167';
@@ -824,6 +996,8 @@ begin
       mtError, [mbOK], 0);
     Exit;
   end;
+
+  MassSolar := MassSolar * SolarMassPerEarthMass;
 
   TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
     DegToRad(ArgumentPeriapsisDeg);
@@ -1017,7 +1191,7 @@ begin
     Body := FScenario.Bodies[BodyIndex];
     Orbit := Body.Orbit;
     Values[0] := Body.Name;
-    Values[1] := DoubleToStringRoundTrip(Body.MassSolar, FS);
+    Values[1] := DoubleToStringRoundTrip(Body.MassSolar / SolarMassPerEarthMass, FS);
     Values[2] := DoubleToStringRoundTrip(Body.PhysicalRadiusAU, FS);
     if Orbit.Mode = somKeplerianElements then
       ModeValue := 0
@@ -1025,15 +1199,15 @@ begin
       ModeValue := 1;
     Values[3] := IntToStr(ModeValue);
     Values[4] := IntToStr(Ord(Orbit.SizeMode));
-    Values[5] := DoubleToStringRoundTrip(Orbit.SemiMajorAxisAU, FS);
+    Values[5] := DoubleToStringRoundTrip(Orbit.SemiMajorAxisAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
     Values[6] := DoubleToStringRoundTrip(Orbit.PeriodDays, FS);
-    Values[7] := DoubleToStringRoundTrip(Orbit.PeriapsisAU, FS);
-    Values[8] := DoubleToStringRoundTrip(Orbit.ApoapsisAU, FS);
+    Values[7] := DoubleToStringRoundTrip(Orbit.PeriapsisAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
+    Values[8] := DoubleToStringRoundTrip(Orbit.ApoapsisAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
     Values[9] := DoubleToStringRoundTrip(Orbit.Eccentricity, FS);
     Values[10] := DoubleToStringRoundTrip(RadToDeg(Orbit.InclinationRad), FS);
     Values[11] := DoubleToStringRoundTrip(RadToDeg(Orbit.ArgumentPeriapsisRad), FS);
     Values[12] := DoubleToStringRoundTrip(RadToDeg(Orbit.TrueAnomalyRad), FS);
-    Values[13] := DoubleToStringRoundTrip(Orbit.InitialRadiusAU, FS);
+    Values[13] := DoubleToStringRoundTrip(Orbit.InitialRadiusAU * IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0), FS);
     Values[14] := DoubleToStringRoundTrip(Orbit.InitialSpeedAUPerDay, FS);
     Values[15] := DoubleToStringRoundTrip(Orbit.DirectionAngleDeg, FS);
     if Orbit.Prograde then
@@ -1042,23 +1216,35 @@ begin
       Values[16] := '0';
 
     Prompts[0] := 'Name';
-    Prompts[1] := 'Mass (solar masses)';
+    Prompts[1] := 'Mass (Earth masses)';
     Prompts[2] := 'Physical radius (AU)';
-    Prompts[3] := 'Orbit mode (0=Keplerian, 1=initial velocity)';
-    Prompts[4] := 'Size mode (0=a, 1=period, 2=periapsis, 3=apoapsis, 4=both)';
-    Prompts[5] := 'Semi-major axis (AU; negative for hyperbolic)';
+    Prompts[3] := 'Orbit definition';
+    Prompts[4] := 'Define orbit size by';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[5] := 'Semi-major axis (million km; negative for hyperbolic)'
+    else
+      Prompts[5] := 'Semi-major axis (AU; negative for hyperbolic)';
     Prompts[6] := 'Orbital period (days; elliptic only)';
-    Prompts[7] := 'Periapsis distance (AU)';
-    Prompts[8] := 'Apoapsis distance (AU; elliptic only)';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[7] := 'Periapsis distance (million km)'
+    else
+      Prompts[7] := 'Periapsis distance (AU)';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[8] := 'Apoapsis distance (million km; elliptic only)'
+    else
+      Prompts[8] := 'Apoapsis distance (AU; elliptic only)';
     Prompts[9] := 'Eccentricity (e >= 0; e <> 1 for semi-major axis)';
     Prompts[10] := 'Inclination (degrees, 0..180)';
     Prompts[11] := 'Argument of periapsis (degrees)';
     Prompts[12] := 'True anomaly (degrees)';
-    Prompts[13] := 'Initial radius from parent (AU)';
+    if Body.Kind = bkNaturalSatellite then
+      Prompts[13] := 'Initial radius from parent (million km)'
+    else
+      Prompts[13] := 'Initial radius from star (AU)';
     Prompts[14] := 'Initial speed (AU/day)';
     Prompts[15] := 'Direction angle (degrees: 0 outward, 90 tangential, 180 inward)';
     Prompts[16] := 'Prograde (1) / retrograde (0)';
-    if not InputQuery('Object properties and orbit', Prompts, Values) then
+    if not TBodyPropertiesDialog.Execute(Self, Values, Prompts) then
       Exit;
 
     if (Trim(Values[0]) = '') or
@@ -1091,6 +1277,7 @@ begin
       Exit;
     end;
 
+    MassSolar := MassSolar * SolarMassPerEarthMass;
     Orbit := Body.Orbit;
     Orbit.Mode := TScenarioOrbitMode(ModeValue);
     Orbit.InclinationRad := DegToRad(InclinationDeg);
@@ -1119,7 +1306,7 @@ begin
             Exit;
           end
           else
-            Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
+            Orbit.SemiMajorAxisAU := SemiMajorAxisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
         osmPeriod:
           if not TryStrToFloat(Trim(Values[6]), PeriodDays, FS) or
              IsNan(PeriodDays) or IsInfinite(PeriodDays) then
@@ -1137,7 +1324,7 @@ begin
             Exit;
           end
           else
-            Orbit.PeriapsisAU := PeriapsisAU;
+            Orbit.PeriapsisAU := PeriapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
         osmApoapsis:
           if not TryStrToFloat(Trim(Values[8]), ApoapsisAU, FS) or
              IsNan(ApoapsisAU) or IsInfinite(ApoapsisAU) then
@@ -1146,7 +1333,7 @@ begin
             Exit;
           end
           else
-            Orbit.ApoapsisAU := ApoapsisAU;
+            Orbit.ApoapsisAU := ApoapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
         osmPeriapsisAndApoapsis:
           begin
             if not TryStrToFloat(Trim(Values[7]), PeriapsisAU, FS) or
@@ -1159,8 +1346,8 @@ begin
                 mtError, [mbOK], 0);
               Exit;
             end;
-            Orbit.PeriapsisAU := PeriapsisAU;
-            Orbit.ApoapsisAU := ApoapsisAU;
+            Orbit.PeriapsisAU := PeriapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
+            Orbit.ApoapsisAU := ApoapsisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
             Orbit.Eccentricity :=
               (ApoapsisAU - PeriapsisAU) / (ApoapsisAU + PeriapsisAU);
           end;
@@ -1181,7 +1368,7 @@ begin
           mtError, [mbOK], 0);
         Exit;
       end;
-      Orbit.InitialRadiusAU := InitialRadiusAU;
+      Orbit.InitialRadiusAU := InitialRadiusAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
       Orbit.InitialSpeedAUPerDay := InitialSpeedAUPerDay;
       Orbit.DirectionAngleDeg := DirectionAngleDeg;
       Orbit.Prograde := ProgradeValue = 1;
@@ -1292,14 +1479,14 @@ begin
 
   FS := TFormatSettings.Invariant;
   Values[0] := 'Moon';
-  Values[1] := '0.00000003694';
+  Values[1] := '0.0123';
   Values[2] := '0.000011614';
-  Values[3] := DoubleToStringRoundTrip(ClickDistanceAU, FS);
+  Values[3] := DoubleToStringRoundTrip(ClickDistanceAU * AUInMillionKilometers, FS);
   Values[4] := '0.0549';
   Values[5] := '5.145';
   Values[6] := '0.0';
   if not ShowBodyCreationDialog('Create natural satellite',
-    'Initial distance from planet (AU)', Values) then
+    'Initial distance from planet (million km)', Values) then
     Exit;
 
   if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
@@ -1323,6 +1510,9 @@ begin
       mtError, [mbOK], 0);
     Exit;
   end;
+
+  InitialDistanceAU := InitialDistanceAU / AUInMillionKilometers;
+  MassSolar := MassSolar * SolarMassPerEarthMass;
 
   TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
     DegToRad(ArgumentPeriapsisDeg);
@@ -1350,9 +1540,10 @@ begin
        (HillRadiusAU > 0.0) and
        (SatelliteApoapsisAU > 0.5 * HillRadiusAU) then
       if MessageDlg(Format(
-        'The satellite apoapsis (%.6g AU) exceeds half the estimated Hill radius of the parent planet (%.6g AU). ' +
+        'The satellite apoapsis (%.6g million km) exceeds half the estimated Hill radius of the parent planet (%.6g million km). ' +
         'The orbit may be unstable under the star''s perturbations. Create it anyway?',
-        [SatelliteApoapsisAU, HillRadiusAU]),
+        [SatelliteApoapsisAU * AUInMillionKilometers,
+         HillRadiusAU * AUInMillionKilometers]),
         mtWarning, [mbYes, mbNo], 0) <> mrYes then
         Exit;
   end;
