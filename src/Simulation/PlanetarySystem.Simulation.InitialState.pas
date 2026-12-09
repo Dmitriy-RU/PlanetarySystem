@@ -254,6 +254,7 @@ begin
         Result.BodyInfo[I].Id := Body.Id;
         Result.BodyInfo[I].Name := Body.Name;
         Result.BodyInfo[I].Kind := Body.Kind;
+        Result.BodyInfo[I].ParentBodyId := Body.ParentBodyId;
         Result.MassSolar[I] := Body.MassSolar;
         Result.RadiusAU[I] := Body.PhysicalRadiusAU;
         BodyIndexById.Add(UInt64(Body.Id), I);

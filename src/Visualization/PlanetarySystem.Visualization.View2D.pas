@@ -17,12 +17,18 @@ type
   TWorkspaceContextEvent = procedure(Sender: TObject; X, Y: Integer) of object;
   TWorkspaceClickEvent = procedure(Sender: TObject; AWorldX, AWorldY: Double) of object;
 
+  TOrbitPath = record
+    Points: TArray<TVector3D>;
+  end;
+
   TSystemView = class(TCustomControl)
   private
     FBodyInfo: TArray<TBodyInfo>;
     FPositionX: TArray<TDistanceAU>;
     FPositionY: TArray<TDistanceAU>;
     FTrajectories: TTrajectorySnapshot;
+    FOrbitPaths: TArray<TOrbitPath>;
+    FShowOrbitPaths: Boolean;
     FCurrentTimeDays: Double;
     FHistoryDays: Double;
     FCameraX: Double;
@@ -68,6 +74,7 @@ type
       const AHistoryDays: Double);
     procedure ResetCamera;
     procedure SetPlacementMode(const AEnabled: Boolean);
+    procedure SetOrbitPathsVisible(const AVisible: Boolean);
     procedure SetHillRadiusOverlay(const ABodyIndex: Integer;
       const ARadiusAU: Double);
     procedure SetReferenceBodyIndex(const ABodyIndex: Integer);
@@ -105,6 +112,7 @@ begin
   FCameraY := 0.0;
   FPlacementMode := False;
   FPlacementPreviewVisible := False;
+  FShowOrbitPaths := False;
   FHillOverlayBodyIndex := -1;
   FHillOverlayRadiusAU := 0.0;
   Cursor := crCross;
@@ -152,6 +160,12 @@ begin
     Cursor := crCross
   else if not FDragging then
     Cursor := crCross;
+  Invalidate;
+end;
+
+procedure TSystemView.SetOrbitPathsVisible(const AVisible: Boolean);
+begin
+  FShowOrbitPaths := AVisible;
   Invalidate;
 end;
 
@@ -243,10 +257,115 @@ begin
   end;
 end;
 
+function BuildOrbitPath(const AState: TSystemState;
+  const ACentralIndex, AOrbitingIndex: Integer): TOrbitPath;
+var
+  RX, RY, RZ, VX, VY, VZ: Double;
+  HX, HY, HZ, H, EX, EY, EZ, E: Double;
+  PX, PY, PZ, QX, QY, QZ: Double;
+  Mu, P, R, Radius, Nu, NuLimit, Denominator, Angle: Double;
+  CentralX, CentralY, CentralZ: Double;
+  I, Count: Integer;
+begin
+  Result.Points := nil;
+  if (AState = nil) or (ACentralIndex < 0) or
+     (AOrbitingIndex < 0) or (ACentralIndex >= AState.BodyCount) or
+     (AOrbitingIndex >= AState.BodyCount) then
+    Exit;
+
+  RX := AState.PositionXAU[AOrbitingIndex] -
+    AState.PositionXAU[ACentralIndex];
+  RY := AState.PositionYAU[AOrbitingIndex] -
+    AState.PositionYAU[ACentralIndex];
+  RZ := AState.PositionZAU[AOrbitingIndex] -
+    AState.PositionZAU[ACentralIndex];
+  VX := AState.VelocityXAUPerDay[AOrbitingIndex] -
+    AState.VelocityXAUPerDay[ACentralIndex];
+  VY := AState.VelocityYAUPerDay[AOrbitingIndex] -
+    AState.VelocityYAUPerDay[ACentralIndex];
+  VZ := AState.VelocityZAUPerDay[AOrbitingIndex] -
+    AState.VelocityZAUPerDay[ACentralIndex];
+
+  Mu := GravitationalConstantAU3PerSolarMassDay2 *
+    (AState.MassSolar[ACentralIndex] + AState.MassSolar[AOrbitingIndex]);
+  if (Mu <= 0.0) or IsNan(Mu) or IsInfinite(Mu) then
+    Exit;
+
+  R := Sqrt(RX * RX + RY * RY + RZ * RZ);
+  if (R <= 0.0) or IsNan(R) or IsInfinite(R) then
+    Exit;
+
+  HX := RY * VZ - RZ * VY;
+  HY := RZ * VX - RX * VZ;
+  HZ := RX * VY - RY * VX;
+  H := Sqrt(HX * HX + HY * HY + HZ * HZ);
+  if (H <= 0.0) or IsNan(H) or IsInfinite(H) then
+    Exit;
+
+  EX := (VY * HZ - VZ * HY) / Mu - RX / R;
+  EY := (VZ * HX - VX * HZ) / Mu - RY / R;
+  EZ := (VX * HY - VY * HX) / Mu - RZ / R;
+  E := Sqrt(EX * EX + EY * EY + EZ * EZ);
+  if IsNan(E) or IsInfinite(E) then
+    Exit;
+
+  if E > 1.0E-10 then
+  begin
+    PX := EX / E;
+    PY := EY / E;
+    PZ := EZ / E;
+  end
+  else
+  begin
+    PX := RX / R;
+    PY := RY / R;
+    PZ := RZ / R;
+  end;
+
+  QX := (HY * PZ - HZ * PY) / H;
+  QY := (HZ * PX - HX * PZ) / H;
+  QZ := (HX * PY - HY * PX) / H;
+  P := H * H / Mu;
+  if (P <= 0.0) or IsNan(P) or IsInfinite(P) then
+    Exit;
+
+  CentralX := AState.PositionXAU[ACentralIndex];
+  CentralY := AState.PositionYAU[ACentralIndex];
+  CentralZ := AState.PositionZAU[ACentralIndex];
+
+  if E < 1.0 then
+    Count := 181
+  else
+    Count := 161;
+  SetLength(Result.Points, Count);
+
+  if E >= 1.0 then
+    NuLimit := ArcCos(-1.0 / E) - 0.01;
+
+  for I := 0 to Count - 1 do
+  begin
+    if E < 1.0 then
+      Nu := 2.0 * Pi * I / (Count - 1)
+    else
+      Nu := -NuLimit + 2.0 * NuLimit * I / (Count - 1);
+    Denominator := 1.0 + E * Cos(Nu);
+    if Denominator <= 0.0 then
+    begin
+      Result.Points := nil;
+      Exit;
+    end;
+    Radius := P / Denominator;
+    Angle := Radius * Cos(Nu);
+    Result.Points[I].X := CentralX + PX * Angle + QX * Radius * Sin(Nu);
+    Result.Points[I].Y := CentralY + PY * Angle + QY * Radius * Sin(Nu);
+    Result.Points[I].Z := CentralZ + PZ * Angle + QZ * Radius * Sin(Nu);
+  end;
+end;
+
 procedure TSystemView.UpdateState(const AState: TSystemState;
   const ATrajectories: TTrajectorySnapshot; const AHistoryDays: Double);
 var
-  I: Integer;
+  I, CentralIndex: Integer;
 begin
   if AState = nil then
     Exit;
@@ -257,6 +376,39 @@ begin
       FBodyVisible[I] := True;
   end;
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
+  if FShowOrbitPaths then
+  begin
+    SetLength(FOrbitPaths, AState.BodyCount);
+    for I := 0 to AState.BodyCount - 1 do
+    begin
+      CentralIndex := -1;
+      if AState.BodyInfo[I].ParentBodyId <> 0 then
+      begin
+        for CentralIndex := 0 to AState.BodyCount - 1 do
+          if AState.BodyInfo[CentralIndex].Id = AState.BodyInfo[I].ParentBodyId then
+            Break;
+        if CentralIndex >= AState.BodyCount then
+          CentralIndex := -1
+        else if AState.BodyInfo[CentralIndex].Id <>
+          AState.BodyInfo[I].ParentBodyId then
+          CentralIndex := -1;
+      end
+      else if AState.BodyInfo[I].Kind <> bkStar then
+      begin
+        for CentralIndex := 0 to AState.BodyCount - 1 do
+          if AState.BodyInfo[CentralIndex].Kind = bkStar then
+            Break;
+        if CentralIndex >= AState.BodyCount then
+          CentralIndex := -1;
+      end;
+      if (CentralIndex >= 0) and (CentralIndex <> I) then
+        FOrbitPaths[I] := BuildOrbitPath(AState, CentralIndex, I)
+      else
+        FOrbitPaths[I].Points := nil;
+    end;
+  end
+  else
+    FOrbitPaths := nil;
   FPositionX := Copy(AState.PositionXAU, 0, Length(AState.PositionXAU));
   FPositionY := Copy(AState.PositionYAU, 0, Length(AState.PositionYAU));
   FTrajectories := Copy(ATrajectories, 0, Length(ATrajectories));
@@ -438,6 +590,8 @@ var
   LScalePixels: Integer;
   LScaleLabel: string;
   LReferenceX, LReferenceY: Double;
+  LOrbitIndex: Integer;
+  LOrbitPoints: TArray<TPoint>;
 begin
   Canvas.Brush.Color := clBlack;
   ReferencePositionAtTime(FCurrentTimeDays, LReferenceX, LReferenceY);
@@ -457,6 +611,55 @@ begin
     Canvas.MoveTo(0, LCenter.Y);
     Canvas.LineTo(ClientWidth, LCenter.Y);
   end;
+
+  if FShowOrbitPaths then
+    for I := 0 to High(FOrbitPaths) do
+    begin
+      if not IsBodyVisible(I) or (Length(FOrbitPaths[I].Points) < 2) then
+        Continue;
+      SetLength(LOrbitPoints, Length(FOrbitPaths[I].Points));
+      for J := 0 to High(FOrbitPaths[I].Points) do
+        LOrbitPoints[J] := WorldToScreen(
+          FOrbitPaths[I].Points[J].X - LReferenceX,
+          FOrbitPaths[I].Points[J].Y - LReferenceY);
+
+      if I = FSelectedBodyIndex then
+      begin
+        Canvas.Pen.Color := clYellow;
+        Canvas.Pen.Width := 2;
+        Canvas.Pen.Style := psSolid;
+      end
+      else
+      begin
+        Canvas.Pen.Color := BodyColor(FBodyInfo[I].Kind);
+        Canvas.Pen.Width := 1;
+        Canvas.Pen.Style := psDot;
+      end;
+
+      if FZoom > 10000.0 then
+      begin
+        for LOrbitIndex := 1 to High(LOrbitPoints) do
+          if (LOrbitPoints[LOrbitIndex - 1].X >= 0) and
+             (LOrbitPoints[LOrbitIndex - 1].X < ClientWidth) and
+             (LOrbitPoints[LOrbitIndex - 1].Y >= 0) and
+             (LOrbitPoints[LOrbitIndex - 1].Y < ClientHeight) and
+             (LOrbitPoints[LOrbitIndex].X >= 0) and
+             (LOrbitPoints[LOrbitIndex].X < ClientWidth) and
+             (LOrbitPoints[LOrbitIndex].Y >= 0) and
+             (LOrbitPoints[LOrbitIndex].Y < ClientHeight) then
+          begin
+            Canvas.MoveTo(LOrbitPoints[LOrbitIndex - 1].X,
+              LOrbitPoints[LOrbitIndex - 1].Y);
+            Canvas.LineTo(LOrbitPoints[LOrbitIndex].X,
+              LOrbitPoints[LOrbitIndex].Y);
+          end;
+      end
+      else
+        Canvas.Polyline(LOrbitPoints);
+    end;
+
+  Canvas.Pen.Style := psSolid;
+  Canvas.Pen.Width := 1;
 
   LCutoffTime := FCurrentTimeDays - FHistoryDays;
   for I := 0 to High(FTrajectories) do

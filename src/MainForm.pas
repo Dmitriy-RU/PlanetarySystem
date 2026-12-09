@@ -578,6 +578,7 @@ begin
   FWorkspaceSplitter.ResizeStyle := rsUpdate;
 
   FView := TSystemView.Create(Self);
+  FView.SetOrbitPathsVisible(True);
   FView.Parent := FMainContentPanel;
   FView.Align := alClient;
   FView.OnBodySelected := ViewBodySelected;

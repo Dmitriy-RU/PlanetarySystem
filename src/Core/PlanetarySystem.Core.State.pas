@@ -10,6 +10,7 @@ type
     Id: TBodyId;
     Name: string;
     Kind: TBodyKind;
+    ParentBodyId: TBodyId;
   end;
 
   TSystemState = class
