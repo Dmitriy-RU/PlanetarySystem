@@ -66,6 +66,9 @@ type
     FStatusBar: TStatusBar;
     FUpdatingObjectSelection: Boolean;
     FResetViewButton: TButton;
+    FCreatePlanetButton: TButton;
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    function ShowPlanetPropertiesDialog(var AValues: array of string): Boolean;
     procedure ResetViewButtonClick(Sender: TObject);
     procedure NewScenarioClick(Sender: TObject);
     procedure OpenScenarioClick(Sender: TObject);
@@ -114,7 +117,8 @@ implementation
 {$R *.dfm}
 
 uses
-  System.Math;
+  System.Math,
+  Winapi.Windows;
 
 destructor TForm1.Destroy;
 begin
@@ -212,6 +216,8 @@ procedure TForm1.FormCreate(Sender: TObject);
 begin
   Caption := 'Planetary System Simulator';
   Position := poDesigned;
+  KeyPreview := True;
+  OnKeyDown := FormKeyDown;
 
   FMainMenu := TMainMenu.Create(Self);
   FFileMenu := TMenuItem.Create(FMainMenu);
@@ -253,6 +259,13 @@ begin
   FResetViewButton.SetBounds(8, 6, 90, 30);
   FResetViewButton.Caption := 'Reset view';
   FResetViewButton.OnClick := ResetViewButtonClick;
+
+  FCreatePlanetButton := TButton.Create(Self);
+  FCreatePlanetButton.Parent := FToolbar;
+  FCreatePlanetButton.SetBounds(108, 6, 112, 30);
+  FCreatePlanetButton.Caption := 'Create planet';
+  FCreatePlanetButton.Enabled := False;
+  FCreatePlanetButton.OnClick := WorkspaceCreatePlanetClick;
 
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := Self;
@@ -458,6 +471,8 @@ begin
     FCreatePlanetMode := False;
     FCreateSatelliteMode := False;
     FSatelliteParentIndex := -1;
+    FView.SetPlacementMode(False);
+    FCreatePlanetButton.Caption := 'Create planet';
     SetStatusMessage('Object placement cancelled');
     Exit;
   end;
@@ -569,6 +584,7 @@ begin
   try
     FScenario.AddCentralStar(Trim(Values[0]), MassSolar, PhysicalRadiusAU);
     RebuildEditorStateFromScenario;
+    FCreatePlanetButton.Enabled := True;
     MarkScenarioModified;
     SetStatusMessage('Central star created');
   except
@@ -578,12 +594,102 @@ begin
   end;
 end;
 
+procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (Key = VK_ESCAPE) and FCreatePlanetMode then
+  begin
+    FCreatePlanetMode := False;
+    FView.SetPlacementMode(False);
+    FCreatePlanetButton.Caption := 'Create planet';
+    SetStatusMessage('Planet placement cancelled');
+    Key := 0;
+  end;
+end;
+
+function TForm1.ShowPlanetPropertiesDialog(var AValues: array of string): Boolean;
+const
+  Prompts: array[0..6] of string = (
+    'Name', 'Mass (solar masses)', 'Physical radius (AU)',
+    'Initial distance from star (AU)', 'Eccentricity (0 to less than 1)',
+    'Inclination (degrees)', 'Argument of periapsis (degrees)');
+var
+  Dialog: TForm;
+  Labels: array[0..6] of TLabel;
+  Edits: array[0..6] of TEdit;
+  OkButton, CancelButton: TButton;
+  I: Integer;
+begin
+  Result := False;
+  if Length(AValues) < 7 then
+    Exit;
+
+  Dialog := TForm.Create(Self);
+  try
+    Dialog.BorderStyle := bsDialog;
+    Dialog.Position := poOwnerFormCenter;
+    Dialog.Caption := 'Create planet';
+    Dialog.ClientWidth := 470;
+    Dialog.ClientHeight := 330;
+    Dialog.Font.Name := 'Segoe UI';
+    Dialog.Font.Size := 9;
+
+    for I := 0 to 6 do
+    begin
+      Labels[I] := TLabel.Create(Dialog);
+      Labels[I].Parent := Dialog;
+      Labels[I].SetBounds(12, 14 + I * 38, 210, 22);
+      Labels[I].Caption := Prompts[I];
+
+      Edits[I] := TEdit.Create(Dialog);
+      Edits[I].Parent := Dialog;
+      Edits[I].SetBounds(228, 10 + I * 38, 228, 26);
+      Edits[I].Text := AValues[I];
+    end;
+
+    OkButton := TButton.Create(Dialog);
+    OkButton.Parent := Dialog;
+    OkButton.SetBounds(270, 284, 88, 30);
+    OkButton.Caption := 'OK';
+    OkButton.ModalResult := mrOk;
+    OkButton.Default := True;
+
+    CancelButton := TButton.Create(Dialog);
+    CancelButton.Parent := Dialog;
+    CancelButton.SetBounds(366, 284, 88, 30);
+    CancelButton.Caption := 'Cancel';
+    CancelButton.ModalResult := mrCancel;
+    CancelButton.Cancel := True;
+
+    Dialog.ActiveControl := Edits[0];
+    if Dialog.ShowModal = mrOk then
+    begin
+      for I := 0 to 6 do
+        AValues[I] := Edits[I].Text;
+      Result := True;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TForm1.WorkspaceCreatePlanetClick(Sender: TObject);
 begin
+  if FCreatePlanetMode then
+  begin
+    FCreatePlanetMode := False;
+    FView.SetPlacementMode(False);
+    FCreatePlanetButton.Caption := 'Create planet';
+    SetStatusMessage('Planet placement cancelled');
+    Exit;
+  end;
   if not Assigned(FScenario) or (FScenario.CentralStarId = 0) then
     Exit;
+  FCreateSatelliteMode := False;
   FCreatePlanetMode := True;
-  SetStatusMessage('Click the workspace to set the initial position; right-click to cancel');
+  FView.SetPlacementMode(True);
+  FCreatePlanetButton.Caption := 'Cancel placement';
+  SetStatusMessage('Move the pointer and click to place the planet; Esc cancels');
 end;
 
 procedure TForm1.WorkspaceClicked(Sender: TObject; AWorldX, AWorldY: Double);
@@ -597,13 +703,14 @@ begin
   if not FCreatePlanetMode then
     Exit;
   FCreatePlanetMode := False;
+  FView.SetPlacementMode(False);
+  FCreatePlanetButton.Caption := 'Create planet';
   CreatePlanetAt(AWorldX, AWorldY);
 end;
 
 procedure TForm1.CreatePlanetAt(const AWorldX, AWorldY: Double);
 var
   Values: array[0..6] of string;
-  Prompts: array[0..6] of string;
   FS: TFormatSettings;
   MassSolar, PhysicalRadiusAU, InitialDistanceAU, SemiMajorAxisAU,
     Eccentricity: Double;
@@ -649,14 +756,7 @@ begin
   Values[4] := '0.0167';
   Values[5] := '0.0';
   Values[6] := '0.0';
-  Prompts[0] := 'Name';
-  Prompts[1] := 'Mass (solar masses)';
-  Prompts[2] := 'Physical radius (AU)';
-  Prompts[3] := 'Initial distance from star (AU)';
-  Prompts[4] := 'Eccentricity (0 to less than 1)';
-  Prompts[5] := 'Inclination (degrees)';
-  Prompts[6] := 'Argument of periapsis (degrees)';
-  if not InputQuery('Create planet', Prompts, Values) then
+  if not ShowPlanetPropertiesDialog(Values) then
     Exit;
 
   if not TryStrToFloat(Trim(Values[1]), MassSolar, FS) or
@@ -1354,6 +1454,9 @@ begin
   FCreatePlanetMode := False;
   FCreateSatelliteMode := False;
   FSatelliteParentIndex := -1;
+  FView.SetPlacementMode(False);
+  FCreatePlanetButton.Caption := 'Create planet';
+  FCreatePlanetButton.Enabled := FScenario.CentralStarId <> 0;
   UpdateScenarioDocumentCaption;
 end;
 
