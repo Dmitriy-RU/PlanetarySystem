@@ -66,7 +66,6 @@ type
       const AHistoryDays: Double);
     procedure ResetCamera;
     procedure SetPlacementMode(const AEnabled: Boolean);
-    procedure SetPlacementPreview(const AX, AY: Double);
     procedure SetReferenceBodyIndex(const ABodyIndex: Integer);
     procedure SelectBodyByIndex(const ABodyIndex: Integer);
     procedure SetBodyVisible(const ABodyIndex: Integer; const AVisible: Boolean);
@@ -142,16 +141,6 @@ begin
     Cursor := crCross
   else if not FDragging then
     Cursor := crCross;
-  Invalidate;
-end;
-
-procedure TSystemView.SetPlacementPreview(const AX, AY: Double);
-begin
-  if not FPlacementMode then
-    Exit;
-  FPlacementWorldX := AX;
-  FPlacementWorldY := AY;
-  FPlacementPreviewVisible := True;
   Invalidate;
 end;
 
