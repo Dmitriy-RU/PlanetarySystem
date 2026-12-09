@@ -72,6 +72,7 @@ type
     function ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
       var AValues: array of string): Boolean;
     procedure UpdateCreateSatelliteButton;
+    function CalculateParentHillRadiusAU(const AParentIndex: Integer): Double;
     procedure ResetViewButtonClick(Sender: TObject);
     procedure NewScenarioClick(Sender: TObject);
     procedure OpenScenarioClick(Sender: TObject);
@@ -870,9 +871,53 @@ begin
   Candidate.Free;
 end;
 
+function TForm1.CalculateParentHillRadiusAU(
+  const AParentIndex: Integer): Double;
+var
+  CentralStarIndex, I: Integer;
+  ParentElements: TOrbitalElements;
+  ParentPeriapsisAU, ParentMassSolar, CentralStarMassSolar: Double;
+begin
+  Result := 0.0;
+  if not Assigned(FEditorState) or not Assigned(FScenario) or
+     (AParentIndex < 0) or (AParentIndex >= FEditorState.BodyCount) then
+    Exit;
+
+  CentralStarIndex := -1;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if FScenario.Bodies[I].Kind = bkStar then
+    begin
+      CentralStarIndex := I;
+      Break;
+    end;
+  if CentralStarIndex < 0 then
+    Exit;
+
+  ParentMassSolar := FEditorState.MassSolar[AParentIndex];
+  CentralStarMassSolar := FEditorState.MassSolar[CentralStarIndex];
+  if (ParentMassSolar <= 0.0) or (CentralStarMassSolar <= 0.0) then
+    Exit;
+
+  ParentElements := TOrbitalElementsCalculator.Calculate(
+    FEditorState, CentralStarIndex, AParentIndex);
+  if (ParentElements.Regime <> ortElliptic) or
+     not ParentElements.HasSemiMajorAxis then
+    Exit;
+
+  ParentPeriapsisAU := ParentElements.PeriapsisDistanceAU;
+  if ParentPeriapsisAU <= 0.0 then
+    Exit;
+
+  Result := ParentPeriapsisAU *
+    Power(ParentMassSolar / (3.0 * CentralStarMassSolar), 1.0 / 3.0);
+  if IsNan(Result) or IsInfinite(Result) or (Result <= 0.0) then
+    Result := 0.0;
+end;
+
 procedure TForm1.WorkspaceCreateSatelliteClick(Sender: TObject);
 var
   Node: TTreeNode;
+  HillRadiusAU: Double;
 begin
   if FCreateSatelliteMode then
   begin
@@ -895,6 +940,8 @@ begin
     Exit;
   FCreatePlanetMode := False;
   FCreateSatelliteMode := True;
+  HillRadiusAU := CalculateParentHillRadiusAU(FSatelliteParentIndex);
+  FView.SetHillRadiusOverlay(FSatelliteParentIndex, HillRadiusAU);
   FView.SetPlacementMode(True);
   FCreateSatelliteButton.Caption := 'Cancel placement';
   SetStatusMessage('Move the pointer and click to place the satellite; Esc cancels');
