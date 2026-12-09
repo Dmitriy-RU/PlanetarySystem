@@ -1213,9 +1213,6 @@ begin
     if Body.Kind = bkNaturalSatellite then
       Prompts[13] := 'Initial radius from parent (million km)'
     else
-      if Body.Kind = bkNaturalSatellite then
-      Prompts[13] := 'Initial radius from parent (million km)'
-    else
       Prompts[13] := 'Initial radius from star (AU)';
     Prompts[14] := 'Initial speed (AU/day)';
     Prompts[15] := 'Direction angle (degrees: 0 outward, 90 tangential, 180 inward)';
