@@ -264,6 +264,7 @@ begin
   FCreatePlanetButton.Parent := FToolbar;
   FCreatePlanetButton.SetBounds(108, 6, 112, 30);
   FCreatePlanetButton.Caption := 'Create planet';
+  FCreatePlanetButton.Enabled := False;
   FCreatePlanetButton.OnClick := WorkspaceCreatePlanetClick;
 
   FStatusBar := TStatusBar.Create(Self);
@@ -583,6 +584,7 @@ begin
   try
     FScenario.AddCentralStar(Trim(Values[0]), MassSolar, PhysicalRadiusAU);
     RebuildEditorStateFromScenario;
+    FCreatePlanetButton.Enabled := True;
     MarkScenarioModified;
     SetStatusMessage('Central star created');
   except
@@ -1452,6 +1454,9 @@ begin
   FCreatePlanetMode := False;
   FCreateSatelliteMode := False;
   FSatelliteParentIndex := -1;
+  FView.SetPlacementMode(False);
+  FCreatePlanetButton.Caption := 'Create planet';
+  FCreatePlanetButton.Enabled := FScenario.CentralStarId <> 0;
   UpdateScenarioDocumentCaption;
 end;
 
