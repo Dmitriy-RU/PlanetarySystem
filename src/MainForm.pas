@@ -117,7 +117,8 @@ implementation
 {$R *.dfm}
 
 uses
-  System.Math;
+  System.Math,
+  Winapi.Windows;
 
 destructor TForm1.Destroy;
 begin
@@ -708,7 +709,6 @@ end;
 procedure TForm1.CreatePlanetAt(const AWorldX, AWorldY: Double);
 var
   Values: array[0..6] of string;
-  Prompts: array[0..6] of string;
   FS: TFormatSettings;
   MassSolar, PhysicalRadiusAU, InitialDistanceAU, SemiMajorAxisAU,
     Eccentricity: Double;
