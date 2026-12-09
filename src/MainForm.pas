@@ -735,8 +735,11 @@ begin
   begin
     FCreateSatelliteMode := False;
     FView.SetPlacementMode(False);
+    FView.SetHillRadiusOverlay(FSatelliteParentIndex,
+      CalculateParentHillRadiusAU(FSatelliteParentIndex));
     FCreateSatelliteButton.Caption := 'Create satellite';
     CreateSatelliteAt(AWorldX, AWorldY);
+    FView.SetHillRadiusOverlay(-1, 0.0);
     Exit;
   end;
   if not FCreatePlanetMode then
