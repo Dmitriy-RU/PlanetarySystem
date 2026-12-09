@@ -6,6 +6,7 @@ uses
   System.SysUtils,
   System.Math,
   PlanetarySystem.Core.Types in '..\..\src\Core\PlanetarySystem.Core.Types.pas',
+  PlanetarySystem.Core.NumericFormat in '..\..\src\Core\PlanetarySystem.Core.NumericFormat.pas',
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Physics.Gravity.Direct in '..\..\src\Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas',
   PlanetarySystem.Physics.Events.Encounters in '..\..\src\Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas',

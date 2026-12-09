@@ -19,6 +19,7 @@ uses
   SimulationForm,
   PlanetarySystem.Core.State,
   PlanetarySystem.Core.Types,
+  PlanetarySystem.Core.NumericFormat,
   PlanetarySystem.Simulation.Scenario,
   PlanetarySystem.Simulation.ScenarioPersistence,
   PlanetarySystem.Simulation.InitialState,
@@ -794,7 +795,7 @@ begin
   Values[0] := 'Earth';
   Values[1] := '0.000003003';
   Values[2] := '0.0000426';
-  Values[3] := FloatToStr(ClickDistanceAU, FS);
+  Values[3] := DoubleToStringRoundTrip(ClickDistanceAU, FS);
   Values[4] := '0.0167';
   Values[5] := '0.0';
   Values[6] := '0.0';
@@ -989,8 +990,8 @@ begin
   if IsStar then
   begin
     BasicValues[0] := FScenario.Bodies[BodyIndex].Name;
-    BasicValues[1] := FloatToStr(FScenario.Bodies[BodyIndex].MassSolar, FS);
-    BasicValues[2] := FloatToStr(
+    BasicValues[1] := DoubleToStringRoundTrip(FScenario.Bodies[BodyIndex].MassSolar, FS);
+    BasicValues[2] := DoubleToStringRoundTrip(
       FScenario.Bodies[BodyIndex].PhysicalRadiusAU, FS);
     BasicPrompts[0] := 'Name';
     BasicPrompts[1] := 'Mass (solar masses)';
@@ -1016,25 +1017,25 @@ begin
     Body := FScenario.Bodies[BodyIndex];
     Orbit := Body.Orbit;
     Values[0] := Body.Name;
-    Values[1] := FloatToStr(Body.MassSolar, FS);
-    Values[2] := FloatToStr(Body.PhysicalRadiusAU, FS);
+    Values[1] := DoubleToStringRoundTrip(Body.MassSolar, FS);
+    Values[2] := DoubleToStringRoundTrip(Body.PhysicalRadiusAU, FS);
     if Orbit.Mode = somKeplerianElements then
       ModeValue := 0
     else
       ModeValue := 1;
     Values[3] := IntToStr(ModeValue);
     Values[4] := IntToStr(Ord(Orbit.SizeMode));
-    Values[5] := FloatToStr(Orbit.SemiMajorAxisAU, FS);
-    Values[6] := FloatToStr(Orbit.PeriodDays, FS);
-    Values[7] := FloatToStr(Orbit.PeriapsisAU, FS);
-    Values[8] := FloatToStr(Orbit.ApoapsisAU, FS);
-    Values[9] := FloatToStr(Orbit.Eccentricity, FS);
-    Values[10] := FloatToStr(RadToDeg(Orbit.InclinationRad), FS);
-    Values[11] := FloatToStr(RadToDeg(Orbit.ArgumentPeriapsisRad), FS);
-    Values[12] := FloatToStr(RadToDeg(Orbit.TrueAnomalyRad), FS);
-    Values[13] := FloatToStr(Orbit.InitialRadiusAU, FS);
-    Values[14] := FloatToStr(Orbit.InitialSpeedAUPerDay, FS);
-    Values[15] := FloatToStr(Orbit.DirectionAngleDeg, FS);
+    Values[5] := DoubleToStringRoundTrip(Orbit.SemiMajorAxisAU, FS);
+    Values[6] := DoubleToStringRoundTrip(Orbit.PeriodDays, FS);
+    Values[7] := DoubleToStringRoundTrip(Orbit.PeriapsisAU, FS);
+    Values[8] := DoubleToStringRoundTrip(Orbit.ApoapsisAU, FS);
+    Values[9] := DoubleToStringRoundTrip(Orbit.Eccentricity, FS);
+    Values[10] := DoubleToStringRoundTrip(RadToDeg(Orbit.InclinationRad), FS);
+    Values[11] := DoubleToStringRoundTrip(RadToDeg(Orbit.ArgumentPeriapsisRad), FS);
+    Values[12] := DoubleToStringRoundTrip(RadToDeg(Orbit.TrueAnomalyRad), FS);
+    Values[13] := DoubleToStringRoundTrip(Orbit.InitialRadiusAU, FS);
+    Values[14] := DoubleToStringRoundTrip(Orbit.InitialSpeedAUPerDay, FS);
+    Values[15] := DoubleToStringRoundTrip(Orbit.DirectionAngleDeg, FS);
     if Orbit.Prograde then
       Values[16] := '1'
     else
@@ -1293,7 +1294,7 @@ begin
   Values[0] := 'Moon';
   Values[1] := '0.00000003694';
   Values[2] := '0.000011614';
-  Values[3] := FloatToStr(ClickDistanceAU, FS);
+  Values[3] := DoubleToStringRoundTrip(ClickDistanceAU, FS);
   Values[4] := '0.0549';
   Values[5] := '5.145';
   Values[6] := '0.0';

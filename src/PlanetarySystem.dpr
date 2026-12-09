@@ -21,7 +21,8 @@ uses
   PlanetarySystem.Simulation.Checkpoint in 'Simulation\PlanetarySystem.Simulation.Checkpoint.pas',
   PlanetarySystem.Simulation.Persistence in 'Simulation\PlanetarySystem.Simulation.Persistence.pas',
   PlanetarySystem.Simulation.Trajectories in 'Simulation\PlanetarySystem.Simulation.Trajectories.pas',
-  PlanetarySystem.UI.SimulationAuxiliaryForms in 'UI\PlanetarySystem.UI.SimulationAuxiliaryForms.pas';
+  PlanetarySystem.UI.SimulationAuxiliaryForms in 'UI\PlanetarySystem.UI.SimulationAuxiliaryForms.pas',
+  PlanetarySystem.Core.NumericFormat in 'Core\PlanetarySystem.Core.NumericFormat.pas';
 
 {$R *.res}
 

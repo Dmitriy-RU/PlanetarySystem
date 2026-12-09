@@ -135,7 +135,6 @@
         <DCCReference Include="Core\PlanetarySystem.Core.Types.pas"/>
         <DCCReference Include="Core\PlanetarySystem.Core.State.pas"/>
         <DCCReference Include="UI\PlanetarySystem.UI.TrajectorySettings.pas"/>
-        <DCCReference Include="UI\PlanetarySystem.UI.SimulationAuxiliaryForms.pas"/>
         <DCCReference Include="Physics\Events\PlanetarySystem.Physics.Events.Encounters.pas"/>
         <DCCReference Include="Physics\Gravity\PlanetarySystem.Physics.Gravity.Direct.pas"/>
         <DCCReference Include="Physics\Integrators\PlanetarySystem.Physics.Integrators.Leapfrog.pas"/>
@@ -150,6 +149,8 @@
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Checkpoint.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Persistence.pas"/>
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Trajectories.pas"/>
+        <DCCReference Include="UI\PlanetarySystem.UI.SimulationAuxiliaryForms.pas"/>
+        <DCCReference Include="Core\PlanetarySystem.Core.NumericFormat.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
@@ -176,21 +177,21 @@
                 </Excluded_Packages>
             </Delphi.Personality>
             <Deployment Version="5">
+                <DeployFile LocalName="..\..\..\bin\PlanetarySystem\Win64_Debug\PlanetarySystem.exe" Configuration="Debug" Class="ProjectOutput">
+                    <Platform Name="Win64">
+                        <RemoteName>PlanetarySystem.exe</RemoteName>
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
+                <DeployFile LocalName="..\..\..\bin\PlanetarySystem\Win64_Debug\PlanetarySystem.rsm" Configuration="Debug" Class="DebugSymbols">
+                    <Platform Name="Win64">
+                        <RemoteName>PlanetarySystem.rsm</RemoteName>
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
                 <DeployFile LocalName="Win32\Debug\PlanetarySystem.exe" Configuration="Debug" Class="ProjectOutput">
                     <Platform Name="Win32">
                         <RemoteName>PlanetarySystem.exe</RemoteName>
-                        <Overwrite>true</Overwrite>
-                    </Platform>
-                </DeployFile>
-                <DeployFile LocalName="Win64\Debug\PlanetarySystem.exe" Configuration="Debug" Class="ProjectOutput">
-                    <Platform Name="Win64">
-                        <RemoteName>PlanetarySystem.exe</RemoteName>
-                        <Overwrite>true</Overwrite>
-                    </Platform>
-                </DeployFile>
-                <DeployFile LocalName="Win64\Debug\PlanetarySystem.rsm" Configuration="Debug" Class="DebugSymbols">
-                    <Platform Name="Win64">
-                        <RemoteName>PlanetarySystem.rsm</RemoteName>
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>

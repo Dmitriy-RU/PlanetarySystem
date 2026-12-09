@@ -11,7 +11,8 @@ uses
   PlanetarySystem.Core.State in '..\..\src\Core\PlanetarySystem.Core.State.pas',
   PlanetarySystem.Simulation.Scenario in '..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas',
   PlanetarySystem.Simulation.ScenarioPersistence in '..\..\src\Simulation\PlanetarySystem.Simulation.ScenarioPersistence.pas',
-  PlanetarySystem.Simulation.InitialState in '..\..\src\Simulation\PlanetarySystem.Simulation.InitialState.pas';
+  PlanetarySystem.Simulation.InitialState in '..\..\src\Simulation\PlanetarySystem.Simulation.InitialState.pas',
+  PlanetarySystem.Core.NumericFormat in '..\..\src\Core\PlanetarySystem.Core.NumericFormat.pas';
 
 procedure TestSystemState;
 var

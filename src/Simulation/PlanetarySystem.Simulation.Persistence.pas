@@ -22,7 +22,8 @@ uses
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Events,
   PlanetarySystem.Physics.Events.Encounters,
-  PlanetarySystem.Simulation.Trajectories;
+  PlanetarySystem.Simulation.Trajectories,
+  PlanetarySystem.Core.NumericFormat;
 
 function NumberValue(const AObject: TJSONObject; const AName: string;
   const ADefault: Double = 0.0): Double;
@@ -75,7 +76,8 @@ end;
 procedure AddNumber(AObject: TJSONObject; const AName: string;
   const AValue: Double);
 begin
-  AObject.AddPair(AName, TJSONNumber.Create(AValue));
+  AObject.AddPair(AName, TJSONNumber.Create(
+    DoubleToStringRoundTrip(AValue, TFormatSettings.Invariant)));
 end;
 
 procedure AddUInt64(AObject: TJSONObject; const AName: string;
