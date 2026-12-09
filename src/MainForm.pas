@@ -992,7 +992,7 @@ begin
     Orbit := Body.Orbit;
     Orbit.Mode := somKeplerianElements;
     Orbit.SizeMode := osmSemiMajorAxis;
-    Orbit.SemiMajorAxisAU := SemiMajorAxisAU / IfThen(Body.Kind = bkNaturalSatellite, AUInMillionKilometers, 1.0);
+    Orbit.SemiMajorAxisAU := SemiMajorAxisAU;
     Orbit.Eccentricity := Eccentricity;
     Orbit.InclinationRad := DegToRad(InclinationDeg);
     Orbit.ArgumentPeriapsisRad := DegToRad(ArgumentPeriapsisDeg);
@@ -1191,8 +1191,8 @@ begin
     Prompts[0] := 'Name';
     Prompts[1] := 'Mass (Earth masses)';
     Prompts[2] := 'Physical radius (AU)';
-    Prompts[3] := 'Orbit mode (0=Keplerian, 1=initial velocity)';
-    Prompts[4] := 'Size mode (0=a, 1=period, 2=periapsis, 3=apoapsis, 4=both)';
+    Prompts[3] := 'Orbit definition';
+    Prompts[4] := 'Define orbit size by';
     if Body.Kind = bkNaturalSatellite then
       Prompts[5] := 'Semi-major axis (million km; negative for hyperbolic)'
     else
