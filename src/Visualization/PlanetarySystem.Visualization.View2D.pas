@@ -26,6 +26,22 @@ type
     HasApoapsis: Boolean;
   end;
 
+  TBodyVisibilitySetting = record
+    BodyId: TBodyId;
+    Visible: Boolean;
+  end;
+
+  TSystemViewSettings = record
+    CameraX: Double;
+    CameraY: Double;
+    Zoom: Double;
+    ReferenceBodyId: TBodyId;
+    OrbitDisplayMode: TOrbitDisplayMode;
+    ShowSatelliteOrbitPaths: Boolean;
+    ShowApsisMarkers: Boolean;
+    BodyVisibility: TArray<TBodyVisibilitySetting>;
+  end;
+
   TSystemView = class(TCustomControl)
   private
     FBodyInfo: TArray<TBodyInfo>;
@@ -80,6 +96,8 @@ type
       const ATrajectories: TTrajectorySnapshot;
       const AHistoryDays: Double);
     procedure ResetCamera;
+    procedure CaptureSettings(out ASettings: TSystemViewSettings);
+    procedure ApplySettings(const ASettings: TSystemViewSettings);
     procedure SetPlacementMode(const AEnabled: Boolean);
     procedure SetOrbitDisplayMode(const AMode: TOrbitDisplayMode);
     procedure SetSatelliteOrbitPathsVisible(const AVisible: Boolean);
@@ -155,6 +173,80 @@ begin
     FCameraX := FCameraX + (P.X - TargetX) / FZoom;
     FCameraY := FCameraY - (P.Y - TargetY) / FZoom;
   end;
+  Invalidate;
+end;
+
+procedure TSystemView.CaptureSettings(out ASettings: TSystemViewSettings);
+var
+  I: Integer;
+begin
+  ASettings.CameraX := FCameraX;
+  ASettings.CameraY := FCameraY;
+  ASettings.Zoom := FZoom;
+  ASettings.ReferenceBodyId := FReferenceBodyId;
+  ASettings.OrbitDisplayMode := FOrbitDisplayMode;
+  ASettings.ShowSatelliteOrbitPaths := FShowSatelliteOrbitPaths;
+  ASettings.ShowApsisMarkers := FShowApsisMarkers;
+  SetLength(ASettings.BodyVisibility, Length(FBodyInfo));
+  for I := 0 to High(FBodyInfo) do
+  begin
+    ASettings.BodyVisibility[I].BodyId := FBodyInfo[I].Id;
+    ASettings.BodyVisibility[I].Visible := IsBodyVisible(I);
+  end;
+end;
+
+procedure TSystemView.ApplySettings(const ASettings: TSystemViewSettings);
+var
+  I, J: Integer;
+  ReferenceId: TBodyId;
+begin
+  if not IsNan(ASettings.CameraX) and not IsInfinite(ASettings.CameraX) then
+    FCameraX := ASettings.CameraX;
+  if not IsNan(ASettings.CameraY) and not IsInfinite(ASettings.CameraY) then
+    FCameraY := ASettings.CameraY;
+  if not IsNan(ASettings.Zoom) and not IsInfinite(ASettings.Zoom) and
+     (ASettings.Zoom > 0.000001) and (ASettings.Zoom < 1.0E12) then
+    FZoom := ASettings.Zoom;
+
+  FOrbitDisplayMode := ASettings.OrbitDisplayMode;
+  FShowSatelliteOrbitPaths := ASettings.ShowSatelliteOrbitPaths;
+  FShowApsisMarkers := ASettings.ShowApsisMarkers;
+
+  for I := 0 to High(FBodyVisible) do
+  begin
+    FBodyVisible[I] := True;
+    for J := 0 to High(ASettings.BodyVisibility) do
+      if ASettings.BodyVisibility[J].BodyId = FBodyInfo[I].Id then
+      begin
+        FBodyVisible[I] := ASettings.BodyVisibility[J].Visible;
+        Break;
+      end;
+  end;
+
+  ReferenceId := ASettings.ReferenceBodyId;
+  if ReferenceId = 0 then
+  begin
+    FReferenceBodyIndex := -1;
+    FReferenceBodyId := 0;
+  end
+  else
+    for I := 0 to High(FBodyInfo) do
+      if FBodyInfo[I].Id = ReferenceId then
+      begin
+        FReferenceBodyIndex := I;
+        FReferenceBodyId := ReferenceId;
+        Break;
+      end;
+
+  FReferenceTrajectoryIndex := -1;
+  if FReferenceBodyIndex >= 0 then
+    for I := 0 to High(FTrajectories) do
+      if FTrajectories[I].BodyId = FBodyInfo[FReferenceBodyIndex].Id then
+      begin
+        FReferenceTrajectoryIndex := I;
+        Break;
+      end;
+
   Invalidate;
 end;
 
@@ -399,17 +491,27 @@ end;
 procedure TSystemView.UpdateState(const AState: TSystemState;
   const ATrajectories: TTrajectorySnapshot; const AHistoryDays: Double);
 var
-  I, CentralIndex: Integer;
+  I, J, CentralIndex: Integer;
+  PreviousBodyInfo: TArray<TBodyInfo>;
+  PreviousBodyVisible: TArray<Boolean>;
 begin
   if AState = nil then
     Exit;
-  if Length(FBodyVisible) <> AState.BodyCount then
-  begin
-    SetLength(FBodyVisible, AState.BodyCount);
-    for I := 0 to High(FBodyVisible) do
-      FBodyVisible[I] := True;
-  end;
+  PreviousBodyInfo := Copy(FBodyInfo, 0, Length(FBodyInfo));
+  PreviousBodyVisible := Copy(FBodyVisible, 0, Length(FBodyVisible));
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
+  SetLength(FBodyVisible, AState.BodyCount);
+  for I := 0 to AState.BodyCount - 1 do
+  begin
+    FBodyVisible[I] := True;
+    for J := 0 to High(PreviousBodyInfo) do
+      if (J < Length(PreviousBodyVisible)) and
+         (PreviousBodyInfo[J].Id = FBodyInfo[I].Id) then
+      begin
+        FBodyVisible[I] := PreviousBodyVisible[J];
+        Break;
+      end;
+  end;
   begin
     SetLength(FOrbitPaths, AState.BodyCount);
     for I := 0 to AState.BodyCount - 1 do

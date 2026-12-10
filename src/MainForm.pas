@@ -125,6 +125,9 @@ type
     function ScenarioMatchesEditorState: Boolean;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
+    function ScenarioViewSettingsFileName(const AScenarioFileName: string): string;
+    function SaveScenarioViewSettings(const AScenarioFileName: string): Boolean;
+    procedure LoadScenarioViewSettings(const AScenarioFileName: string);
     procedure PopulateObjectTree;
     procedure UpdatePropertyPanel;
     procedure PropertyEditClick(Sender: TObject);
@@ -135,6 +138,7 @@ type
   published
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
+    procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
   public
     destructor Destroy; override;
   end;
@@ -148,6 +152,8 @@ implementation
 
 uses
   System.Math,
+  System.IOUtils,
+  System.JSON,
   Winapi.Windows;
 
 const
@@ -628,6 +634,7 @@ begin
   Position := poDesigned;
   KeyPreview := True;
   OnKeyDown := FormKeyDown;
+  OnCloseQuery := FormCloseQuery;
 
   FMainMenu := TMainMenu.Create(Self);
   FFileMenu := TMenuItem.Create(FMainMenu);
@@ -2330,6 +2337,177 @@ begin
   Candidate.Free;
 end;
 
+function TForm1.ScenarioViewSettingsFileName(
+  const AScenarioFileName: string): string;
+begin
+  if AScenarioFileName = '' then
+    Exit('');
+  Result := ChangeFileExt(AScenarioFileName, '.view.json');
+end;
+
+function TForm1.SaveScenarioViewSettings(
+  const AScenarioFileName: string): Boolean;
+var
+  Settings: TSystemViewSettings;
+  Root: TJSONObject;
+  Bodies: TJSONArray;
+  BodyObject: TJSONObject;
+  I: Integer;
+  FileName: string;
+begin
+  Result := False;
+  FileName := ScenarioViewSettingsFileName(AScenarioFileName);
+  if (FileName = '') or not Assigned(FView) then
+    Exit;
+
+  Root := TJSONObject.Create;
+  try
+    try
+      FView.CaptureSettings(Settings);
+      Root.AddPair('Version', TJSONNumber.Create(1));
+      Root.AddPair('CameraX', TJSONNumber.Create(Settings.CameraX));
+      Root.AddPair('CameraY', TJSONNumber.Create(Settings.CameraY));
+      Root.AddPair('Zoom', TJSONNumber.Create(Settings.Zoom));
+      Root.AddPair('ReferenceBodyId',
+        TJSONString.Create(UIntToStr(Settings.ReferenceBodyId)));
+      Root.AddPair('OrbitDisplayMode',
+        TJSONNumber.Create(Ord(Settings.OrbitDisplayMode)));
+      Root.AddPair('ShowSatelliteOrbitPaths',
+        TJSONBool.Create(Settings.ShowSatelliteOrbitPaths));
+      Root.AddPair('ShowApsisMarkers',
+        TJSONBool.Create(Settings.ShowApsisMarkers));
+
+      Bodies := TJSONArray.Create;
+      for I := 0 to High(Settings.BodyVisibility) do
+      begin
+        BodyObject := TJSONObject.Create;
+        BodyObject.AddPair('BodyId',
+          TJSONString.Create(UIntToStr(Settings.BodyVisibility[I].BodyId)));
+        BodyObject.AddPair('Visible',
+          TJSONBool.Create(Settings.BodyVisibility[I].Visible));
+        Bodies.AddElement(BodyObject);
+      end;
+      Root.AddPair('BodyVisibility', Bodies);
+
+      TFile.WriteAllText(FileName, Root.ToJSON, TEncoding.UTF8);
+      Result := True;
+    except
+      Result := False;
+    end;
+  finally
+    Root.Free;
+  end;
+end;
+
+procedure TForm1.LoadScenarioViewSettings(
+  const AScenarioFileName: string);
+var
+  FileName: string;
+  Root: TJSONObject;
+  JsonValue: TJSONValue;
+  Bodies: TJSONArray;
+  BodyObject: TJSONObject;
+  Settings: TSystemViewSettings;
+  FS: TFormatSettings;
+  NumberValue: Double;
+  IntValue: Integer;
+  I: Integer;
+  BodyIdText: string;
+begin
+  FileName := ScenarioViewSettingsFileName(AScenarioFileName);
+  if (FileName = '') or not FileExists(FileName) or
+     not Assigned(FView) then
+    Exit;
+
+  Root := nil;
+  try
+    JsonValue := TJSONObject.ParseJSONValue(
+      TFile.ReadAllText(FileName, TEncoding.UTF8));
+    if not (JsonValue is TJSONObject) then
+    begin
+      JsonValue.Free;
+      raise EConvertError.Create('Invalid view settings document.');
+    end;
+    Root := TJSONObject(JsonValue);
+
+    FS := TFormatSettings.Invariant;
+    FView.CaptureSettings(Settings);
+
+    JsonValue := Root.Values['Version'];
+    if (JsonValue = nil) or (StrToIntDef(JsonValue.Value, 0) <> 1) then
+      raise EConvertError.Create('Unsupported view settings version.');
+
+    JsonValue := Root.Values['CameraX'];
+    if (JsonValue <> nil) and TryStrToFloat(JsonValue.Value, NumberValue, FS) then
+      Settings.CameraX := NumberValue;
+    JsonValue := Root.Values['CameraY'];
+    if (JsonValue <> nil) and TryStrToFloat(JsonValue.Value, NumberValue, FS) then
+      Settings.CameraY := NumberValue;
+    JsonValue := Root.Values['Zoom'];
+    if (JsonValue <> nil) and TryStrToFloat(JsonValue.Value, NumberValue, FS) then
+      Settings.Zoom := NumberValue;
+
+    JsonValue := Root.Values['ReferenceBodyId'];
+    if JsonValue <> nil then
+      Settings.ReferenceBodyId := StrToUInt64(JsonValue.Value);
+
+    JsonValue := Root.Values['OrbitDisplayMode'];
+    if (JsonValue <> nil) and TryStrToInt(JsonValue.Value, IntValue) and
+       (IntValue >= Ord(Low(TOrbitDisplayMode))) and
+       (IntValue <= Ord(High(TOrbitDisplayMode))) then
+      Settings.OrbitDisplayMode := TOrbitDisplayMode(IntValue);
+
+    JsonValue := Root.Values['ShowSatelliteOrbitPaths'];
+    if JsonValue <> nil then
+      Settings.ShowSatelliteOrbitPaths := SameText(JsonValue.Value, 'true');
+    JsonValue := Root.Values['ShowApsisMarkers'];
+    if JsonValue <> nil then
+      Settings.ShowApsisMarkers := SameText(JsonValue.Value, 'true');
+
+    Bodies := Root.Values['BodyVisibility'] as TJSONArray;
+    SetLength(Settings.BodyVisibility, 0);
+    if Assigned(Bodies) then
+    begin
+      SetLength(Settings.BodyVisibility, Bodies.Count);
+      for I := 0 to Bodies.Count - 1 do
+      begin
+        BodyObject := Bodies.Items[I] as TJSONObject;
+        JsonValue := BodyObject.Values['BodyId'];
+        if JsonValue = nil then
+          raise EConvertError.Create('Missing body identifier in view settings.');
+        BodyIdText := JsonValue.Value;
+        Settings.BodyVisibility[I].BodyId := StrToUInt64(BodyIdText);
+        JsonValue := BodyObject.Values['Visible'];
+        Settings.BodyVisibility[I].Visible :=
+          (JsonValue <> nil) and SameText(JsonValue.Value, 'true');
+      end;
+    end;
+
+    FView.ApplySettings(Settings);
+    FOrbitDisplayCombo.ItemIndex := Ord(Settings.OrbitDisplayMode);
+    FShowSatelliteOrbitsCheck.Checked := Settings.ShowSatelliteOrbitPaths;
+    FShowApsisMarkersCheck.Checked := Settings.ShowApsisMarkers;
+  except
+    on E: Exception do
+      MessageDlg('The scenario was opened, but its view settings were ignored.' +
+        sLineBreak + E.Message, mtWarning, [mbOK], 0);
+  end;
+  Root.Free;
+end;
+
+procedure TForm1.FormCloseQuery(Sender: TObject;
+  var CanClose: Boolean);
+begin
+  CanClose := ConfirmScenarioReplacement;
+  if not CanClose then
+    Exit;
+
+  if (FScenarioFileName <> '') and
+     not SaveScenarioViewSettings(FScenarioFileName) then
+    MessageDlg('The current view settings could not be saved.',
+      mtWarning, [mbOK], 0);
+end;
+
 procedure TForm1.FormShow(Sender: TObject);
 begin
   if FMainPlacementRestored then
@@ -2386,6 +2564,9 @@ begin
   try
     SaveScenarioToFile(FScenario, TargetFileName);
     FScenarioFileName := TargetFileName;
+    if not SaveScenarioViewSettings(FScenarioFileName) then
+      MessageDlg('The scenario was saved, but its view settings could not be saved.',
+        mtWarning, [mbOK], 0);
     FScenarioModified := False;
     UpdateScenarioDocumentCaption;
     SetStatusMessage('Scenario saved');
@@ -2402,14 +2583,28 @@ var
   Answer: Integer;
 begin
   if not FScenarioModified then
-    Exit(True);
+  begin
+    Result := True;
+    if (FScenarioFileName <> '') and
+       not SaveScenarioViewSettings(FScenarioFileName) then
+      MessageDlg('The current view settings could not be saved.',
+        mtWarning, [mbOK], 0);
+    Exit;
+  end;
 
   Answer := MessageDlg(
     'The current scenario has unsaved changes. Save them before continuing?',
     mtConfirmation, [mbYes, mbNo, mbCancel], 0);
   case Answer of
     mrYes: Result := SaveScenarioDocument;
-    mrNo: Result := True;
+    mrNo:
+      begin
+        Result := True;
+        if (FScenarioFileName <> '') and
+           not SaveScenarioViewSettings(FScenarioFileName) then
+          MessageDlg('The current view settings could not be saved.',
+            mtWarning, [mbOK], 0);
+      end;
   else
     Result := False;
   end;
@@ -2443,7 +2638,16 @@ begin
       Break;
     end;
   FView.ResetCamera;
+  for I := 0 to FScenario.BodyCount - 1 do
+    FView.SetBodyVisible(I, True);
+  FView.SetOrbitDisplayMode(odmAll);
+  FView.SetSatelliteOrbitPathsVisible(True);
+  FView.SetApsisMarkersVisible(True);
+  FOrbitDisplayCombo.ItemIndex := 0;
+  FShowSatelliteOrbitsCheck.Checked := True;
+  FShowApsisMarkersCheck.Checked := True;
   FScenarioFileName := AFileName;
+  LoadScenarioViewSettings(FScenarioFileName);
   FScenarioModified := False;
   FCreatePlanetMode := False;
   FCreateSatelliteMode := False;
