@@ -125,6 +125,9 @@ type
     function ScenarioMatchesEditorState: Boolean;
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
+    function ScenarioViewSettingsFileName(const AScenarioFileName: string): string;
+    function SaveScenarioViewSettings(const AScenarioFileName: string): Boolean;
+    procedure LoadScenarioViewSettings(const AScenarioFileName: string);
     procedure PopulateObjectTree;
     procedure UpdatePropertyPanel;
     procedure PropertyEditClick(Sender: TObject);
