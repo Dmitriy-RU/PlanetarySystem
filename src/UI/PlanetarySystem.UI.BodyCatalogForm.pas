@@ -110,7 +110,7 @@ begin
   FListView.Columns[3].Width := 115;
   FListView.Columns.Add.Caption := 'Radius (km)';
   FListView.Columns[4].Width := 100;
-  FListView.Columns.Add.Caption := 'Orbit (AU)';
+  FListView.Columns.Add.Caption := 'Orbit distance';
   FListView.Columns[5].Width := 100;
   FListView.OnDblClick := ListDblClick;
 
@@ -177,8 +177,14 @@ begin
       Item.SubItems.Add(FloatToStrF(Entry.RadiusKm, ffGeneral, 7, 0,
         TFormatSettings.Invariant));
       if Entry.HasOrbit then
-        OrbitText := FloatToStrF(Entry.SemiMajorAxisAU, ffGeneral, 7, 0,
-          TFormatSettings.Invariant)
+      begin
+        if Entry.Kind = bkNaturalSatellite then
+          OrbitText := FloatToStrF(Entry.SemiMajorAxisAU * 149.5978707,
+            ffGeneral, 7, 0, TFormatSettings.Invariant) + ' million km'
+        else
+          OrbitText := FloatToStrF(Entry.SemiMajorAxisAU, ffGeneral, 7, 0,
+            TFormatSettings.Invariant) + ' AU';
+      end
       else
         OrbitText := '';
       Item.SubItems.Add(OrbitText);
