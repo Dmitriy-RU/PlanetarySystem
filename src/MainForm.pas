@@ -437,6 +437,16 @@ begin
     BodyName := UpperCase(FScenario.Bodies[I].Name);
     BodyVisible[I] := (QueryText = '') or
       (Pos(QueryText, BodyName) > 0);
+    if (QueryText <> '') and not BodyVisible[I] and
+       (FScenario.Bodies[I].Kind <> bkStar) and
+       (FScenario.Bodies[I].Kind <> bkNaturalSatellite) then
+      for J := 0 to FScenario.GroupCount - 1 do
+        if (FScenario.Groups[J].Id = FScenario.Bodies[I].GroupId) and
+           (Pos(QueryText, UpperCase(FScenario.Groups[J].Name)) > 0) then
+        begin
+          BodyVisible[I] := True;
+          Break;
+        end;
   end;
 
   // A matching satellite also makes its parent planet visible.
@@ -520,13 +530,6 @@ begin
       Body := FScenario.Bodies[I];
       if Body.Kind <> bkNaturalSatellite then
         Continue;
-      if (QueryText <> '') and not BodyVisible[I] then
-      begin
-        ParentBody := FScenario.FindBody(Body.ParentBodyId);
-        if (ParentBody = nil) or
-           (Pos(QueryText, UpperCase(ParentBody.Name)) = 0) then
-          Continue;
-      end;
 
       ParentIndex := -1;
       ParentBody := FScenario.FindBody(Body.ParentBodyId);
@@ -537,6 +540,10 @@ begin
             ParentIndex := J;
             Break;
           end;
+
+      if (QueryText <> '') and not BodyVisible[I] and
+         ((ParentIndex < 0) or not BodyVisible[ParentIndex]) then
+        Continue;
 
       ParentNode := RootNode;
       if (ParentIndex >= 0) and (BodyNodes[ParentIndex] <> nil) then
