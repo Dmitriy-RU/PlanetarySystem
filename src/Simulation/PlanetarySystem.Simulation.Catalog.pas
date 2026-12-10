@@ -26,7 +26,6 @@ type
     Eccentricity: Double;
     InclinationDeg: Double;
     ArgumentPeriapsisDeg: Double;
-    TrueAnomalyDeg: Double;
     HasOrbit: Boolean;
     Source: string;
   end;
