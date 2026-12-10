@@ -44,6 +44,9 @@ type
     FToolbar: TPanel;
     FMainContentPanel: TPanel;
     FObjectPanel: TPanel;
+    FPropertyPanel: TPanel;
+    FPropertyHeader: TLabel;
+    FPropertyScrollBox: TScrollBox;
     FWorkspaceSplitter: TSplitter;
     FObjectTree: TTreeView;
     FObjectSearchEdit: TEdit;
@@ -118,6 +121,9 @@ type
     procedure ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
     procedure SetStatusMessage(const AText: string);
     procedure PopulateObjectTree;
+    procedure UpdatePropertyPanel;
+    procedure AddPropertySection(const ACaption: string; var ATop: Integer);
+    procedure AddPropertyValue(const ACaption, AValue: string; var ATop: Integer);
   published
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
@@ -583,6 +589,7 @@ begin
   FSelectedBodyId := SelectedId;
   FObjectTreeInitialized := True;
   UpdateCreateSatelliteButton;
+  UpdatePropertyPanel;
 end;
 
 function TForm1.BodyIndexFromNode(const ANode: TTreeNode): Integer;
@@ -765,6 +772,29 @@ begin
   FWorkspaceSplitter.MinSize := 160;
   FWorkspaceSplitter.ResizeStyle := rsUpdate;
 
+  FPropertyPanel := TPanel.Create(Self);
+  FPropertyPanel.Parent := FMainContentPanel;
+  FPropertyPanel.Align := alRight;
+  FPropertyPanel.Width := 300;
+  FPropertyPanel.BevelOuter := bvNone;
+  FPropertyPanel.Caption := '';
+
+  FPropertyHeader := TLabel.Create(Self);
+  FPropertyHeader.Parent := FPropertyPanel;
+  FPropertyHeader.Align := alTop;
+  FPropertyHeader.Height := 36;
+  FPropertyHeader.Layout := tlCenter;
+  FPropertyHeader.Margins.Left := 10;
+  FPropertyHeader.Margins.Right := 8;
+  FPropertyHeader.Caption := 'Properties';
+  FPropertyHeader.Font.Style := [fsBold];
+
+  FPropertyScrollBox := TScrollBox.Create(Self);
+  FPropertyScrollBox.Parent := FPropertyPanel;
+  FPropertyScrollBox.Align := alClient;
+  FPropertyScrollBox.BorderStyle := bsNone;
+  FPropertyScrollBox.HorzScrollBar.Visible := False;
+
   FView := TSystemView.Create(Self);
   FView.SetOrbitDisplayMode(odmAll);
   FView.SetSatelliteOrbitPathsVisible(True);
@@ -850,6 +880,7 @@ begin
   FSelectedBodyId := FScenario.Bodies[LBodyIndex].Id;
   FView.SelectBodyByIndex(LBodyIndex);
   UpdateCreateSatelliteButton;
+  UpdatePropertyPanel;
 end;
 
 procedure TForm1.UpdateCreateSatelliteButton;
@@ -1914,6 +1945,195 @@ begin
     FUpdatingObjectSelection := False;
   end;
   UpdateCreateSatelliteButton;
+  UpdatePropertyPanel;
+end;
+
+procedure TForm1.AddPropertySection(const ACaption: string;
+  var ATop: Integer);
+var
+  LabelControl: TLabel;
+begin
+  LabelControl := TLabel.Create(FPropertyScrollBox);
+  LabelControl.Parent := FPropertyScrollBox;
+  LabelControl.SetBounds(10, ATop, FPropertyScrollBox.ClientWidth - 24, 24);
+  LabelControl.Anchors := [akLeft, akTop, akRight];
+  LabelControl.Caption := ACaption;
+  LabelControl.Font.Style := [fsBold];
+  Inc(ATop, 28);
+end;
+
+procedure TForm1.AddPropertyValue(const ACaption, AValue: string;
+  var ATop: Integer);
+var
+  LabelControl: TLabel;
+begin
+  LabelControl := TLabel.Create(FPropertyScrollBox);
+  LabelControl.Parent := FPropertyScrollBox;
+  LabelControl.SetBounds(10, ATop, FPropertyScrollBox.ClientWidth - 24, 38);
+  LabelControl.Anchors := [akLeft, akTop, akRight];
+  LabelControl.AutoSize := False;
+  LabelControl.WordWrap := True;
+  LabelControl.Caption := ACaption + ': ' + AValue;
+  Inc(ATop, 40);
+end;
+
+procedure TForm1.UpdatePropertyPanel;
+var
+  Body, ParentBody: TScenarioBody;
+  Elements: TOrbitalElements;
+  FS: TFormatSettings;
+  I, ParentIndex: Integer;
+  TopPosition: Integer;
+  DistanceUnit: string;
+
+  function NumberText(const AValue: Double): string;
+  begin
+    Result := FormatFloat('0.###############', AValue, FS);
+  end;
+
+  function BodyKindText(const AKind: TBodyKind): string;
+  begin
+    case AKind of
+      bkStar: Result := 'Central star';
+      bkPlanet: Result := 'Planet';
+      bkNaturalSatellite: Result := 'Natural satellite';
+    else
+      Result := 'Small body';
+    end;
+  end;
+
+begin
+  if not Assigned(FPropertyScrollBox) then
+    Exit;
+
+  while FPropertyScrollBox.ControlCount > 0 do
+    FPropertyScrollBox.Controls[0].Free;
+
+  TopPosition := 10;
+  FS := TFormatSettings.Invariant;
+  Body := nil;
+  if Assigned(FScenario) and (FSelectedBodyId <> 0) then
+    Body := FScenario.FindBody(FSelectedBodyId);
+
+  if Body = nil then
+  begin
+    AddPropertySection('Object properties', TopPosition);
+    AddPropertyValue('Selection', 'Select an object in the tree or workspace.',
+      TopPosition);
+    Exit;
+  end;
+
+  AddPropertySection('General', TopPosition);
+  AddPropertyValue('Name', Body.Name, TopPosition);
+  AddPropertyValue('Type', BodyKindText(Body.Kind), TopPosition);
+
+  if Body.Kind = bkStar then
+    AddPropertyValue('Mass', NumberText(Body.MassSolar) + ' solar masses',
+      TopPosition)
+  else
+    AddPropertyValue('Mass',
+      NumberText(Body.MassSolar / SolarMassPerEarthMass) + ' Earth masses',
+      TopPosition);
+
+  AddPropertyValue('Physical radius',
+    NumberText(Body.PhysicalRadiusAU * KilometersPerAU) + ' km',
+    TopPosition);
+
+  if Body.Kind <> bkStar then
+  begin
+    if Body.Kind = bkNaturalSatellite then
+    begin
+      ParentBody := FScenario.FindBody(Body.ParentBodyId);
+      if ParentBody <> nil then
+        AddPropertyValue('Parent', ParentBody.Name, TopPosition);
+    end
+    else
+    begin
+      ParentBody := FScenario.FindBody(FScenario.CentralStarId);
+      if ParentBody <> nil then
+        AddPropertyValue('Central body', ParentBody.Name, TopPosition);
+      if Body.GroupId <> 0 then
+      begin
+        ParentBody := nil;
+        for I := 0 to FScenario.GroupCount - 1 do
+          if FScenario.Groups[I].Id = Body.GroupId then
+          begin
+            AddPropertyValue('Group', FScenario.Groups[I].Name, TopPosition);
+            Break;
+          end;
+      end;
+    end;
+
+    AddPropertySection('Current osculating orbit', TopPosition);
+    ParentIndex := -1;
+    if Body.Kind = bkNaturalSatellite then
+    begin
+      for I := 0 to FScenario.BodyCount - 1 do
+        if FScenario.Bodies[I].Id = Body.ParentBodyId then
+        begin
+          ParentIndex := I;
+          Break;
+        end;
+      DistanceUnit := 'million km';
+    end
+    else
+    begin
+      for I := 0 to FScenario.BodyCount - 1 do
+        if FScenario.Bodies[I].Id = FScenario.CentralStarId then
+        begin
+          ParentIndex := I;
+          Break;
+        end;
+      DistanceUnit := 'AU';
+    end;
+
+    if Assigned(FEditorState) and
+       (FEditorState.BodyCount = FScenario.BodyCount) and
+       (ParentIndex >= 0) then
+    begin
+      try
+        Elements := TOrbitalElementsCalculator.Calculate(
+          FEditorState, ParentIndex, FScenario.Bodies.IndexOf(Body));
+        case Elements.Regime of
+          ortElliptic: AddPropertyValue('Regime', 'Elliptic', TopPosition);
+          ortParabolic: AddPropertyValue('Regime', 'Parabolic', TopPosition);
+          ortHyperbolic: AddPropertyValue('Regime', 'Hyperbolic', TopPosition);
+        end;
+        if Elements.HasSemiMajorAxis then
+          AddPropertyValue('Semi-major axis',
+            NumberText(Elements.SemiMajorAxisAU *
+              IfThen(Body.Kind = bkNaturalSatellite,
+                AUInMillionKilometers, 1.0)) + ' ' + DistanceUnit,
+            TopPosition);
+        AddPropertyValue('Eccentricity',
+          NumberText(Elements.Eccentricity), TopPosition);
+        AddPropertyValue('Inclination',
+          NumberText(RadToDeg(Elements.InclinationRad)) + ' deg',
+          TopPosition);
+        AddPropertyValue('Periapsis',
+          NumberText(Elements.PeriapsisDistanceAU *
+            IfThen(Body.Kind = bkNaturalSatellite,
+              AUInMillionKilometers, 1.0)) + ' ' + DistanceUnit,
+          TopPosition);
+        if Elements.HasApoapsis then
+          AddPropertyValue('Apoapsis',
+            NumberText(Elements.ApoapsisDistanceAU *
+              IfThen(Body.Kind = bkNaturalSatellite,
+                AUInMillionKilometers, 1.0)) + ' ' + DistanceUnit,
+            TopPosition);
+        if Elements.HasPeriod then
+          AddPropertyValue('Orbital period',
+            NumberText(Elements.PeriodDays) + ' days', TopPosition);
+      except
+        on E: Exception do
+          AddPropertyValue('Orbit', 'Unavailable: ' + E.Message,
+            TopPosition);
+      end;
+    end
+    else
+      AddPropertyValue('Orbit', 'Initial state is not available.',
+        TopPosition);
+  end;
 end;
 
 procedure TForm1.FormShow(Sender: TObject);
