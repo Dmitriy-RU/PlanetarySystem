@@ -48,6 +48,7 @@ type
     FObjectTree: TTreeView;
     FObjectSearchEdit: TEdit;
     FSelectedBodyId: TBodyId;
+    FObjectTreeInitialized: Boolean;
     FObjectTreePopup: TPopupMenu;
     FWorkspacePopup: TPopupMenu;
     FWorkspacePropertiesMenuItem: TMenuItem;
@@ -461,7 +462,7 @@ begin
 
     for I := 0 to FScenario.GroupCount - 1 do
     begin
-      WasExpanded := QueryText <> '';
+      WasExpanded := (QueryText <> '') or not FObjectTreeInitialized;
       for J := 0 to High(ExpandedGroupNames) do
         if ExpandedGroupNames[J] = FScenario.Groups[I].Name then
           WasExpanded := True;
@@ -573,6 +574,7 @@ begin
     FUpdatingObjectSelection := False;
   end;
   FSelectedBodyId := SelectedId;
+  FObjectTreeInitialized := True;
   UpdateCreateSatelliteButton;
 end;
 
