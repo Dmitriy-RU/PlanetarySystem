@@ -497,8 +497,8 @@ var
 begin
   if AState = nil then
     Exit;
-  PreviousBodyInfo := Copy(FBodyInfo);
-  PreviousBodyVisible := Copy(FBodyVisible);
+  PreviousBodyInfo := Copy(FBodyInfo, 0, Length(FBodyInfo));
+  PreviousBodyVisible := Copy(FBodyVisible, 0, Length(FBodyVisible));
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
   SetLength(FBodyVisible, AState.BodyCount);
   for I := 0 to AState.BodyCount - 1 do
