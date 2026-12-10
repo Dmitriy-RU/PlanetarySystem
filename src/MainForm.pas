@@ -1982,7 +1982,7 @@ var
   Body, ParentBody: TScenarioBody;
   Elements: TOrbitalElements;
   FS: TFormatSettings;
-  I, ParentIndex: Integer;
+  I, ParentIndex, BodyIndex: Integer;
   TopPosition: Integer;
   DistanceUnit: string;
 
@@ -2087,13 +2087,21 @@ begin
       DistanceUnit := 'AU';
     end;
 
+    BodyIndex := -1;
+    for I := 0 to FScenario.BodyCount - 1 do
+      if FScenario.Bodies[I].Id = Body.Id then
+      begin
+        BodyIndex := I;
+        Break;
+      end;
+
     if Assigned(FEditorState) and
        (FEditorState.BodyCount = FScenario.BodyCount) and
-       (ParentIndex >= 0) then
+       (ParentIndex >= 0) and (BodyIndex >= 0) then
     begin
       try
         Elements := TOrbitalElementsCalculator.Calculate(
-          FEditorState, ParentIndex, FScenario.Bodies.IndexOf(Body));
+          FEditorState, ParentIndex, BodyIndex);
         case Elements.Regime of
           ortElliptic: AddPropertyValue('Regime', 'Elliptic', TopPosition);
           ortParabolic: AddPropertyValue('Regime', 'Parabolic', TopPosition);
