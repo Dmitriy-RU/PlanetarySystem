@@ -9,7 +9,8 @@ uses
   Vcl.Controls,
   Vcl.StdCtrls,
   Vcl.ComCtrls,
-  PlanetarySystem.Simulation.Catalog;
+  PlanetarySystem.Simulation.Catalog,
+  PlanetarySystem.UI.WindowPlacement;
 
 type
   TCatalogEntryChosenEvent = procedure(Sender: TObject;
@@ -62,6 +63,7 @@ begin
   Font.Name := 'Segoe UI';
   Font.Size := 9;
   OnClose := FormCloseHandler;
+  RestoreWindowPlacement(Self, 'BodyCatalog', 820, 520);
 
   LabelControl := TLabel.Create(Self);
   LabelControl.Parent := Self;
@@ -137,6 +139,7 @@ end;
 procedure TBodyCatalogForm.FormCloseHandler(Sender: TObject;
   var Action: TCloseAction);
 begin
+  SaveWindowPlacement(Self, 'BodyCatalog');
   Action := caHide;
 end;
 
@@ -227,6 +230,7 @@ end;
 
 procedure TBodyCatalogForm.CloseCatalog(Sender: TObject);
 begin
+  SaveWindowPlacement(Self, 'BodyCatalog');
   Hide;
 end;
 
