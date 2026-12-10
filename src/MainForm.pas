@@ -893,6 +893,18 @@ begin
   if not Assigned(FScenario) then
     Exit;
 
+  // A catalog choice replaces any active manual or previous catalog placement.
+  if FCreatePlanetMode or FCreateSatelliteMode then
+  begin
+    FCreatePlanetMode := False;
+    FCreateSatelliteMode := False;
+    FSatelliteParentIndex := -1;
+    FView.SetPlacementMode(False);
+    FView.SetHillRadiusOverlay(-1, 0.0);
+    FCreatePlanetButton.Caption := 'Create planet';
+    FCreateSatelliteButton.Caption := 'Create satellite';
+  end;
+
   FPendingCatalogEntry := AEntry;
   FHasPendingCatalogEntry := True;
 
