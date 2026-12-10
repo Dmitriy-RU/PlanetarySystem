@@ -254,6 +254,7 @@ begin
   RunTest('Scenario JSON serialization', RunScenarioSerializationTests);
   RunTest('Scenario validation', RunScenarioValidationTests);
   RunTest('Scenario JSON rejection', RunScenarioJSONRejectionTests);
+  RunTest('Built-in body catalog', RunBodyCatalogTests);
   RunTest('Encounter detection', RunEncounterDetectionTests);
 
   Writeln;
