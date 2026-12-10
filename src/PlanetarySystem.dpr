@@ -22,7 +22,9 @@ uses
   PlanetarySystem.Simulation.Persistence in 'Simulation\PlanetarySystem.Simulation.Persistence.pas',
   PlanetarySystem.Simulation.Trajectories in 'Simulation\PlanetarySystem.Simulation.Trajectories.pas',
   PlanetarySystem.UI.SimulationAuxiliaryForms in 'UI\PlanetarySystem.UI.SimulationAuxiliaryForms.pas',
-  PlanetarySystem.Core.NumericFormat in 'Core\PlanetarySystem.Core.NumericFormat.pas';
+  PlanetarySystem.Core.NumericFormat in 'Core\PlanetarySystem.Core.NumericFormat.pas',
+  PlanetarySystem.Simulation.Catalog in 'Simulation\PlanetarySystem.Simulation.Catalog.pas',
+  PlanetarySystem.UI.BodyCatalogForm in 'UI\PlanetarySystem.UI.BodyCatalogForm.pas';
 
 {$R *.res}
 
