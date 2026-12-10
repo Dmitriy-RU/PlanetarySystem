@@ -25,6 +25,7 @@ type
     FOnEntryChosen: TCatalogEntryChosenEvent;
     procedure FilterChanged(Sender: TObject);
     procedure AddSelected(Sender: TObject);
+    procedure CloseCatalog(Sender: TObject);
     procedure ListDblClick(Sender: TObject);
     procedure FormCloseHandler(Sender: TObject; var Action: TCloseAction);
     procedure PopulateList;
@@ -126,7 +127,7 @@ begin
   FCloseButton.Anchors := [akRight, akBottom];
   FCloseButton.Caption := 'Close';
   FCloseButton.Cancel := True;
-  FCloseButton.ModalResult := mrCancel;
+  FCloseButton.OnClick := CloseCatalog;
 
   FEntries := TBodyCatalog.GetEntries;
   PopulateList;
@@ -215,6 +216,11 @@ end;
 procedure TBodyCatalogForm.ListDblClick(Sender: TObject);
 begin
   AddSelected(Sender);
+end;
+
+procedure TBodyCatalogForm.CloseCatalog(Sender: TObject);
+begin
+  Hide;
 end;
 
 end.
