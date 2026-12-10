@@ -385,7 +385,8 @@ var
   GroupNodes: TArray<TTreeNode>;
   BodyNodes: TArray<TTreeNode>;
   BodyVisible: TArray<Boolean>;
-  ExpandedGroupIds: TArray<TScenarioObjectId>;
+  ExpandedGroupNames: TArray<string>;
+  ExpandedBodyIds: TArray<TBodyId>;
   SelectedId: TBodyId;
   Body, ParentBody: TScenarioBody;
   QueryText, BodyName: string;
@@ -403,21 +404,25 @@ begin
       SelectedId := FScenario.Bodies[I].Id;
   end;
 
-  SetLength(ExpandedGroupIds, 0);
+  SetLength(ExpandedGroupNames, 0);
+  SetLength(ExpandedBodyIds, 0);
   ParentNode := FObjectTree.Items.GetFirstNode;
   while ParentNode <> nil do
   begin
-    if (ParentNode.Data <> nil) and (ParentNode.Level = 1) and
-       ParentNode.Expanded then
+    if ParentNode.Expanded then
     begin
-      for I := 0 to FScenario.GroupCount - 1 do
-        if Pointer(FScenario.Groups[I]) = ParentNode.Data then
-        begin
-          J := Length(ExpandedGroupIds);
-          SetLength(ExpandedGroupIds, J + 1);
-          ExpandedGroupIds[J] := FScenario.Groups[I].Id;
-          Break;
-        end;
+      if (ParentNode.Level = 1) and (ParentNode.Data = nil) then
+      begin
+        J := Length(ExpandedGroupNames);
+        SetLength(ExpandedGroupNames, J + 1);
+        ExpandedGroupNames[J] := ParentNode.Text;
+      end
+      else if ParentNode.Data <> nil then
+      begin
+        J := Length(ExpandedBodyIds);
+        SetLength(ExpandedBodyIds, J + 1);
+        ExpandedBodyIds[J] := TScenarioBody(ParentNode.Data).Id;
+      end;
     end;
     ParentNode := ParentNode.GetNext;
   end;
@@ -457,8 +462,8 @@ begin
     for I := 0 to FScenario.GroupCount - 1 do
     begin
       WasExpanded := QueryText <> '';
-      for J := 0 to High(ExpandedGroupIds) do
-        if ExpandedGroupIds[J] = FScenario.Groups[I].Id then
+      for J := 0 to High(ExpandedGroupNames) do
+        if ExpandedGroupNames[J] = FScenario.Groups[I].Name then
           WasExpanded := True;
 
       ParentNode := nil;
@@ -476,7 +481,7 @@ begin
       begin
         GroupNodes[I] := FObjectTree.Items.AddChild(
           RootNode, FScenario.Groups[I].Name);
-        GroupNodes[I].Data := Pointer(FScenario.Groups[I]);
+        GroupNodes[I].Data := nil;
         if WasExpanded then
           GroupNodes[I].Expand(False);
       end;
@@ -545,19 +550,21 @@ begin
     end;
 
     RootNode.Expand(False);
-    if SelectedId <> 0 then
+    BodyNode := FObjectTree.Items.GetFirstNode;
+    while BodyNode <> nil do
     begin
-      BodyNode := FObjectTree.Items.GetFirstNode;
-      while BodyNode <> nil do
-      begin
-        I := BodyIndexFromNode(BodyNode);
-        if (I >= 0) and (FScenario.Bodies[I].Id = SelectedId) then
-        begin
-          FObjectTree.Selected := BodyNode;
-          Break;
-        end;
-        BodyNode := BodyNode.GetNext;
-      end;
+      if BodyNode.Data <> nil then
+        for I := 0 to High(ExpandedBodyIds) do
+          if TScenarioBody(BodyNode.Data).Id = ExpandedBodyIds[I] then
+          begin
+            BodyNode.Expand(False);
+            Break;
+          end;
+      I := BodyIndexFromNode(BodyNode);
+      if (SelectedId <> 0) and (I >= 0) and
+         (FScenario.Bodies[I].Id = SelectedId) then
+        FObjectTree.Selected := BodyNode;
+      BodyNode := BodyNode.GetNext;
     end;
   finally
     FObjectTree.Items.EndUpdate;
@@ -702,6 +709,8 @@ begin
   FObjectTree.ReadOnly := True;
   FObjectTree.HideSelection := False;
   FObjectTree.ShowRoot := True;
+  FObjectTree.ShowLines := True;
+  FObjectTree.ShowButtons := True;
   FObjectTree.Indent := 20;
   FObjectTree.OnChange := ObjectTreeChange;
   FObjectTree.OnMouseDown := ObjectTreeMouseDown;
@@ -1984,6 +1993,7 @@ begin
     raise EArgumentNilException.Create('AScenario');
   PreviousScenario := FScenario;
   FScenario := AScenario;
+  FSelectedBodyId := 0;
   try
     RebuildEditorStateFromScenario;
   except
