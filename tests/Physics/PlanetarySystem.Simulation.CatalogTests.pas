@@ -8,6 +8,7 @@ implementation
 
 uses
   System.SysUtils,
+  System.Types,
   System.Classes,
   PlanetarySystem.Core.Types,
   PlanetarySystem.Simulation.Catalog;
