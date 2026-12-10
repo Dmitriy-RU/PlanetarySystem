@@ -403,6 +403,8 @@ end;
 
 destructor TForm1.Destroy;
 begin
+  if Assigned(FBodyCatalogForm) then
+    SaveWindowPlacement(FBodyCatalogForm, 'BodyCatalog');
   SaveWindowPlacement(Self, 'Main');
   FreeAndNil(FEditorState);
   FreeAndNil(FScenario);
