@@ -1377,7 +1377,7 @@ var
   Candidate, PreviousScenario: TScenario;
   Body: TScenarioBody;
   Orbit: TScenarioOrbitDefinition;
-  ErrorText: string;
+  ErrorText, DialogTitle: string;
 begin
   if not Assigned(FScenario) or (FScenario.CentralStarId = 0) then
     Exit;
@@ -1433,7 +1433,11 @@ begin
         (1.0 - Sqr(FPendingCatalogEntry.Eccentricity)) /
         (1.0 + FPendingCatalogEntry.Eccentricity * Cos(TrueAnomalyRad)), FS);
   end;
-  if not ShowBodyCreationDialog('Create planet',
+  if FHasPendingCatalogEntry then
+    DialogTitle := 'Add ' + FPendingCatalogEntry.Name
+  else
+    DialogTitle := 'Create planet';
+  if not ShowBodyCreationDialog(DialogTitle,
     'Initial distance from star (AU)', Values) then
     Exit;
 
@@ -1503,7 +1507,10 @@ begin
       Candidate := nil;
       PreviousScenario.Free;
       MarkScenarioModified;
-      SetStatusMessage('Planet created');
+      if FHasPendingCatalogEntry then
+        SetStatusMessage('Object created: ' + Body.Name)
+      else
+        SetStatusMessage('Planet created');
     except
       FScenario := PreviousScenario;
       raise;
@@ -1905,7 +1912,7 @@ var
   Candidate, PreviousScenario: TScenario;
   Body: TScenarioBody;
   Orbit: TScenarioOrbitDefinition;
-  ErrorText: string;
+  ErrorText, DialogTitle: string;
 begin
   if not Assigned(FScenario) or
      (FSatelliteParentIndex < 0) or
@@ -1980,7 +1987,11 @@ begin
         (1.0 + FPendingCatalogEntry.Eccentricity * Cos(TrueAnomalyRad)) *
         AUInMillionKilometers, FS);
   end;
-  if not ShowBodyCreationDialog('Create natural satellite',
+  if FHasPendingCatalogEntry then
+    DialogTitle := 'Add ' + FPendingCatalogEntry.Name
+  else
+    DialogTitle := 'Create natural satellite';
+  if not ShowBodyCreationDialog(DialogTitle,
     'Initial distance from planet (million km)', Values) then
     Exit;
 
