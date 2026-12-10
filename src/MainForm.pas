@@ -581,12 +581,17 @@ end;
 function TForm1.BodyIndexFromNode(const ANode: TTreeNode): Integer;
 var
   I: Integer;
+  BodyId: TBodyId;
 begin
   Result := -1;
   if (ANode = nil) or (ANode.Data = nil) or not Assigned(FScenario) then
     Exit;
+
+  // Resolve by persistent identity so a node from the previous scenario
+  // instance can still be matched while a replacement tree is being built.
+  BodyId := TScenarioBody(ANode.Data).Id;
   for I := 0 to FScenario.BodyCount - 1 do
-    if Pointer(FScenario.Bodies[I]) = ANode.Data then
+    if FScenario.Bodies[I].Id = BodyId then
       Exit(I);
 end;
 
