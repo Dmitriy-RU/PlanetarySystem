@@ -47,6 +47,11 @@ type
     FPropertyPanel: TPanel;
     FPropertyHeader: TLabel;
     FPropertyScrollBox: TScrollBox;
+    FPropertyEditMode: Boolean;
+    FPropertyEditingBodyId: TBodyId;
+    FPropertyNameEdit: TEdit;
+    FPropertyMassEdit: TEdit;
+    FPropertyRadiusEdit: TEdit;
     FWorkspaceSplitter: TSplitter;
     FObjectTree: TTreeView;
     FObjectSearchEdit: TEdit;
@@ -122,6 +127,9 @@ type
     procedure SetStatusMessage(const AText: string);
     procedure PopulateObjectTree;
     procedure UpdatePropertyPanel;
+    procedure PropertyEditClick(Sender: TObject);
+    procedure PropertyApplyClick(Sender: TObject);
+    procedure PropertyCancelClick(Sender: TObject);
     procedure AddPropertySection(const ACaption: string; var ATop: Integer);
     procedure AddPropertyValue(const ACaption, AValue: string; var ATop: Integer);
   published
@@ -1983,6 +1991,8 @@ var
   Elements: TOrbitalElements;
   FS: TFormatSettings;
   I, ParentIndex, BodyIndex: Integer;
+  EditButton, ApplyButton, CancelButton: TButton;
+  EditLabel: TLabel;
   TopPosition: Integer;
   DistanceUnit: string;
 
@@ -2006,14 +2016,26 @@ begin
   if not Assigned(FPropertyScrollBox) then
     Exit;
 
+  if FPropertyEditMode and Assigned(FPropertyNameEdit) and
+     Assigned(FPropertyMassEdit) and Assigned(FPropertyRadiusEdit) then
+    Exit;
+
+  FPropertyNameEdit := nil;
+  FPropertyMassEdit := nil;
+  FPropertyRadiusEdit := nil;
   while FPropertyScrollBox.ControlCount > 0 do
     FPropertyScrollBox.Controls[0].Free;
 
   TopPosition := 10;
   FS := TFormatSettings.Invariant;
   Body := nil;
-  if Assigned(FScenario) and (FSelectedBodyId <> 0) then
-    Body := FScenario.FindBody(FSelectedBodyId);
+  if Assigned(FScenario) then
+  begin
+    if FPropertyEditMode and (FPropertyEditingBodyId <> 0) then
+      Body := FScenario.FindBody(FPropertyEditingBodyId)
+    else if FSelectedBodyId <> 0 then
+      Body := FScenario.FindBody(FSelectedBodyId);
+  end;
 
   if Body = nil then
   begin
@@ -2024,20 +2046,89 @@ begin
   end;
 
   AddPropertySection('General', TopPosition);
-  AddPropertyValue('Name', Body.Name, TopPosition);
-  AddPropertyValue('Type', BodyKindText(Body.Kind), TopPosition);
+  if FPropertyEditMode and (Body.Id = FPropertyEditingBodyId) then
+  begin
+    EditLabel := TLabel.Create(FPropertyScrollBox);
+    EditLabel.Parent := FPropertyScrollBox;
+    EditLabel.SetBounds(10, TopPosition, FPropertyScrollBox.ClientWidth - 24, 18);
+    EditLabel.Caption := 'Name';
+    Inc(TopPosition, 20);
+    FPropertyNameEdit := TEdit.Create(FPropertyScrollBox);
+    FPropertyNameEdit.Parent := FPropertyScrollBox;
+    FPropertyNameEdit.SetBounds(10, TopPosition, FPropertyScrollBox.ClientWidth - 24, 26);
+    FPropertyNameEdit.Anchors := [akLeft, akTop, akRight];
+    FPropertyNameEdit.Text := Body.Name;
+    Inc(TopPosition, 34);
 
-  if Body.Kind = bkStar then
-    AddPropertyValue('Mass', NumberText(Body.MassSolar) + ' solar masses',
-      TopPosition)
+    EditLabel := TLabel.Create(FPropertyScrollBox);
+    EditLabel.Parent := FPropertyScrollBox;
+    EditLabel.SetBounds(10, TopPosition, FPropertyScrollBox.ClientWidth - 24, 18);
+    if Body.Kind = bkStar then
+      EditLabel.Caption := 'Mass (solar masses)'
+    else
+      EditLabel.Caption := 'Mass (Earth masses)';
+    Inc(TopPosition, 20);
+    FPropertyMassEdit := TEdit.Create(FPropertyScrollBox);
+    FPropertyMassEdit.Parent := FPropertyScrollBox;
+    FPropertyMassEdit.SetBounds(10, TopPosition, FPropertyScrollBox.ClientWidth - 24, 26);
+    FPropertyMassEdit.Anchors := [akLeft, akTop, akRight];
+    if Body.Kind = bkStar then
+      FPropertyMassEdit.Text := DoubleToStringRoundTrip(Body.MassSolar, FS)
+    else
+      FPropertyMassEdit.Text := DoubleToStringRoundTrip(
+        Body.MassSolar / SolarMassPerEarthMass, FS);
+    Inc(TopPosition, 34);
+
+    EditLabel := TLabel.Create(FPropertyScrollBox);
+    EditLabel.Parent := FPropertyScrollBox;
+    EditLabel.SetBounds(10, TopPosition, FPropertyScrollBox.ClientWidth - 24, 18);
+    EditLabel.Caption := 'Physical radius (km)';
+    Inc(TopPosition, 20);
+    FPropertyRadiusEdit := TEdit.Create(FPropertyScrollBox);
+    FPropertyRadiusEdit.Parent := FPropertyScrollBox;
+    FPropertyRadiusEdit.SetBounds(10, TopPosition, FPropertyScrollBox.ClientWidth - 24, 26);
+    FPropertyRadiusEdit.Anchors := [akLeft, akTop, akRight];
+    FPropertyRadiusEdit.Text := DoubleToStringRoundTrip(
+      Body.PhysicalRadiusAU * KilometersPerAU, FS);
+    Inc(TopPosition, 34);
+
+    ApplyButton := TButton.Create(FPropertyScrollBox);
+    ApplyButton.Parent := FPropertyScrollBox;
+    ApplyButton.SetBounds(10, TopPosition, 100, 28);
+    ApplyButton.Caption := 'Apply';
+    ApplyButton.OnClick := PropertyApplyClick;
+    CancelButton := TButton.Create(FPropertyScrollBox);
+    CancelButton.Parent := FPropertyScrollBox;
+    CancelButton.SetBounds(118, TopPosition, 100, 28);
+    CancelButton.Caption := 'Cancel';
+    CancelButton.OnClick := PropertyCancelClick;
+    Inc(TopPosition, 38);
+  end
   else
-    AddPropertyValue('Mass',
-      NumberText(Body.MassSolar / SolarMassPerEarthMass) + ' Earth masses',
+  begin
+    AddPropertyValue('Name', Body.Name, TopPosition);
+    AddPropertyValue('Type', BodyKindText(Body.Kind), TopPosition);
+
+    if Body.Kind = bkStar then
+      AddPropertyValue('Mass', NumberText(Body.MassSolar) + ' solar masses',
+        TopPosition)
+    else
+      AddPropertyValue('Mass',
+        NumberText(Body.MassSolar / SolarMassPerEarthMass) + ' Earth masses',
+        TopPosition);
+
+    AddPropertyValue('Physical radius',
+      NumberText(Body.PhysicalRadiusAU * KilometersPerAU) + ' km',
       TopPosition);
 
-  AddPropertyValue('Physical radius',
-    NumberText(Body.PhysicalRadiusAU * KilometersPerAU) + ' km',
-    TopPosition);
+    EditButton := TButton.Create(FPropertyScrollBox);
+    EditButton.Parent := FPropertyScrollBox;
+    EditButton.SetBounds(10, TopPosition, FPropertyScrollBox.ClientWidth - 24, 28);
+    EditButton.Anchors := [akLeft, akTop, akRight];
+    EditButton.Caption := 'Edit properties';
+    EditButton.OnClick := PropertyEditClick;
+    Inc(TopPosition, 38);
+  end;
 
   if Body.Kind <> bkStar then
   begin
@@ -2144,6 +2235,101 @@ begin
   end;
 end;
 
+procedure TForm1.PropertyEditClick(Sender: TObject);
+var
+  Body: TScenarioBody;
+begin
+  if not Assigned(FScenario) or (FSelectedBodyId = 0) then
+    Exit;
+  Body := FScenario.FindBody(FSelectedBodyId);
+  if Body = nil then
+    Exit;
+  FPropertyEditingBodyId := Body.Id;
+  FPropertyEditMode := True;
+  UpdatePropertyPanel;
+  if Assigned(FPropertyNameEdit) then
+    ActiveControl := FPropertyNameEdit;
+end;
+
+procedure TForm1.PropertyCancelClick(Sender: TObject);
+begin
+  FPropertyEditMode := False;
+  FPropertyEditingBodyId := 0;
+  UpdatePropertyPanel;
+end;
+
+procedure TForm1.PropertyApplyClick(Sender: TObject);
+var
+  Candidate, PreviousScenario: TScenario;
+  Body: TScenarioBody;
+  BodyId: TBodyId;
+  FS: TFormatSettings;
+  MassValue, RadiusKm: Double;
+  ErrorText: string;
+begin
+  if not Assigned(FScenario) or not FPropertyEditMode or
+     (FPropertyEditingBodyId = 0) or
+     not Assigned(FPropertyNameEdit) or
+     not Assigned(FPropertyMassEdit) or
+     not Assigned(FPropertyRadiusEdit) then
+    Exit;
+
+  BodyId := FPropertyEditingBodyId;
+  FS := TFormatSettings.Invariant;
+  if (Trim(FPropertyNameEdit.Text) = '') or
+     not TryStrToFloat(Trim(FPropertyMassEdit.Text), MassValue, FS) or
+     not TryStrToFloat(Trim(FPropertyRadiusEdit.Text), RadiusKm, FS) or
+     IsNan(MassValue) or IsInfinite(MassValue) or
+     IsNan(RadiusKm) or IsInfinite(RadiusKm) or
+     (MassValue <= 0.0) or (RadiusKm <= 0.0) then
+  begin
+    MessageDlg(
+      'Enter a non-empty name and positive finite mass and physical radius. Use a dot as the decimal separator.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  Candidate := nil;
+  try
+    Candidate := TScenario.FromJSON(FScenario.ToJSON);
+    Body := Candidate.FindBody(BodyId);
+    if Body = nil then
+      raise EInvalidOperation.Create('The selected object no longer exists.');
+
+    Body.Name := Trim(FPropertyNameEdit.Text);
+    if Body.Kind = bkStar then
+      Body.MassSolar := MassValue
+    else
+      Body.MassSolar := MassValue * SolarMassPerEarthMass;
+    Body.PhysicalRadiusAU := RadiusKm / KilometersPerAU;
+
+    if not Candidate.Validate(ErrorText) then
+      raise EArgumentException.Create(ErrorText);
+
+    PreviousScenario := FScenario;
+    FScenario := Candidate;
+    FPropertyEditMode := False;
+    FPropertyEditingBodyId := 0;
+    try
+      RebuildEditorStateFromScenario;
+      Candidate := nil;
+      PreviousScenario.Free;
+      MarkScenarioModified;
+      SetStatusMessage('Object properties updated');
+    except
+      FScenario := PreviousScenario;
+      FPropertyEditMode := True;
+      FPropertyEditingBodyId := BodyId;
+      raise;
+    end;
+  except
+    on E: Exception do
+      MessageDlg('Object properties could not be updated.' + sLineBreak +
+        E.Message, mtError, [mbOK], 0);
+  end;
+  Candidate.Free;
+end;
+
 procedure TForm1.FormShow(Sender: TObject);
 begin
   if FMainPlacementRestored then
@@ -2240,6 +2426,8 @@ begin
   PreviousScenario := FScenario;
   FScenario := AScenario;
   FSelectedBodyId := 0;
+  FPropertyEditMode := False;
+  FPropertyEditingBodyId := 0;
   try
     RebuildEditorStateFromScenario;
   except
