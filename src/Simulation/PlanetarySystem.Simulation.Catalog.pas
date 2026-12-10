@@ -41,7 +41,7 @@ type
 implementation
 
 const
-  CatalogEntries: array[0..99] of TBodyCatalogEntry = (
+  CatalogEntries: array[0..114] of TBodyCatalogEntry = (
     (Name:'Sun'; Kind:bkStar; Category:bccStar; MassSolar:1.0; RadiusKm:695700; HasOrbit:False; Source:'JPL Solar System Dynamics'),
     (Name:'Sirius A'; Kind:bkStar; Category:bccStar; MassSolar:2.063; RadiusKm:1190000; HasOrbit:False; Source:'Published stellar parameters; approximate'),
     (Name:'Sirius B'; Kind:bkStar; Category:bccStar; MassSolar:1.018; RadiusKm:5840; HasOrbit:False; Source:'Published stellar parameters; approximate'),
@@ -146,7 +146,22 @@ const
     (Name:'Borrelly'; Kind:bkComet; Category:bccSmallBody; MassSolar:1.00E-17; RadiusKm:2.0; SemiMajorAxisAU:3.61; Eccentricity:0.624; InclinationDeg:30.3; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
     (Name:'Wild 2'; Kind:bkComet; Category:bccSmallBody; MassSolar:1.50E-17; RadiusKm:2.0; SemiMajorAxisAU:3.45; Eccentricity:0.537; InclinationDeg:3.24; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
     (Name:'C/2014 UN271'; Kind:bkComet; Category:bccSmallBody; MassSolar:5.00E-13; RadiusKm:60; SemiMajorAxisAU:20000; Eccentricity:0.999; InclinationDeg:95.5; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
-    (Name:'Thalassa'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.80E-13; RadiusKm:40; ParentName:'Neptune'; SemiMajorAxisAU:0.00034; Eccentricity:0.0002; InclinationDeg:0.2; HasOrbit:True; Source:'JPL Planetary Satellite Physical Parameters')
+    (Name:'Thalassa'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.80E-13; RadiusKm:40; ParentName:'Neptune'; SemiMajorAxisAU:0.00034; Eccentricity:0.0002; InclinationDeg:0.2; HasOrbit:True; Source:'JPL Planetary Satellite Physical Parameters'),
+    (Name:'Puck'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.46E-12; RadiusKm:81; ParentName:'Uranus'; SemiMajorAxisAU:0.00059; Eccentricity:0.0001; InclinationDeg:0.32; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Portia'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:8.50E-13; RadiusKm:67; ParentName:'Uranus'; SemiMajorAxisAU:0.00051; Eccentricity:0.0001; InclinationDeg:0.06; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Juliet'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:8.50E-13; RadiusKm:47; ParentName:'Uranus'; SemiMajorAxisAU:0.00055; Eccentricity:0.0001; InclinationDeg:0.06; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Rosalind'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.25E-13; RadiusKm:36; ParentName:'Uranus'; SemiMajorAxisAU:0.00059; Eccentricity:0.0001; InclinationDeg:0.28; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Belinda'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.80E-13; RadiusKm:45; ParentName:'Uranus'; SemiMajorAxisAU:0.00062; Eccentricity:0.0001; InclinationDeg:0.03; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Cupid'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.00E-15; RadiusKm:9; ParentName:'Uranus'; SemiMajorAxisAU:0.00059; Eccentricity:0.001; InclinationDeg:0.1; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Sao'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.00E-14; RadiusKm:22; ParentName:'Neptune'; SemiMajorAxisAU:0.036; Eccentricity:0.136; InclinationDeg:53.5; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Halimede'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:2.00E-14; RadiusKm:31; ParentName:'Neptune'; SemiMajorAxisAU:0.037; Eccentricity:0.571; InclinationDeg:134.1; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Psamathe'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.00E-14; RadiusKm:20; ParentName:'Neptune'; SemiMajorAxisAU:0.038; Eccentricity:0.45; InclinationDeg:137.4; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Neso'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:2.00E-14; RadiusKm:30; ParentName:'Neptune'; SemiMajorAxisAU:0.048; Eccentricity:0.571; InclinationDeg:132.0; HasOrbit:True; Source:'Published estimates; approximate physical parameters'),
+    (Name:'Steins'; Kind:bkAsteroid; Category:bccSmallBody; MassSolar:2.00E-16; RadiusKm:2.7; SemiMajorAxisAU:2.36; Eccentricity:0.145; InclinationDeg:9.94; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
+    (Name:'Toutatis'; Kind:bkAsteroid; Category:bccSmallBody; MassSolar:2.50E-15; RadiusKm:1.6; SemiMajorAxisAU:2.53; Eccentricity:0.629; InclinationDeg:0.45; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
+    (Name:'1999 KW4'; Kind:bkAsteroid; Category:bccSmallBody; MassSolar:3.00E-17; RadiusKm:0.66; SemiMajorAxisAU:0.642; Eccentricity:0.688; InclinationDeg:39.4; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
+    (Name:'2001 CC21'; Kind:bkAsteroid; Category:bccSmallBody; MassSolar:1.00E-17; RadiusKm:0.35; SemiMajorAxisAU:1.03; Eccentricity:0.22; InclinationDeg:4.8; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
+    (Name:'Swift-Tuttle'; Kind:bkComet; Category:bccSmallBody; MassSolar:1.00E-14; RadiusKm:13; SemiMajorAxisAU:26.1; Eccentricity:0.963; InclinationDeg:113.4; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters')
   );
 
 class function TBodyCatalog.GetEntries: TArray<TBodyCatalogEntry>;
