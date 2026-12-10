@@ -1377,8 +1377,8 @@ end;
 
 procedure TForm1.WorkspaceCreateSatelliteClick(Sender: TObject);
 var
-  Node: TTreeNode;
   HillRadiusAU: Double;
+  I: Integer;
 begin
   if FCreateSatelliteMode then
   begin
@@ -1389,14 +1389,16 @@ begin
     SetStatusMessage('Satellite placement cancelled');
     Exit;
   end;
-  if not Assigned(FScenario) then
+  if not Assigned(FScenario) or (FSelectedBodyId = 0) then
     Exit;
-  Node := FObjectTree.Selected;
-  if (Node = nil) or (Node.Data = nil) then
-    Exit;
-  FSatelliteParentIndex := BodyIndexFromNode(Node);
+  FSatelliteParentIndex := -1;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if FScenario.Bodies[I].Id = FSelectedBodyId then
+    begin
+      FSatelliteParentIndex := I;
+      Break;
+    end;
   if (FSatelliteParentIndex < 0) or
-     (FSatelliteParentIndex >= FScenario.BodyCount) or
      (FScenario.Bodies[FSatelliteParentIndex].Kind <> bkPlanet) then
     Exit;
   FCreatePlanetMode := False;
