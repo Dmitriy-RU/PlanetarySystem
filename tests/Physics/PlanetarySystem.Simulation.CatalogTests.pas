@@ -19,12 +19,13 @@ var
   Names: TStringList;
   I, J: Integer;
   HasSun: Boolean;
+  StarCount, SolarSystemCount: Integer;
   ParentFound: Boolean;
 begin
   Entries := TBodyCatalog.GetEntries;
-  if Length(Entries) <> 100 then
+  if Length(Entries) <> 115 then
     raise Exception.CreateFmt(
-      'The built-in catalog must contain exactly 100 entries; found %d.',
+      'The built-in catalog must contain exactly 115 entries; found %d.',
       [Length(Entries)]);
 
   Names := TStringList.Create;
@@ -33,6 +34,8 @@ begin
     Names.Sorted := True;
     Names.Duplicates := dupError;
     HasSun := False;
+    StarCount := 0;
+    SolarSystemCount := 0;
 
     for I := 0 to High(Entries) do
     begin
@@ -60,6 +63,10 @@ begin
       end;
 
       Names.Add(Entries[I].Name);
+      if Entries[I].Category = bccStar then
+        Inc(StarCount)
+      else
+        Inc(SolarSystemCount);
       if SameText(Entries[I].Name, 'Sun') and
          (Entries[I].Kind = bkStar) then
         HasSun := True;
@@ -83,6 +90,11 @@ begin
 
     if not HasSun then
       raise Exception.Create('The catalog does not contain the Sun.');
+    if StarCount <> 15 then
+      raise Exception.CreateFmt('Expected 15 stars, found %d.', [StarCount]);
+    if SolarSystemCount <> 100 then
+      raise Exception.CreateFmt('Expected 100 Solar System objects, found %d.',
+        [SolarSystemCount]);
   finally
     Names.Free;
   end;
