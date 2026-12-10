@@ -840,14 +840,14 @@ end;
 
 procedure TForm1.UpdateCreateSatelliteButton;
 var
-  BodyIndex: Integer;
+  Body: TScenarioBody;
 begin
   FCreateSatelliteButton.Enabled := False;
-  if not Assigned(FScenario) then
+  if not Assigned(FScenario) or (FSelectedBodyId = 0) then
     Exit;
-  BodyIndex := BodyIndexFromNode(FObjectTree.Selected);
-  FCreateSatelliteButton.Enabled := (BodyIndex >= 0) and
-    (FScenario.Bodies[BodyIndex].Kind = bkPlanet);
+  Body := FScenario.FindBody(FSelectedBodyId);
+  FCreateSatelliteButton.Enabled := Assigned(Body) and
+    (Body.Kind = bkPlanet);
 end;
 
 procedure TForm1.ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
@@ -1877,8 +1877,10 @@ procedure TForm1.ViewBodySelected(Sender: TObject; ABodyIndex: Integer);
 var
   Node: TTreeNode;
 begin
-  if not Assigned(FObjectTree) then
+  if not Assigned(FObjectTree) or not Assigned(FScenario) or
+     (ABodyIndex < 0) or (ABodyIndex >= FScenario.BodyCount) then
     Exit;
+  FSelectedBodyId := FScenario.Bodies[ABodyIndex].Id;
 
   FUpdatingObjectSelection := True;
   try
