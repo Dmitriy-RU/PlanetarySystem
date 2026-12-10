@@ -2362,34 +2362,38 @@ begin
 
   Root := TJSONObject.Create;
   try
-    FView.CaptureSettings(Settings);
-    Root.AddPair('Version', TJSONNumber.Create(1));
-    Root.AddPair('CameraX', TJSONNumber.Create(Settings.CameraX));
-    Root.AddPair('CameraY', TJSONNumber.Create(Settings.CameraY));
-    Root.AddPair('Zoom', TJSONNumber.Create(Settings.Zoom));
-    Root.AddPair('ReferenceBodyId',
-      TJSONString.Create(UIntToStr(Settings.ReferenceBodyId)));
-    Root.AddPair('OrbitDisplayMode',
-      TJSONNumber.Create(Ord(Settings.OrbitDisplayMode)));
-    Root.AddPair('ShowSatelliteOrbitPaths',
-      TJSONBool.Create(Settings.ShowSatelliteOrbitPaths));
-    Root.AddPair('ShowApsisMarkers',
-      TJSONBool.Create(Settings.ShowApsisMarkers));
+    try
+      FView.CaptureSettings(Settings);
+      Root.AddPair('Version', TJSONNumber.Create(1));
+      Root.AddPair('CameraX', TJSONNumber.Create(Settings.CameraX));
+      Root.AddPair('CameraY', TJSONNumber.Create(Settings.CameraY));
+      Root.AddPair('Zoom', TJSONNumber.Create(Settings.Zoom));
+      Root.AddPair('ReferenceBodyId',
+        TJSONString.Create(UIntToStr(Settings.ReferenceBodyId)));
+      Root.AddPair('OrbitDisplayMode',
+        TJSONNumber.Create(Ord(Settings.OrbitDisplayMode)));
+      Root.AddPair('ShowSatelliteOrbitPaths',
+        TJSONBool.Create(Settings.ShowSatelliteOrbitPaths));
+      Root.AddPair('ShowApsisMarkers',
+        TJSONBool.Create(Settings.ShowApsisMarkers));
 
-    Bodies := TJSONArray.Create;
-    for I := 0 to High(Settings.BodyVisibility) do
-    begin
-      BodyObject := TJSONObject.Create;
-      BodyObject.AddPair('BodyId',
-        TJSONString.Create(UIntToStr(Settings.BodyVisibility[I].BodyId)));
-      BodyObject.AddPair('Visible',
-        TJSONBool.Create(Settings.BodyVisibility[I].Visible));
-      Bodies.AddElement(BodyObject);
+      Bodies := TJSONArray.Create;
+      for I := 0 to High(Settings.BodyVisibility) do
+      begin
+        BodyObject := TJSONObject.Create;
+        BodyObject.AddPair('BodyId',
+          TJSONString.Create(UIntToStr(Settings.BodyVisibility[I].BodyId)));
+        BodyObject.AddPair('Visible',
+          TJSONBool.Create(Settings.BodyVisibility[I].Visible));
+        Bodies.AddElement(BodyObject);
+      end;
+      Root.AddPair('BodyVisibility', Bodies);
+
+      TFile.WriteAllText(FileName, Root.ToJSON, TEncoding.UTF8);
+      Result := True;
+    except
+      Result := False;
     end;
-    Root.AddPair('BodyVisibility', Bodies);
-
-    TFile.WriteAllText(FileName, Root.ToJSON, TEncoding.UTF8);
-    Result := True;
   finally
     Root.Free;
   end;
