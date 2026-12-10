@@ -953,9 +953,15 @@ begin
     FSelectedBodyId := ParentBody.Id;
     FSatelliteParentIndex := I;
     WorkspaceCreateSatelliteClick(nil);
+    SetStatusMessage('Move the pointer and click to place ' + AEntry.Name +
+      ' around ' + ParentBody.Name + '; Esc cancels');
   end
   else
+  begin
     WorkspaceCreatePlanetClick(nil);
+    SetStatusMessage('Move the pointer and click to place ' + AEntry.Name +
+      '; Esc cancels');
+  end;
 end;
 
 procedure TForm1.OrbitDisplayChange(Sender: TObject);
