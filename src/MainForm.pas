@@ -2016,6 +2016,10 @@ begin
   if not Assigned(FPropertyScrollBox) then
     Exit;
 
+  if FPropertyEditMode and Assigned(FPropertyNameEdit) and
+     Assigned(FPropertyMassEdit) and Assigned(FPropertyRadiusEdit) then
+    Exit;
+
   FPropertyNameEdit := nil;
   FPropertyMassEdit := nil;
   FPropertyRadiusEdit := nil;
@@ -2422,6 +2426,8 @@ begin
   PreviousScenario := FScenario;
   FScenario := AScenario;
   FSelectedBodyId := 0;
+  FPropertyEditMode := False;
+  FPropertyEditingBodyId := 0;
   try
     RebuildEditorStateFromScenario;
   except
