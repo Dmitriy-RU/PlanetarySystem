@@ -2468,7 +2468,10 @@ begin
       for I := 0 to Bodies.Count - 1 do
       begin
         BodyObject := Bodies.Items[I] as TJSONObject;
-        BodyIdText := BodyObject.GetValue<string>('BodyId');
+        JsonValue := BodyObject.Values['BodyId'];
+        if JsonValue = nil then
+          raise EConvertError.Create('Missing body identifier in view settings.');
+        BodyIdText := JsonValue.Value;
         Settings.BodyVisibility[I].BodyId := StrToUInt64(BodyIdText);
         JsonValue := BodyObject.Values['Visible'];
         Settings.BodyVisibility[I].Visible :=
@@ -2482,7 +2485,8 @@ begin
     FShowApsisMarkersCheck.Checked := Settings.ShowApsisMarkers;
   except
     on E: Exception do
-      SetStatusMessage('View settings were ignored: ' + E.Message);
+      MessageDlg('The scenario was opened, but its view settings were ignored.' +
+        sLineBreak + E.Message, mtWarning, [mbOK], 0);
   end;
   Root.Free;
 end;
@@ -2575,14 +2579,28 @@ var
   Answer: Integer;
 begin
   if not FScenarioModified then
-    Exit(True);
+  begin
+    Result := True;
+    if (FScenarioFileName <> '') and
+       not SaveScenarioViewSettings(FScenarioFileName) then
+      MessageDlg('The current view settings could not be saved.',
+        mtWarning, [mbOK], 0);
+    Exit;
+  end;
 
   Answer := MessageDlg(
     'The current scenario has unsaved changes. Save them before continuing?',
     mtConfirmation, [mbYes, mbNo, mbCancel], 0);
   case Answer of
     mrYes: Result := SaveScenarioDocument;
-    mrNo: Result := True;
+    mrNo:
+      begin
+        Result := True;
+        if (FScenarioFileName <> '') and
+           not SaveScenarioViewSettings(FScenarioFileName) then
+          MessageDlg('The current view settings could not be saved.',
+            mtWarning, [mbOK], 0);
+      end;
   else
     Result := False;
   end;
