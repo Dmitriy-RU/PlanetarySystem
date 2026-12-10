@@ -547,6 +547,8 @@ begin
 
       BodyNodes[I] := FObjectTree.Items.AddChild(ParentNode, BodyName);
       BodyNodes[I].Data := Pointer(Body);
+      if QueryText <> '' then
+        ParentNode.Expand(False);
     end;
 
     RootNode.Expand(False);
@@ -699,7 +701,6 @@ begin
   FObjectSearchEdit.Parent := FObjectPanel;
   FObjectSearchEdit.Align := alTop;
   FObjectSearchEdit.Height := 28;
-  FObjectSearchEdit.Margins.SetBounds(6, 4, 6, 4);
   FObjectSearchEdit.TextHint := 'Search objects...';
   FObjectSearchEdit.OnChange := ObjectSearchChange;
 
