@@ -145,7 +145,8 @@ const
     (Name:'Tempel 1'; Kind:bkComet; Category:bccSmallBody; MassSolar:3.50E-17; RadiusKm:3.0; SemiMajorAxisAU:3.12; Eccentricity:0.517; InclinationDeg:10.5; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
     (Name:'Borrelly'; Kind:bkComet; Category:bccSmallBody; MassSolar:1.00E-17; RadiusKm:2.0; SemiMajorAxisAU:3.61; Eccentricity:0.624; InclinationDeg:30.3; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
     (Name:'Wild 2'; Kind:bkComet; Category:bccSmallBody; MassSolar:1.50E-17; RadiusKm:2.0; SemiMajorAxisAU:3.45; Eccentricity:0.537; InclinationDeg:3.24; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
-    (Name:'C/2014 UN271'; Kind:bkComet; Category:bccSmallBody; MassSolar:5.00E-13; RadiusKm:60; SemiMajorAxisAU:20000; Eccentricity:0.999; InclinationDeg:95.5; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters')
+    (Name:'C/2014 UN271'; Kind:bkComet; Category:bccSmallBody; MassSolar:5.00E-13; RadiusKm:60; SemiMajorAxisAU:20000; Eccentricity:0.999; InclinationDeg:95.5; HasOrbit:True; Source:'JPL Small-Body Database; approximate physical parameters'),
+    (Name:'Thalassa'; Kind:bkNaturalSatellite; Category:bccNaturalSatellite; MassSolar:1.80E-13; RadiusKm:40; ParentName:'Neptune'; SemiMajorAxisAU:0.00034; Eccentricity:0.0002; InclinationDeg:0.2; HasOrbit:True; Source:'JPL Planetary Satellite Physical Parameters')
   );
 
 class function TBodyCatalog.GetEntries: TArray<TBodyCatalogEntry>;
