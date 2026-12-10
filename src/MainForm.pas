@@ -24,7 +24,9 @@ uses
   PlanetarySystem.Simulation.ScenarioPersistence,
   PlanetarySystem.Simulation.InitialState,
   PlanetarySystem.Physics.Orbits.Elements,
-  PlanetarySystem.Visualization.View2D;
+  PlanetarySystem.Visualization.View2D,
+  PlanetarySystem.Simulation.Catalog,
+  PlanetarySystem.UI.BodyCatalogForm;
 
 type
   TForm1 = class(TForm)
@@ -83,9 +85,16 @@ type
     FOrbitDisplayCombo: TComboBox;
     FShowSatelliteOrbitsCheck: TCheckBox;
     FShowApsisMarkersCheck: TCheckBox;
+    FOpenCatalogButton: TButton;
+    FBodyCatalogForm: TBodyCatalogForm;
+    FPendingCatalogEntry: TBodyCatalogEntry;
+    FHasPendingCatalogEntry: Boolean;
     procedure OrbitDisplayChange(Sender: TObject);
     procedure ShowSatelliteOrbitsChange(Sender: TObject);
     procedure ShowApsisMarkersChange(Sender: TObject);
+    procedure OpenCatalogClick(Sender: TObject);
+    procedure CatalogEntryChosen(Sender: TObject;
+      const AEntry: TBodyCatalogEntry);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
       var AValues: array of string): Boolean;
@@ -715,6 +724,12 @@ begin
   FShowApsisMarkersCheck.Checked := True;
   FShowApsisMarkersCheck.OnClick := ShowApsisMarkersChange;
 
+  FOpenCatalogButton := TButton.Create(Self);
+  FOpenCatalogButton.Parent := FToolbar;
+  FOpenCatalogButton.SetBounds(760, 6, 100, 30);
+  FOpenCatalogButton.Caption := 'Catalog...';
+  FOpenCatalogButton.OnClick := OpenCatalogClick;
+
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := Self;
   FStatusBar.Align := alBottom;
@@ -857,6 +872,77 @@ begin
   UpdateScenarioDocumentCaption;
 end;
 
+
+procedure TForm1.OpenCatalogClick(Sender: TObject);
+begin
+  if not Assigned(FBodyCatalogForm) then
+  begin
+    FBodyCatalogForm := TBodyCatalogForm.Create(Self);
+    FBodyCatalogForm.OnEntryChosen := CatalogEntryChosen;
+  end;
+  FBodyCatalogForm.Show;
+  FBodyCatalogForm.BringToFront;
+end;
+
+procedure TForm1.CatalogEntryChosen(Sender: TObject;
+  const AEntry: TBodyCatalogEntry);
+var
+  I: Integer;
+  ParentBody: TScenarioBody;
+begin
+  if not Assigned(FScenario) then
+    Exit;
+
+  FPendingCatalogEntry := AEntry;
+  FHasPendingCatalogEntry := True;
+
+  if AEntry.Kind = bkStar then
+  begin
+    if FScenario.CentralStarId <> 0 then
+    begin
+      FHasPendingCatalogEntry := False;
+      MessageDlg('The current scenario already has a central star. ' +
+        'The current model supports one central star only.',
+        mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    WorkspaceCreateCentralStarClick(nil);
+    FHasPendingCatalogEntry := False;
+    Exit;
+  end;
+
+  if FScenario.CentralStarId = 0 then
+  begin
+    FHasPendingCatalogEntry := False;
+    MessageDlg('Create a central star before adding this object.',
+      mtInformation, [mbOK], 0);
+    Exit;
+  end;
+
+  if AEntry.Kind = bkNaturalSatellite then
+  begin
+    ParentBody := nil;
+    for I := 0 to FScenario.BodyCount - 1 do
+      if SameText(FScenario.Bodies[I].Name, AEntry.ParentName) and
+         (FScenario.Bodies[I].Kind = bkPlanet) then
+      begin
+        ParentBody := FScenario.Bodies[I];
+        Break;
+      end;
+    if ParentBody = nil then
+    begin
+      FHasPendingCatalogEntry := False;
+      MessageDlg('Add the parent planet "' + AEntry.ParentName +
+        '" before adding this satellite.', mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    FSelectedBodyId := ParentBody.Id;
+    FSatelliteParentIndex := I;
+    WorkspaceCreateSatelliteClick(nil);
+  end
+  else
+    WorkspaceCreatePlanetClick(nil);
+end;
 
 procedure TForm1.OrbitDisplayChange(Sender: TObject);
 begin
@@ -1095,6 +1181,15 @@ begin
   Values[0] := 'Sun';
   Values[1] := '1.0';
   Values[2] := '695700';
+  if FHasPendingCatalogEntry and
+     (FPendingCatalogEntry.Kind = bkStar) then
+  begin
+    Values[0] := FPendingCatalogEntry.Name;
+    Values[1] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.MassSolar, TFormatSettings.Invariant);
+    Values[2] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.RadiusKm, TFormatSettings.Invariant);
+  end;
   if not InputQuery('Create central star',
     ['Name', 'Mass (solar masses)', 'Physical radius (km)'], Values) then
     Exit;
@@ -1240,6 +1335,7 @@ begin
       CalculateParentHillRadiusAU(FSatelliteParentIndex));
     FCreateSatelliteButton.Caption := 'Create satellite';
     CreateSatelliteAt(AWorldX, AWorldY);
+    FHasPendingCatalogEntry := False;
     FView.SetHillRadiusOverlay(-1, 0.0);
     Exit;
   end;
@@ -1249,6 +1345,7 @@ begin
   FView.SetPlacementMode(False);
   FCreatePlanetButton.Caption := 'Create planet';
   CreatePlanetAt(AWorldX, AWorldY);
+  FHasPendingCatalogEntry := False;
 end;
 
 procedure TForm1.CreatePlanetAt(const AWorldX, AWorldY: Double);
@@ -1299,6 +1396,27 @@ begin
   Values[4] := '0.0167';
   Values[5] := '0.0';
   Values[6] := '0.0';
+  if FHasPendingCatalogEntry then
+  begin
+    Values[0] := FPendingCatalogEntry.Name;
+    Values[1] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.MassSolar / SolarMassPerEarthMass, FS);
+    Values[2] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.RadiusKm, FS);
+    Values[4] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.Eccentricity, FS);
+    Values[5] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.InclinationDeg, FS);
+    Values[6] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.ArgumentPeriapsisDeg, FS);
+    TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
+      DegToRad(FPendingCatalogEntry.ArgumentPeriapsisDeg);
+    if FPendingCatalogEntry.HasOrbit then
+      Values[3] := DoubleToStringRoundTrip(
+        FPendingCatalogEntry.SemiMajorAxisAU *
+        (1.0 - Sqr(FPendingCatalogEntry.Eccentricity)) /
+        (1.0 + FPendingCatalogEntry.Eccentricity * Cos(TrueAnomalyRad)), FS);
+  end;
   if not ShowBodyCreationDialog('Create planet',
     'Initial distance from star (AU)', Values) then
     Exit;
@@ -1343,8 +1461,12 @@ begin
 
   Candidate := TScenario.FromJSON(FScenario.ToJSON);
   try
-    Body := Candidate.AddBody(Trim(Values[0]), bkPlanet, MassSolar,
-      PhysicalRadiusAU);
+    if FHasPendingCatalogEntry then
+      Body := Candidate.AddBody(Trim(Values[0]),
+        FPendingCatalogEntry.Kind, MassSolar, PhysicalRadiusAU)
+    else
+      Body := Candidate.AddBody(Trim(Values[0]), bkPlanet, MassSolar,
+        PhysicalRadiusAU);
     Orbit := Body.Orbit;
     Orbit.Mode := somKeplerianElements;
     Orbit.SizeMode := osmSemiMajorAxis;
@@ -1818,6 +1940,29 @@ begin
   Values[4] := '0.0549';
   Values[5] := '5.145';
   Values[6] := '0.0';
+  if FHasPendingCatalogEntry and
+     (FPendingCatalogEntry.Kind = bkNaturalSatellite) then
+  begin
+    Values[0] := FPendingCatalogEntry.Name;
+    Values[1] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.MassSolar / SolarMassPerEarthMass, FS);
+    Values[2] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.RadiusKm, FS);
+    Values[4] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.Eccentricity, FS);
+    Values[5] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.InclinationDeg, FS);
+    Values[6] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.ArgumentPeriapsisDeg, FS);
+    TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
+      DegToRad(FPendingCatalogEntry.ArgumentPeriapsisDeg);
+    if FPendingCatalogEntry.HasOrbit then
+      Values[3] := DoubleToStringRoundTrip(
+        FPendingCatalogEntry.SemiMajorAxisAU *
+        (1.0 - Sqr(FPendingCatalogEntry.Eccentricity)) /
+        (1.0 + FPendingCatalogEntry.Eccentricity * Cos(TrueAnomalyRad)) *
+        AUInMillionKilometers, FS);
+  end;
   if not ShowBodyCreationDialog('Create natural satellite',
     'Initial distance from planet (million km)', Values) then
     Exit;
@@ -2656,6 +2801,7 @@ begin
   FCreatePlanetButton.Caption := 'Create planet';
   FCreateSatelliteButton.Caption := 'Create satellite';
   FCreatePlanetButton.Enabled := FScenario.CentralStarId <> 0;
+  FHasPendingCatalogEntry := False;
   UpdateCreateSatelliteButton;
   UpdateScenarioDocumentCaption;
 end;
