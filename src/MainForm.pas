@@ -2634,6 +2634,14 @@ begin
       Break;
     end;
   FView.ResetCamera;
+  for I := 0 to FScenario.BodyCount - 1 do
+    FView.SetBodyVisible(I, True);
+  FView.SetOrbitDisplayMode(odmAll);
+  FView.SetSatelliteOrbitPathsVisible(True);
+  FView.SetApsisMarkersVisible(True);
+  FOrbitDisplayCombo.ItemIndex := 0;
+  FShowSatelliteOrbitsCheck.Checked := True;
+  FShowApsisMarkersCheck.Checked := True;
   FScenarioFileName := AFileName;
   LoadScenarioViewSettings(FScenarioFileName);
   FScenarioModified := False;
