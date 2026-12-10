@@ -46,6 +46,8 @@ type
     FObjectPanel: TPanel;
     FWorkspaceSplitter: TSplitter;
     FObjectTree: TTreeView;
+    FObjectSearchEdit: TEdit;
+    FSelectedBodyId: TBodyId;
     FObjectTreePopup: TPopupMenu;
     FWorkspacePopup: TPopupMenu;
     FWorkspacePropertiesMenuItem: TMenuItem;
@@ -92,6 +94,8 @@ type
     procedure MarkScenarioModified;
     procedure UpdateScenarioDocumentCaption;
     procedure ObjectTreeChange(Sender: TObject; Node: TTreeNode);
+    procedure ObjectSearchChange(Sender: TObject);
+    function BodyIndexFromNode(const ANode: TTreeNode): Integer;
     procedure ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure ObjectTreePopupPopup(Sender: TObject);
@@ -377,16 +381,74 @@ end;
 
 procedure TForm1.PopulateObjectTree;
 var
-  RootNode, ParentNode: TTreeNode;
+  RootNode, ParentNode, BodyNode: TTreeNode;
+  GroupNodes: TArray<TTreeNode>;
   BodyNodes: TArray<TTreeNode>;
+  BodyVisible: TArray<Boolean>;
+  ExpandedGroupIds: TArray<TScenarioObjectId>;
+  SelectedId: TBodyId;
   Body, ParentBody: TScenarioBody;
+  QueryText, BodyName: string;
   I, J, ParentIndex: Integer;
-  BodyName: string;
+  WasExpanded: Boolean;
 begin
   if not Assigned(FScenario) or not Assigned(FObjectTree) then
     Exit;
 
+  SelectedId := FSelectedBodyId;
+  if (SelectedId = 0) and Assigned(FObjectTree.Selected) then
+  begin
+    I := BodyIndexFromNode(FObjectTree.Selected);
+    if I >= 0 then
+      SelectedId := FScenario.Bodies[I].Id;
+  end;
+
+  SetLength(ExpandedGroupIds, 0);
+  ParentNode := FObjectTree.Items.GetFirstNode;
+  while ParentNode <> nil do
+  begin
+    if (ParentNode.Data <> nil) and (ParentNode.Level = 1) and
+       ParentNode.Expanded then
+    begin
+      for I := 0 to FScenario.GroupCount - 1 do
+        if Pointer(FScenario.Groups[I]) = ParentNode.Data then
+        begin
+          J := Length(ExpandedGroupIds);
+          SetLength(ExpandedGroupIds, J + 1);
+          ExpandedGroupIds[J] := FScenario.Groups[I].Id;
+          Break;
+        end;
+    end;
+    ParentNode := ParentNode.GetNext;
+  end;
+
+  QueryText := UpperCase(Trim(FObjectSearchEdit.Text));
+  SetLength(BodyVisible, FScenario.BodyCount);
   SetLength(BodyNodes, FScenario.BodyCount);
+  SetLength(GroupNodes, FScenario.GroupCount);
+  for I := 0 to FScenario.BodyCount - 1 do
+  begin
+    BodyName := UpperCase(FScenario.Bodies[I].Name);
+    BodyVisible[I] := (QueryText = '') or
+      (Pos(QueryText, BodyName) > 0);
+  end;
+
+  // A matching satellite also makes its parent planet visible.
+  if QueryText <> '' then
+    for I := 0 to FScenario.BodyCount - 1 do
+      if (FScenario.Bodies[I].Kind = bkNaturalSatellite) and BodyVisible[I] then
+      begin
+        ParentBody := FScenario.FindBody(FScenario.Bodies[I].ParentBodyId);
+        if ParentBody <> nil then
+          for J := 0 to FScenario.BodyCount - 1 do
+            if FScenario.Bodies[J].Id = ParentBody.Id then
+            begin
+              BodyVisible[J] := True;
+              Break;
+            end;
+      end;
+
+  FUpdatingObjectSelection := True;
   FObjectTree.Items.BeginUpdate;
   try
     FObjectTree.Items.Clear;
@@ -394,15 +456,38 @@ begin
 
     for I := 0 to FScenario.GroupCount - 1 do
     begin
-      ParentNode := FObjectTree.Items.AddChild(
-        RootNode, FScenario.Groups[I].Name);
-      ParentNode.Expand(False);
+      WasExpanded := QueryText <> '';
+      for J := 0 to High(ExpandedGroupIds) do
+        if ExpandedGroupIds[J] = FScenario.Groups[I].Id then
+          WasExpanded := True;
+
+      ParentNode := nil;
+      for J := 0 to FScenario.BodyCount - 1 do
+        if (FScenario.Bodies[J].Kind <> bkStar) and
+           (FScenario.Bodies[J].Kind <> bkNaturalSatellite) and
+           (FScenario.Bodies[J].GroupId = FScenario.Groups[I].Id) and
+           BodyVisible[J] then
+        begin
+          ParentNode := RootNode;
+          Break;
+        end;
+
+      if ParentNode <> nil then
+      begin
+        GroupNodes[I] := FObjectTree.Items.AddChild(
+          RootNode, FScenario.Groups[I].Name);
+        GroupNodes[I].Data := Pointer(FScenario.Groups[I]);
+        if WasExpanded then
+          GroupNodes[I].Expand(False);
+      end;
     end;
 
+    // Add the central star and planets. Tree node data points to the
+    // scenario object; selection is resolved through its persistent ID.
     for I := 0 to FScenario.BodyCount - 1 do
     begin
       Body := FScenario.Bodies[I];
-      if Body.Kind = bkNaturalSatellite then
+      if (Body.Kind = bkNaturalSatellite) or not BodyVisible[I] then
         Continue;
 
       BodyName := Body.Name;
@@ -414,22 +499,28 @@ begin
         for J := 0 to FScenario.GroupCount - 1 do
           if FScenario.Groups[J].Id = Body.GroupId then
           begin
-            ParentNode := RootNode.GetFirstChild;
-            while (ParentNode <> nil) and
-              (ParentNode.Text <> FScenario.Groups[J].Name) do
-              ParentNode := ParentNode.GetNextSibling;
+            if GroupNodes[J] <> nil then
+              ParentNode := GroupNodes[J];
             Break;
           end;
 
       BodyNodes[I] := FObjectTree.Items.AddChild(ParentNode, BodyName);
-      BodyNodes[I].Data := Pointer(NativeInt(I + 1));
+      BodyNodes[I].Data := Pointer(Body);
     end;
 
+    // Natural satellites are nested beneath their parent planet.
     for I := 0 to FScenario.BodyCount - 1 do
     begin
       Body := FScenario.Bodies[I];
       if Body.Kind <> bkNaturalSatellite then
         Continue;
+      if (QueryText <> '') and not BodyVisible[I] then
+      begin
+        ParentBody := FScenario.FindBody(Body.ParentBodyId);
+        if (ParentBody = nil) or
+           (Pos(QueryText, UpperCase(ParentBody.Name)) = 0) then
+          Continue;
+      end;
 
       ParentIndex := -1;
       ParentBody := FScenario.FindBody(Body.ParentBodyId);
@@ -450,13 +541,47 @@ begin
         BodyName := Format('Body %d', [I + 1]);
 
       BodyNodes[I] := FObjectTree.Items.AddChild(ParentNode, BodyName);
-      BodyNodes[I].Data := Pointer(NativeInt(I + 1));
+      BodyNodes[I].Data := Pointer(Body);
     end;
 
     RootNode.Expand(False);
+    if SelectedId <> 0 then
+    begin
+      BodyNode := FObjectTree.Items.GetFirstNode;
+      while BodyNode <> nil do
+      begin
+        I := BodyIndexFromNode(BodyNode);
+        if (I >= 0) and (FScenario.Bodies[I].Id = SelectedId) then
+        begin
+          FObjectTree.Selected := BodyNode;
+          Break;
+        end;
+        BodyNode := BodyNode.GetNext;
+      end;
+    end;
   finally
     FObjectTree.Items.EndUpdate;
+    FUpdatingObjectSelection := False;
   end;
+  FSelectedBodyId := SelectedId;
+  UpdateCreateSatelliteButton;
+end;
+
+function TForm1.BodyIndexFromNode(const ANode: TTreeNode): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  if (ANode = nil) or (ANode.Data = nil) or not Assigned(FScenario) then
+    Exit;
+  for I := 0 to FScenario.BodyCount - 1 do
+    if Pointer(FScenario.Bodies[I]) = ANode.Data then
+      Exit(I);
+end;
+
+procedure TForm1.ObjectSearchChange(Sender: TObject);
+begin
+  PopulateObjectTree;
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
@@ -563,12 +688,21 @@ begin
   FObjectPanel.BevelOuter := bvNone;
   FObjectPanel.Caption := '';
 
+  FObjectSearchEdit := TEdit.Create(Self);
+  FObjectSearchEdit.Parent := FObjectPanel;
+  FObjectSearchEdit.Align := alTop;
+  FObjectSearchEdit.Height := 28;
+  FObjectSearchEdit.Margins.SetBounds(6, 4, 6, 4);
+  FObjectSearchEdit.TextHint := 'Search objects...';
+  FObjectSearchEdit.OnChange := ObjectSearchChange;
+
   FObjectTree := TTreeView.Create(Self);
   FObjectTree.Parent := FObjectPanel;
   FObjectTree.Align := alClient;
   FObjectTree.ReadOnly := True;
   FObjectTree.HideSelection := False;
   FObjectTree.ShowRoot := True;
+  FObjectTree.Indent := 20;
   FObjectTree.OnChange := ObjectTreeChange;
   FObjectTree.OnMouseDown := ObjectTreeMouseDown;
 
@@ -679,29 +813,30 @@ procedure TForm1.ObjectTreeChange(Sender: TObject; Node: TTreeNode);
 var
   LBodyIndex: Integer;
 begin
-  if FUpdatingObjectSelection or (Node = nil) or
-     (Node.Parent = nil) or (Node.Data = nil) then
+  if FUpdatingObjectSelection then
     Exit;
+  LBodyIndex := BodyIndexFromNode(Node);
+  if LBodyIndex < 0 then
+  begin
+    FSelectedBodyId := 0;
+    UpdateCreateSatelliteButton;
+    Exit;
+  end;
 
-  LBodyIndex := NativeInt(Node.Data) - 1;
+  FSelectedBodyId := FScenario.Bodies[LBodyIndex].Id;
   FView.SelectBodyByIndex(LBodyIndex);
   UpdateCreateSatelliteButton;
 end;
 
 procedure TForm1.UpdateCreateSatelliteButton;
 var
-  Node: TTreeNode;
   BodyIndex: Integer;
 begin
   FCreateSatelliteButton.Enabled := False;
   if not Assigned(FScenario) then
     Exit;
-  Node := FObjectTree.Selected;
-  if (Node = nil) or (Node.Data = nil) then
-    Exit;
-  BodyIndex := NativeInt(Node.Data) - 1;
+  BodyIndex := BodyIndexFromNode(FObjectTree.Selected);
   FCreateSatelliteButton.Enabled := (BodyIndex >= 0) and
-    (BodyIndex < FScenario.BodyCount) and
     (FScenario.Bodies[BodyIndex].Kind = bkPlanet);
 end;
 
@@ -739,7 +874,9 @@ begin
     Exit;
   end;
 
-  FPopupBodyIndex := NativeInt(Node.Data) - 1;
+  FPopupBodyIndex := BodyIndexFromNode(Node);
+  if FPopupBodyIndex < 0 then
+    Exit;
   FCenterViewMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and (FPopupBodyIndex < FScenario.BodyCount);
   FPropertiesMenuItem.Enabled := Assigned(FScenario) and
@@ -1233,7 +1370,7 @@ begin
   Node := FObjectTree.Selected;
   if (Node = nil) or (Node.Data = nil) then
     Exit;
-  FSatelliteParentIndex := NativeInt(Node.Data) - 1;
+  FSatelliteParentIndex := BodyIndexFromNode(Node);
   if (FSatelliteParentIndex < 0) or
      (FSatelliteParentIndex >= FScenario.BodyCount) or
      (FScenario.Bodies[FSatelliteParentIndex].Kind <> bkPlanet) then
@@ -1738,10 +1875,10 @@ begin
     Node := FObjectTree.Items.GetFirstNode;
     while Node <> nil do
     begin
-      if (Node.Data <> nil) and
-         ((NativeInt(Node.Data) - 1) = ABodyIndex) then
+      if BodyIndexFromNode(Node) = ABodyIndex then
       begin
         FObjectTree.Selected := Node;
+        FSelectedBodyId := FScenario.Bodies[ABodyIndex].Id;
         Exit;
       end;
       Node := Node.GetNext;
