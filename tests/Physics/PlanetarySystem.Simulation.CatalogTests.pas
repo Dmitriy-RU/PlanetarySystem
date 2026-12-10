@@ -22,9 +22,9 @@ var
   ParentFound: Boolean;
 begin
   Entries := TBodyCatalog.GetEntries;
-  if Length(Entries) < 40 then
+  if Length(Entries) <> 100 then
     raise Exception.CreateFmt(
-      'The built-in catalog is unexpectedly small: %d entries.',
+      'The built-in catalog must contain exactly 100 entries; found %d.',
       [Length(Entries)]);
 
   Names := TStringList.Create;
