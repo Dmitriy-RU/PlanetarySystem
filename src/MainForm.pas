@@ -1083,6 +1083,7 @@ begin
     FCreatePlanetMode := False;
     FCreateSatelliteMode := False;
     FSatelliteParentIndex := -1;
+    FHasPendingCatalogEntry := False;
     FView.SetPlacementMode(False);
     FCreatePlanetButton.Caption := 'Create planet';
     FCreateSatelliteButton.Caption := 'Create satellite';
@@ -1310,6 +1311,7 @@ procedure TForm1.WorkspaceCreatePlanetClick(Sender: TObject);
 begin
   if FCreatePlanetMode then
   begin
+    FHasPendingCatalogEntry := False;
     FCreatePlanetMode := False;
     FView.SetPlacementMode(False);
     FCreatePlanetButton.Caption := 'Create planet';
@@ -1550,6 +1552,7 @@ var
 begin
   if FCreateSatelliteMode then
   begin
+    FHasPendingCatalogEntry := False;
     FCreateSatelliteMode := False;
     FSatelliteParentIndex := -1;
     FView.SetPlacementMode(False);
