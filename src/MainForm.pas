@@ -891,6 +891,7 @@ procedure TForm1.CatalogEntryChosen(Sender: TObject;
 var
   I: Integer;
   ParentBody: TScenarioBody;
+  Node: TTreeNode;
 begin
   if not Assigned(FScenario) then
     Exit;
@@ -951,6 +952,22 @@ begin
       Exit;
     end;
     FSelectedBodyId := ParentBody.Id;
+    Node := FObjectTree.Items.GetFirstNode;
+    while Node <> nil do
+    begin
+      if BodyIndexFromNode(Node) = I then
+      begin
+        FObjectTree.Selected := Node;
+        Break;
+      end;
+      Node := Node.GetNext;
+    end;
+    if Node = nil then
+    begin
+      FView.SelectBodyByIndex(I);
+      UpdateCreateSatelliteButton;
+      UpdatePropertyPanel;
+    end;
     FSatelliteParentIndex := I;
     WorkspaceCreateSatelliteClick(nil);
     SetStatusMessage('Move the pointer and click to place ' + AEntry.Name +
