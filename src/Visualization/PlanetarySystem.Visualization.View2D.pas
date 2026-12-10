@@ -491,17 +491,27 @@ end;
 procedure TSystemView.UpdateState(const AState: TSystemState;
   const ATrajectories: TTrajectorySnapshot; const AHistoryDays: Double);
 var
-  I, CentralIndex: Integer;
+  I, J, CentralIndex: Integer;
+  PreviousBodyInfo: TArray<TBodyInfo>;
+  PreviousBodyVisible: TArray<Boolean>;
 begin
   if AState = nil then
     Exit;
-  if Length(FBodyVisible) <> AState.BodyCount then
-  begin
-    SetLength(FBodyVisible, AState.BodyCount);
-    for I := 0 to High(FBodyVisible) do
-      FBodyVisible[I] := True;
-  end;
+  PreviousBodyInfo := Copy(FBodyInfo);
+  PreviousBodyVisible := Copy(FBodyVisible);
   FBodyInfo := Copy(AState.BodyInfo, 0, Length(AState.BodyInfo));
+  SetLength(FBodyVisible, AState.BodyCount);
+  for I := 0 to AState.BodyCount - 1 do
+  begin
+    FBodyVisible[I] := True;
+    for J := 0 to High(PreviousBodyInfo) do
+      if (J < Length(PreviousBodyVisible)) and
+         (PreviousBodyInfo[J].Id = FBodyInfo[I].Id) then
+      begin
+        FBodyVisible[I] := PreviousBodyVisible[J];
+        Break;
+      end;
+  end;
   begin
     SetLength(FOrbitPaths, AState.BodyCount);
     for I := 0 to AState.BodyCount - 1 do
