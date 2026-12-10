@@ -1906,8 +1906,7 @@ begin
       if BodyIndexFromNode(Node) = ABodyIndex then
       begin
         FObjectTree.Selected := Node;
-        FSelectedBodyId := FScenario.Bodies[ABodyIndex].Id;
-        Exit;
+        Break;
       end;
       Node := Node.GetNext;
     end;
