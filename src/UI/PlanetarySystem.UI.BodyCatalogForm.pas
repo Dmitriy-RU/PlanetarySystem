@@ -4,6 +4,7 @@ interface
 
 uses
   System.Classes,
+  System.Types,
   Vcl.Forms,
   Vcl.Controls,
   Vcl.StdCtrls,
