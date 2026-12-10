@@ -117,6 +117,7 @@ type
     procedure ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure ObjectTreePopupPopup(Sender: TObject);
+    procedure DeleteBodyClick(Sender: TObject);
     procedure ObjectTreeShowHideClick(Sender: TObject);
     procedure ObjectTreeCenterViewClick(Sender: TObject);
     procedure ViewContextMenuRequested(Sender: TObject; X, Y: Integer);
@@ -783,6 +784,7 @@ begin
   FDeleteMenuItem := TMenuItem.Create(FObjectTreePopup);
   FDeleteMenuItem.Caption := 'Delete';
   FDeleteMenuItem.Enabled := False;
+  FDeleteMenuItem.OnClick := DeleteBodyClick;
   FObjectTreePopup.Items.Add(FDeleteMenuItem);
   FCenterViewMenuItem := TMenuItem.Create(FObjectTreePopup);
   FCenterViewMenuItem.Caption := 'Center visualization here';
@@ -851,6 +853,7 @@ begin
   FWorkspaceDeleteMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspaceDeleteMenuItem.Caption := 'Delete';
   FWorkspaceDeleteMenuItem.Enabled := False;
+  FWorkspaceDeleteMenuItem.OnClick := DeleteBodyClick;
   FWorkspacePopup.Items.Add(FWorkspaceDeleteMenuItem);
   FWorkspaceCreateStarMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspaceCreateStarMenuItem.Caption := 'Create central star...';
@@ -1075,7 +1078,10 @@ begin
   FPropertiesMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and
     (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEditorState;
-  FDeleteMenuItem.Enabled := False;
+  FDeleteMenuItem.Enabled := Assigned(FScenario) and
+    (FPopupBodyIndex >= 0) and
+    (FPopupBodyIndex < FScenario.BodyCount) and
+    ScenarioMatchesEditorState;
   if Assigned(FScenario) and (FPopupBodyIndex >= 0) and
      (FPopupBodyIndex < FScenario.BodyCount) and
      (FScenario.Bodies[FPopupBodyIndex].Kind = bkPlanet) then
@@ -1089,6 +1095,64 @@ begin
   else
     FVisibilityMenuItem.Caption := 'Show';
   FVisibilityMenuItem.Enabled := True;
+end;
+
+procedure TForm1.DeleteBodyClick(Sender: TObject);
+var
+  BodyIndex, I, SatelliteCount: Integer;
+  BodyId: TBodyId;
+  BodyName, PromptText: string;
+  Body: TScenarioBody;
+begin
+  if not Assigned(FScenario) or not ScenarioMatchesEditorState then
+    Exit;
+
+  if Sender = FDeleteMenuItem then
+    BodyIndex := FPopupBodyIndex
+  else
+    BodyIndex := FWorkspacePopupBodyIndex;
+
+  if (BodyIndex < 0) or (BodyIndex >= FScenario.BodyCount) then
+    Exit;
+
+  Body := FScenario.Bodies[BodyIndex];
+  BodyId := Body.Id;
+  BodyName := Body.Name;
+  SatelliteCount := 0;
+  if Body.Kind = bkPlanet then
+    for I := 0 to FScenario.BodyCount - 1 do
+      if FScenario.Bodies[I].ParentBodyId = BodyId then
+        Inc(SatelliteCount);
+
+  if Body.Kind = bkStar then
+    PromptText :=
+      'Deleting the central star will remove every body from this scenario. Continue?'
+  else if SatelliteCount > 0 then
+    PromptText := Format(
+      'Delete "%s" and its %d natural satellite(s)?',
+      [BodyName, SatelliteCount])
+  else
+    PromptText := Format('Delete "%s"?', [BodyName]);
+
+  if MessageDlg(PromptText, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+
+  // Clear the tree before deleting objects because its nodes retain pointers
+  // to TScenarioBody instances owned by the scenario.
+  FObjectTree.Items.Clear;
+  FSelectedBodyId := 0;
+  FPropertyEditMode := False;
+  FPropertyEditingBodyId := 0;
+  FPopupBodyIndex := -1;
+  FWorkspacePopupBodyIndex := -1;
+
+  if not FScenario.DeleteBody(BodyId) then
+    Exit;
+
+  RebuildEditorStateFromScenario;
+  MarkScenarioModified;
+  UpdateCreateSatelliteButton;
+  SetStatusMessage('Deleted ' + BodyName);
 end;
 
 procedure TForm1.ObjectTreeShowHideClick(Sender: TObject);
@@ -1163,7 +1227,10 @@ begin
     (FWorkspacePopupBodyIndex >= 0) and
     (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
     ScenarioMatchesEditorState;
-  FWorkspaceDeleteMenuItem.Enabled := False;
+  FWorkspaceDeleteMenuItem.Enabled := Assigned(FScenario) and
+    (FWorkspacePopupBodyIndex >= 0) and
+    (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
+    ScenarioMatchesEditorState;
   FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
   if FWorkspacePopupBodyIndex >= 0 then
   begin
