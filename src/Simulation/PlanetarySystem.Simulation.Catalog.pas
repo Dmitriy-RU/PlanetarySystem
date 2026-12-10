@@ -3,6 +3,7 @@ unit PlanetarySystem.Simulation.Catalog;
 interface
 
 uses
+  System.Types,
   PlanetarySystem.Core.Types;
 
 type
