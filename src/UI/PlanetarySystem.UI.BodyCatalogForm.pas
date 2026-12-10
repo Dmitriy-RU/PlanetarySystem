@@ -41,12 +41,7 @@ type
 implementation
 
 uses
-  System.SysUtils,
-  System.Math,
-  Vcl.Graphics;
-
-const
-  SolarMassPerEarthMass = 3.0034896149156E-6;
+  System.SysUtils;
 
 constructor TBodyCatalogForm.Create(AOwner: TComponent);
 var
@@ -113,7 +108,7 @@ begin
   FListView.Columns.Add.Caption := 'Radius (km)';
   FListView.Columns[4].Width := 100;
   FListView.Columns.Add.Caption := 'Orbit distance';
-  FListView.Columns[5].Width := 100;
+  FListView.Columns[5].Width := 130;
   FListView.OnDblClick := ListDblClick;
 
   FAddButton := TButton.Create(Self);
@@ -220,7 +215,11 @@ begin
   if not SelectedEntry(Entry) then
     Exit;
   if Assigned(FOnEntryChosen) then
+  begin
     FOnEntryChosen(Self, Entry);
+    SaveWindowPlacement(Self, 'BodyCatalog');
+    Hide;
+  end;
 end;
 
 procedure TBodyCatalogForm.ListDblClick(Sender: TObject);
