@@ -224,7 +224,12 @@ begin
   end;
 
   ReferenceId := ASettings.ReferenceBodyId;
-  if ReferenceId <> 0 then
+  if ReferenceId = 0 then
+  begin
+    FReferenceBodyIndex := -1;
+    FReferenceBodyId := 0;
+  end
+  else
     for I := 0 to High(FBodyInfo) do
       if FBodyInfo[I].Id = ReferenceId then
       begin
