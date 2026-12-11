@@ -151,6 +151,8 @@
         <DCCReference Include="Simulation\PlanetarySystem.Simulation.Trajectories.pas"/>
         <DCCReference Include="UI\PlanetarySystem.UI.SimulationAuxiliaryForms.pas"/>
         <DCCReference Include="Core\PlanetarySystem.Core.NumericFormat.pas"/>
+        <DCCReference Include="Simulation\PlanetarySystem.Simulation.Catalog.pas"/>
+        <DCCReference Include="UI\PlanetarySystem.UI.BodyCatalogForm.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

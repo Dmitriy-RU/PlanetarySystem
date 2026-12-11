@@ -21,6 +21,7 @@ uses
   PlanetarySystem.Simulation.EngineTests in 'PlanetarySystem.Simulation.EngineTests.pas',
   PlanetarySystem.Simulation.InitialStateTests in 'PlanetarySystem.Simulation.InitialStateTests.pas',
   PlanetarySystem.Simulation.ScenarioTests in 'PlanetarySystem.Simulation.ScenarioTests.pas',
+  PlanetarySystem.Simulation.CatalogTests in 'PlanetarySystem.Simulation.CatalogTests.pas',
   PlanetarySystem.Simulation.Checkpoint in '..\..\src\Simulation\PlanetarySystem.Simulation.Checkpoint.pas',
   PlanetarySystem.Simulation.Engine in '..\..\src\Simulation\PlanetarySystem.Simulation.Engine.pas',
   PlanetarySystem.Simulation.Events in '..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas',
@@ -253,6 +254,7 @@ begin
   RunTest('Scenario JSON serialization', RunScenarioSerializationTests);
   RunTest('Scenario validation', RunScenarioValidationTests);
   RunTest('Scenario JSON rejection', RunScenarioJSONRejectionTests);
+  RunTest('Built-in body catalog', RunBodyCatalogTests);
   RunTest('Encounter detection', RunEncounterDetectionTests);
 
   Writeln;

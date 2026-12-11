@@ -24,7 +24,9 @@ uses
   PlanetarySystem.Simulation.ScenarioPersistence,
   PlanetarySystem.Simulation.InitialState,
   PlanetarySystem.Physics.Orbits.Elements,
-  PlanetarySystem.Visualization.View2D;
+  PlanetarySystem.Visualization.View2D,
+  PlanetarySystem.Simulation.Catalog,
+  PlanetarySystem.UI.BodyCatalogForm;
 
 type
   TForm1 = class(TForm)
@@ -83,9 +85,16 @@ type
     FOrbitDisplayCombo: TComboBox;
     FShowSatelliteOrbitsCheck: TCheckBox;
     FShowApsisMarkersCheck: TCheckBox;
+    FOpenCatalogButton: TButton;
+    FBodyCatalogForm: TBodyCatalogForm;
+    FPendingCatalogEntry: TBodyCatalogEntry;
+    FHasPendingCatalogEntry: Boolean;
     procedure OrbitDisplayChange(Sender: TObject);
     procedure ShowSatelliteOrbitsChange(Sender: TObject);
     procedure ShowApsisMarkersChange(Sender: TObject);
+    procedure OpenCatalogClick(Sender: TObject);
+    procedure CatalogEntryChosen(Sender: TObject;
+      const AEntry: TBodyCatalogEntry);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function ShowBodyCreationDialog(const ATitle, ADistancePrompt: string;
       var AValues: array of string): Boolean;
@@ -108,6 +117,7 @@ type
     procedure ObjectTreeMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure ObjectTreePopupPopup(Sender: TObject);
+    procedure DeleteBodyClick(Sender: TObject);
     procedure ObjectTreeShowHideClick(Sender: TObject);
     procedure ObjectTreeCenterViewClick(Sender: TObject);
     procedure ViewContextMenuRequested(Sender: TObject; X, Y: Integer);
@@ -394,6 +404,8 @@ end;
 
 destructor TForm1.Destroy;
 begin
+  if Assigned(FBodyCatalogForm) then
+    SaveWindowPlacement(FBodyCatalogForm, 'BodyCatalog');
   SaveWindowPlacement(Self, 'Main');
   FreeAndNil(FEditorState);
   FreeAndNil(FScenario);
@@ -715,6 +727,12 @@ begin
   FShowApsisMarkersCheck.Checked := True;
   FShowApsisMarkersCheck.OnClick := ShowApsisMarkersChange;
 
+  FOpenCatalogButton := TButton.Create(Self);
+  FOpenCatalogButton.Parent := FToolbar;
+  FOpenCatalogButton.SetBounds(760, 6, 100, 30);
+  FOpenCatalogButton.Caption := 'Catalog...';
+  FOpenCatalogButton.OnClick := OpenCatalogClick;
+
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := Self;
   FStatusBar.Align := alBottom;
@@ -766,6 +784,7 @@ begin
   FDeleteMenuItem := TMenuItem.Create(FObjectTreePopup);
   FDeleteMenuItem.Caption := 'Delete';
   FDeleteMenuItem.Enabled := False;
+  FDeleteMenuItem.OnClick := DeleteBodyClick;
   FObjectTreePopup.Items.Add(FDeleteMenuItem);
   FCenterViewMenuItem := TMenuItem.Create(FObjectTreePopup);
   FCenterViewMenuItem.Caption := 'Center visualization here';
@@ -834,6 +853,7 @@ begin
   FWorkspaceDeleteMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspaceDeleteMenuItem.Caption := 'Delete';
   FWorkspaceDeleteMenuItem.Enabled := False;
+  FWorkspaceDeleteMenuItem.OnClick := DeleteBodyClick;
   FWorkspacePopup.Items.Add(FWorkspaceDeleteMenuItem);
   FWorkspaceCreateStarMenuItem := TMenuItem.Create(FWorkspacePopup);
   FWorkspaceCreateStarMenuItem.Caption := 'Create central star...';
@@ -857,6 +877,112 @@ begin
   UpdateScenarioDocumentCaption;
 end;
 
+
+procedure TForm1.OpenCatalogClick(Sender: TObject);
+begin
+  if not Assigned(FBodyCatalogForm) then
+  begin
+    FBodyCatalogForm := TBodyCatalogForm.Create(Self);
+    FBodyCatalogForm.OnEntryChosen := CatalogEntryChosen;
+  end;
+  FBodyCatalogForm.Show;
+  FBodyCatalogForm.BringToFront;
+end;
+
+procedure TForm1.CatalogEntryChosen(Sender: TObject;
+  const AEntry: TBodyCatalogEntry);
+var
+  I: Integer;
+  ParentBody: TScenarioBody;
+  Node: TTreeNode;
+begin
+  if not Assigned(FScenario) then
+    Exit;
+
+  // A catalog choice replaces any active manual or previous catalog placement.
+  if FCreatePlanetMode or FCreateSatelliteMode then
+  begin
+    FCreatePlanetMode := False;
+    FCreateSatelliteMode := False;
+    FSatelliteParentIndex := -1;
+    FView.SetPlacementMode(False);
+    FView.SetHillRadiusOverlay(-1, 0.0);
+    FCreatePlanetButton.Caption := 'Create planet';
+    FCreateSatelliteButton.Caption := 'Create satellite';
+  end;
+
+  FPendingCatalogEntry := AEntry;
+  FHasPendingCatalogEntry := True;
+
+  if AEntry.Kind = bkStar then
+  begin
+    if FScenario.CentralStarId <> 0 then
+    begin
+      FHasPendingCatalogEntry := False;
+      MessageDlg('The current scenario already has a central star. ' +
+        'The current model supports one central star only.',
+        mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    WorkspaceCreateCentralStarClick(nil);
+    FHasPendingCatalogEntry := False;
+    Exit;
+  end;
+
+  if FScenario.CentralStarId = 0 then
+  begin
+    FHasPendingCatalogEntry := False;
+    MessageDlg('Create a central star before adding this object.',
+      mtInformation, [mbOK], 0);
+    Exit;
+  end;
+
+  if AEntry.Kind = bkNaturalSatellite then
+  begin
+    ParentBody := nil;
+    for I := 0 to FScenario.BodyCount - 1 do
+      if SameText(FScenario.Bodies[I].Name, AEntry.ParentName) and
+         (FScenario.Bodies[I].Kind = bkPlanet) then
+      begin
+        ParentBody := FScenario.Bodies[I];
+        Break;
+      end;
+    if ParentBody = nil then
+    begin
+      FHasPendingCatalogEntry := False;
+      MessageDlg('Add the parent planet "' + AEntry.ParentName +
+        '" before adding this satellite.', mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    FSelectedBodyId := ParentBody.Id;
+    Node := FObjectTree.Items.GetFirstNode;
+    while Node <> nil do
+    begin
+      if BodyIndexFromNode(Node) = I then
+      begin
+        FObjectTree.Selected := Node;
+        Break;
+      end;
+      Node := Node.GetNext;
+    end;
+    if Node = nil then
+    begin
+      FView.SelectBodyByIndex(I);
+      UpdateCreateSatelliteButton;
+      UpdatePropertyPanel;
+    end;
+    FSatelliteParentIndex := I;
+    WorkspaceCreateSatelliteClick(nil);
+    SetStatusMessage('Move the pointer and click to place ' + AEntry.Name +
+      ' around ' + ParentBody.Name + '; Esc cancels');
+  end
+  else
+  begin
+    WorkspaceCreatePlanetClick(nil);
+    SetStatusMessage('Move the pointer and click to place ' + AEntry.Name +
+      '; Esc cancels');
+  end;
+end;
 
 procedure TForm1.OrbitDisplayChange(Sender: TObject);
 begin
@@ -952,7 +1078,10 @@ begin
   FPropertiesMenuItem.Enabled := Assigned(FScenario) and
     (FPopupBodyIndex >= 0) and
     (FPopupBodyIndex < FScenario.BodyCount) and ScenarioMatchesEditorState;
-  FDeleteMenuItem.Enabled := False;
+  FDeleteMenuItem.Enabled := Assigned(FScenario) and
+    (FPopupBodyIndex >= 0) and
+    (FPopupBodyIndex < FScenario.BodyCount) and
+    ScenarioMatchesEditorState;
   if Assigned(FScenario) and (FPopupBodyIndex >= 0) and
      (FPopupBodyIndex < FScenario.BodyCount) and
      (FScenario.Bodies[FPopupBodyIndex].Kind = bkPlanet) then
@@ -966,6 +1095,64 @@ begin
   else
     FVisibilityMenuItem.Caption := 'Show';
   FVisibilityMenuItem.Enabled := True;
+end;
+
+procedure TForm1.DeleteBodyClick(Sender: TObject);
+var
+  BodyIndex, I, SatelliteCount: Integer;
+  BodyId: TBodyId;
+  BodyName, PromptText: string;
+  Body: TScenarioBody;
+begin
+  if not Assigned(FScenario) or not ScenarioMatchesEditorState then
+    Exit;
+
+  if Sender = FDeleteMenuItem then
+    BodyIndex := FPopupBodyIndex
+  else
+    BodyIndex := FWorkspacePopupBodyIndex;
+
+  if (BodyIndex < 0) or (BodyIndex >= FScenario.BodyCount) then
+    Exit;
+
+  Body := FScenario.Bodies[BodyIndex];
+  BodyId := Body.Id;
+  BodyName := Body.Name;
+  SatelliteCount := 0;
+  if Body.Kind = bkPlanet then
+    for I := 0 to FScenario.BodyCount - 1 do
+      if FScenario.Bodies[I].ParentBodyId = BodyId then
+        Inc(SatelliteCount);
+
+  if Body.Kind = bkStar then
+    PromptText :=
+      'Deleting the central star will remove every body from this scenario. Continue?'
+  else if SatelliteCount > 0 then
+    PromptText := Format(
+      'Delete "%s" and its %d natural satellite(s)?',
+      [BodyName, SatelliteCount])
+  else
+    PromptText := Format('Delete "%s"?', [BodyName]);
+
+  if MessageDlg(PromptText, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+
+  // Clear the tree before deleting objects because its nodes retain pointers
+  // to TScenarioBody instances owned by the scenario.
+  FObjectTree.Items.Clear;
+  FSelectedBodyId := 0;
+  FPropertyEditMode := False;
+  FPropertyEditingBodyId := 0;
+  FPopupBodyIndex := -1;
+  FWorkspacePopupBodyIndex := -1;
+
+  if not FScenario.DeleteBody(BodyId) then
+    Exit;
+
+  RebuildEditorStateFromScenario;
+  MarkScenarioModified;
+  UpdateCreateSatelliteButton;
+  SetStatusMessage('Deleted ' + BodyName);
 end;
 
 procedure TForm1.ObjectTreeShowHideClick(Sender: TObject);
@@ -997,6 +1184,7 @@ begin
     FCreatePlanetMode := False;
     FCreateSatelliteMode := False;
     FSatelliteParentIndex := -1;
+    FHasPendingCatalogEntry := False;
     FView.SetPlacementMode(False);
     FCreatePlanetButton.Caption := 'Create planet';
     FCreateSatelliteButton.Caption := 'Create satellite';
@@ -1039,7 +1227,10 @@ begin
     (FWorkspacePopupBodyIndex >= 0) and
     (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
     ScenarioMatchesEditorState;
-  FWorkspaceDeleteMenuItem.Enabled := False;
+  FWorkspaceDeleteMenuItem.Enabled := Assigned(FScenario) and
+    (FWorkspacePopupBodyIndex >= 0) and
+    (FWorkspacePopupBodyIndex < FScenario.BodyCount) and
+    ScenarioMatchesEditorState;
   FWorkspaceVisibilityMenuItem.Enabled := FWorkspacePopupBodyIndex >= 0;
   if FWorkspacePopupBodyIndex >= 0 then
   begin
@@ -1095,6 +1286,15 @@ begin
   Values[0] := 'Sun';
   Values[1] := '1.0';
   Values[2] := '695700';
+  if FHasPendingCatalogEntry and
+     (FPendingCatalogEntry.Kind = bkStar) then
+  begin
+    Values[0] := FPendingCatalogEntry.Name;
+    Values[1] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.MassSolar, TFormatSettings.Invariant);
+    Values[2] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.RadiusKm, TFormatSettings.Invariant);
+  end;
   if not InputQuery('Create central star',
     ['Name', 'Mass (solar masses)', 'Physical radius (km)'], Values) then
     Exit;
@@ -1215,6 +1415,7 @@ procedure TForm1.WorkspaceCreatePlanetClick(Sender: TObject);
 begin
   if FCreatePlanetMode then
   begin
+    FHasPendingCatalogEntry := False;
     FCreatePlanetMode := False;
     FView.SetPlacementMode(False);
     FCreatePlanetButton.Caption := 'Create planet';
@@ -1240,6 +1441,7 @@ begin
       CalculateParentHillRadiusAU(FSatelliteParentIndex));
     FCreateSatelliteButton.Caption := 'Create satellite';
     CreateSatelliteAt(AWorldX, AWorldY);
+    FHasPendingCatalogEntry := False;
     FView.SetHillRadiusOverlay(-1, 0.0);
     Exit;
   end;
@@ -1249,6 +1451,7 @@ begin
   FView.SetPlacementMode(False);
   FCreatePlanetButton.Caption := 'Create planet';
   CreatePlanetAt(AWorldX, AWorldY);
+  FHasPendingCatalogEntry := False;
 end;
 
 procedure TForm1.CreatePlanetAt(const AWorldX, AWorldY: Double);
@@ -1264,7 +1467,7 @@ var
   Candidate, PreviousScenario: TScenario;
   Body: TScenarioBody;
   Orbit: TScenarioOrbitDefinition;
-  ErrorText: string;
+  ErrorText, DialogTitle: string;
 begin
   if not Assigned(FScenario) or (FScenario.CentralStarId = 0) then
     Exit;
@@ -1299,7 +1502,32 @@ begin
   Values[4] := '0.0167';
   Values[5] := '0.0';
   Values[6] := '0.0';
-  if not ShowBodyCreationDialog('Create planet',
+  if FHasPendingCatalogEntry then
+  begin
+    Values[0] := FPendingCatalogEntry.Name;
+    Values[1] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.MassSolar / SolarMassPerEarthMass, FS);
+    Values[2] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.RadiusKm, FS);
+    Values[4] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.Eccentricity, FS);
+    Values[5] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.InclinationDeg, FS);
+    Values[6] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.ArgumentPeriapsisDeg, FS);
+    TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
+      DegToRad(FPendingCatalogEntry.ArgumentPeriapsisDeg);
+    if FPendingCatalogEntry.HasOrbit then
+      Values[3] := DoubleToStringRoundTrip(
+        FPendingCatalogEntry.SemiMajorAxisAU *
+        (1.0 - Sqr(FPendingCatalogEntry.Eccentricity)) /
+        (1.0 + FPendingCatalogEntry.Eccentricity * Cos(TrueAnomalyRad)), FS);
+  end;
+  if FHasPendingCatalogEntry then
+    DialogTitle := 'Add ' + FPendingCatalogEntry.Name
+  else
+    DialogTitle := 'Create planet';
+  if not ShowBodyCreationDialog(DialogTitle,
     'Initial distance from star (AU)', Values) then
     Exit;
 
@@ -1343,8 +1571,12 @@ begin
 
   Candidate := TScenario.FromJSON(FScenario.ToJSON);
   try
-    Body := Candidate.AddBody(Trim(Values[0]), bkPlanet, MassSolar,
-      PhysicalRadiusAU);
+    if FHasPendingCatalogEntry then
+      Body := Candidate.AddBody(Trim(Values[0]),
+        FPendingCatalogEntry.Kind, MassSolar, PhysicalRadiusAU)
+    else
+      Body := Candidate.AddBody(Trim(Values[0]), bkPlanet, MassSolar,
+        PhysicalRadiusAU);
     Orbit := Body.Orbit;
     Orbit.Mode := somKeplerianElements;
     Orbit.SizeMode := osmSemiMajorAxis;
@@ -1365,7 +1597,10 @@ begin
       Candidate := nil;
       PreviousScenario.Free;
       MarkScenarioModified;
-      SetStatusMessage('Planet created');
+      if FHasPendingCatalogEntry then
+        SetStatusMessage('Object created: ' + Body.Name)
+      else
+        SetStatusMessage('Planet created');
     except
       FScenario := PreviousScenario;
       raise;
@@ -1428,6 +1663,7 @@ var
 begin
   if FCreateSatelliteMode then
   begin
+    FHasPendingCatalogEntry := False;
     FCreateSatelliteMode := False;
     FSatelliteParentIndex := -1;
     FView.SetPlacementMode(False);
@@ -1766,7 +2002,7 @@ var
   Candidate, PreviousScenario: TScenario;
   Body: TScenarioBody;
   Orbit: TScenarioOrbitDefinition;
-  ErrorText: string;
+  ErrorText, DialogTitle: string;
 begin
   if not Assigned(FScenario) or
      (FSatelliteParentIndex < 0) or
@@ -1818,7 +2054,34 @@ begin
   Values[4] := '0.0549';
   Values[5] := '5.145';
   Values[6] := '0.0';
-  if not ShowBodyCreationDialog('Create natural satellite',
+  if FHasPendingCatalogEntry and
+     (FPendingCatalogEntry.Kind = bkNaturalSatellite) then
+  begin
+    Values[0] := FPendingCatalogEntry.Name;
+    Values[1] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.MassSolar / SolarMassPerEarthMass, FS);
+    Values[2] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.RadiusKm, FS);
+    Values[4] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.Eccentricity, FS);
+    Values[5] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.InclinationDeg, FS);
+    Values[6] := DoubleToStringRoundTrip(
+      FPendingCatalogEntry.ArgumentPeriapsisDeg, FS);
+    TrueAnomalyRad := ArcTan2(DeltaY, DeltaX) -
+      DegToRad(FPendingCatalogEntry.ArgumentPeriapsisDeg);
+    if FPendingCatalogEntry.HasOrbit then
+      Values[3] := DoubleToStringRoundTrip(
+        FPendingCatalogEntry.SemiMajorAxisAU *
+        (1.0 - Sqr(FPendingCatalogEntry.Eccentricity)) /
+        (1.0 + FPendingCatalogEntry.Eccentricity * Cos(TrueAnomalyRad)) *
+        AUInMillionKilometers, FS);
+  end;
+  if FHasPendingCatalogEntry then
+    DialogTitle := 'Add ' + FPendingCatalogEntry.Name
+  else
+    DialogTitle := 'Create natural satellite';
+  if not ShowBodyCreationDialog(DialogTitle,
     'Initial distance from planet (million km)', Values) then
     Exit;
 
@@ -2656,6 +2919,7 @@ begin
   FCreatePlanetButton.Caption := 'Create planet';
   FCreateSatelliteButton.Caption := 'Create satellite';
   FCreatePlanetButton.Enabled := FScenario.CentralStarId <> 0;
+  FHasPendingCatalogEntry := False;
   UpdateCreateSatelliteButton;
   UpdateScenarioDocumentCaption;
 end;

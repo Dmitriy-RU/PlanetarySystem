@@ -85,6 +85,8 @@
         <DCCReference Include="..\..\src\Simulation\PlanetarySystem.Simulation.Events.pas"/>
         <DCCReference Include="..\..\src\Simulation\PlanetarySystem.Simulation.Persistence.pas"/>
         <DCCReference Include="..\..\src\Simulation\PlanetarySystem.Simulation.Scenario.pas"/>
+        <DCCReference Include="..\..\src\Simulation\PlanetarySystem.Simulation.Catalog.pas"/>
+        <DCCReference Include="PlanetarySystem.Simulation.CatalogTests.pas"/>
         <DCCReference Include="..\..\src\Simulation\PlanetarySystem.Simulation.Trajectories.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>

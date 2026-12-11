@@ -104,6 +104,7 @@ type
       const AGroupId: TScenarioObjectId = 0): TScenarioBody;
     function AddSatellite(const AParentBodyId: TBodyId; const AName: string;
       const AMassSolar, APhysicalRadiusAU: Double): TScenarioBody;
+    function DeleteBody(const AId: TBodyId): Boolean;
     function AddGroup(const AName: string;
       const AKind: TScenarioGroupKind = sgManual): TScenarioGroup;
 
@@ -306,6 +307,39 @@ begin
   Result.FParentBodyId := ParentBody.Id;
   Result.FOrbit := DefaultOrbitDefinition;
   FBodies.Add(Result);
+end;
+
+function TScenario.DeleteBody(const AId: TBodyId): Boolean;
+var
+  I: Integer;
+  Body: TScenarioBody;
+begin
+  Result := False;
+  Body := FindBody(AId);
+  if Body = nil then
+    Exit;
+
+  // The current scenario model requires exactly one central star whenever
+  // bodies exist. Removing it therefore removes the complete system.
+  if Body.Kind = bkStar then
+  begin
+    FBodies.Clear;
+    FCentralStarId := 0;
+    Exit(True);
+  end;
+
+  // Natural satellites cannot remain in the scenario without their planet.
+  if Body.Kind = bkPlanet then
+    for I := FBodies.Count - 1 downto 0 do
+      if FBodies[I].ParentBodyId = AId then
+        FBodies.Delete(I);
+
+  for I := 0 to FBodies.Count - 1 do
+    if FBodies[I].Id = AId then
+    begin
+      FBodies.Delete(I);
+      Exit(True);
+    end;
 end;
 
 function TScenario.AddGroup(const AName: string;
