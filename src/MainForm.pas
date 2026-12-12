@@ -15,6 +15,7 @@ uses
   Vcl.Graphics,
   Vcl.Dialogs,
   Vcl.Menus,
+  Winapi.Messages,
   PlanetarySystem.UI.WindowPlacement,
   SimulationForm,
   PlanetarySystem.Core.State,
@@ -34,9 +35,12 @@ type
     FEditorState: TSystemState;
     FScenario: TScenario;
     FMainPlacementRestored: Boolean;
+    FWasMinimized: Boolean;
     FView: TSystemView;
     FMainMenu: TMainMenu;
     FFileMenu: TMenuItem;
+    FWindowMenu: TMenuItem;
+    FRestoreSimulationWindowsMenuItem: TMenuItem;
     FNewScenarioMenuItem: TMenuItem;
     FOpenScenarioMenuItem: TMenuItem;
     FSaveScenarioMenuItem: TMenuItem;
@@ -105,6 +109,9 @@ type
     procedure OpenScenarioClick(Sender: TObject);
     procedure SaveScenarioClick(Sender: TObject);
     procedure RunSimulationClick(Sender: TObject);
+    procedure RestoreSimulationWindowsClick(Sender: TObject);
+    procedure RestoreSimulationWindows;
+    procedure WMSize(var Message: TWMSize); message WM_SIZE;
     function SaveScenarioDocument: Boolean;
     function ConfirmScenarioReplacement: Boolean;
     procedure ApplyScenarioDocument(AScenario: TScenario;
@@ -671,6 +678,15 @@ begin
   FRunSimulationMenuItem.Caption := 'Run simulation in new window';
   FRunSimulationMenuItem.OnClick := RunSimulationClick;
   FFileMenu.Add(FRunSimulationMenuItem);
+
+  FWindowMenu := TMenuItem.Create(FMainMenu);
+  FWindowMenu.Caption := '&Window';
+  FMainMenu.Items.Add(FWindowMenu);
+  FRestoreSimulationWindowsMenuItem := TMenuItem.Create(FMainMenu);
+  FRestoreSimulationWindowsMenuItem.Caption := 'Restore simulation windows';
+  FRestoreSimulationWindowsMenuItem.OnClick := RestoreSimulationWindowsClick;
+  FWindowMenu.Add(FRestoreSimulationWindowsMenuItem);
+
   Menu := FMainMenu;
   FScenarioFileName := '';
   FScenarioModified := False;
@@ -2998,6 +3014,40 @@ begin
     end;
   finally
     InitialState.Free;
+  end;
+end;
+
+procedure TForm1.RestoreSimulationWindows;
+var
+  I: Integer;
+  SimulationWindow: TSimulationForm;
+begin
+  for I := 0 to ComponentCount - 1 do
+    if Components[I] is TSimulationForm then
+    begin
+      SimulationWindow := TSimulationForm(Components[I]);
+      if SimulationWindow.WindowState = wsMinimized then
+        SimulationWindow.WindowState := wsNormal;
+      if not SimulationWindow.Visible then
+        SimulationWindow.Show;
+      SimulationWindow.BringToFront;
+    end;
+end;
+
+procedure TForm1.RestoreSimulationWindowsClick(Sender: TObject);
+begin
+  RestoreSimulationWindows;
+end;
+
+procedure TForm1.WMSize(var Message: TWMSize);
+begin
+  inherited;
+  if Message.SizeType = SIZE_MINIMIZED then
+    FWasMinimized := True
+  else if (Message.SizeType = SIZE_RESTORED) and FWasMinimized then
+  begin
+    FWasMinimized := False;
+    RestoreSimulationWindows;
   end;
 end;
 
